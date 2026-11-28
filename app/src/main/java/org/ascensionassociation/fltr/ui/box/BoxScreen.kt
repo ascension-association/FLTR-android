@@ -133,6 +133,10 @@ private fun StatusCard(status: FltrStatus) {
                 warn = prot.unprotected,
             )
             Fact("Devices active", "${prot.devicesActive} in the last 15 minutes")
+            Fact(
+                "Household page",
+                "http://fltr.local: anyone at home can see what FLTR does for their device, and ask you to unblock a site or for more time",
+            )
         }
         Fact(
             "Filtering",

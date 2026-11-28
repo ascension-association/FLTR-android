@@ -126,6 +126,38 @@ class FltrApiTest {
     }
 
     @Test
+    fun requestsAndDecisions() = runTest {
+        server.enqueue(
+            json(
+                """[{"id":"r1","kind":"site","status":"pending","ip":"192.168.1.10","user":"alice","host":"www.x.example",
+                "domain":"x.example","category":"Risky sites","blocked":3,"message":"homework"},
+                {"id":"r2","kind":"time","status":"allowed","ip":"192.168.1.11","minutes":30}]"""
+            )
+        )
+        val (site, time) = api().requests()
+        assertTrue(site.pending && site.isSite)
+        assertEquals("x.example", site.domain)
+        assertEquals(3, site.blocked)
+        assertFalse(time.pending || time.isSite)
+        assertEquals(30, time.minutes)
+
+        server.enqueue(json("""{"id":"r1","kind":"site","status":"allowed","decision":"allow_hour","until":"2026-10-12T16:00:00Z"}"""))
+        val done = api().decide("r1", FltrRequest.DECISION_ALLOW_HOUR)
+        assertEquals(FltrRequest.STATUS_ALLOWED, done.status)
+        server.takeRequest() // the GET
+        val post = server.takeRequest()
+        assertEquals("/api/v1/requests/r1", post.url.encodedPath)
+        assertEquals("""{"decision":"allow_hour"}""", post.body?.utf8())
+
+        server.enqueue(json("""{"error":"request r1 is already allowed"}""", code = 409))
+        try {
+            api().decide("r1", FltrRequest.DECISION_DENY)
+            fail("expected AlreadyDecided")
+        } catch (e: ApiException.AlreadyDecided) {
+        }
+    }
+
+    @Test
     fun marksTheRouterByThePhonesGateway() {
         val seen = listOf(
             SeenDevice(ip = "192.168.1.1"),

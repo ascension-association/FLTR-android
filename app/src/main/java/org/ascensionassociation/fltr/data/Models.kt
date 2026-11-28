@@ -54,6 +54,8 @@ data class ProtectionEvent(
     val message: String = "",
     val from: String? = null,
     val to: String? = null,
+    /** For [KIND_REQUEST]: the request it's about (GET /requests). */
+    @SerialName("request_id") val requestId: String? = null,
 ) {
     /** Bad news: protection stopped, or was off for a while. Other events are reassurance. */
     val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE
@@ -62,6 +64,7 @@ data class ProtectionEvent(
         const val KIND_WAITING = "waiting"
         const val KIND_OFFLINE = "offline"
         const val KIND_ROUTER_SIDE = "router_side"
+        const val KIND_REQUEST = "request"
     }
 }
 
@@ -186,6 +189,45 @@ data class BlockEntry(
     }
 }
 
+/** Something someone asked a parent for on FLTR's page (http://fltr.local). */
+@Serializable
+data class FltrRequest(
+    val id: String,
+    val time: String? = null,
+    val kind: String = "",
+    val status: String = STATUS_PENDING,
+    val ip: String = "",
+    val mac: String? = null,
+    val name: String? = null,
+    val user: String? = null,
+    val host: String? = null,
+    val domain: String? = null,
+    val list: String? = null,
+    val category: String? = null,
+    val blocked: Int = 0,
+    val minutes: Int = 0,
+    val message: String? = null,
+    val decided: String? = null,
+    val decision: String? = null,
+    val until: String? = null,
+) {
+    val pending: Boolean get() = status == STATUS_PENDING
+    val isSite: Boolean get() = kind == KIND_SITE
+
+    companion object {
+        const val KIND_SITE = "site"
+        const val KIND_TIME = "time"
+        const val STATUS_PENDING = "pending"
+        const val STATUS_ALLOWED = "allowed"
+        const val STATUS_DENIED = "denied"
+        const val DECISION_ALLOW_HOUR = "allow_hour"
+        const val DECISION_ALLOW_TODAY = "allow_today"
+        const val DECISION_ALLOW_ALWAYS = "allow_always"
+        const val DECISION_ALLOW = "allow"
+        const val DECISION_DENY = "deny"
+    }
+}
+
 // Request bodies. FLTR rejects unknown fields, so these carry only what the
 // API documents; nulls are omitted (Json.explicitNulls = false).
 
@@ -204,6 +246,9 @@ data class ExtraBody(val seconds: Long)
 /** PUT /names: a device's name; an empty [name] removes it. */
 @Serializable
 data class NameBody(val type: String, val value: String, val name: String)
+
+@Serializable
+data class DecisionBody(val decision: String)
 
 @Serializable
 data class ErrorBody(val error: String = "")

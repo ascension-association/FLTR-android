@@ -79,6 +79,14 @@ for u, ip, host, lst, cat, h in [
     blocks.append(e)
 blocks.sort(key=lambda e: e["time"])
 
+requests = [
+    dict(id="r1", time=iso(now() - timedelta(minutes=12)), kind="site", status="pending", ip="192.168.1.10",
+         mac="aa:bb:cc:dd:ee:01", user="alice", host="www.history-games.example", domain="history-games.example",
+         list="ShadowWhisperer Risk", category="Risky sites", blocked=3, message="It's for my history homework"),
+    dict(id="r2", time=iso(now() - timedelta(minutes=3)), kind="time", status="pending", ip="192.168.1.11",
+         mac="aa:bb:cc:dd:ee:02", user="bob", minutes=30, message="Finishing a school video"),
+]
+
 names = {}  # "mac aa:..." or "ip 1.2.3.4/32" -> name
 
 def device_name(ip, mac):
@@ -139,6 +147,17 @@ class H(BaseHTTPRequestHandler):
                 if device_name(d["ip"], d.get("mac")): o["name"] = device_name(d["ip"], d.get("mac"))
                 out.append(o)
             return self.reply(200, out)
+        if p == "/api/v1/requests" and m == "GET":
+            return self.reply(200, requests)
+        if p.startswith("/api/v1/requests/") and m == "POST":
+            r = next((r for r in requests if r["id"] == p.rsplit("/", 1)[1]), None)
+            if r is None: return self.reply(404, {"error": "no such request"})
+            d = (body or {}).get("decision")
+            if r["status"] != "pending" and d != "deny": return self.reply(409, {"error": "already decided"})
+            r.update(status="denied" if d == "deny" else "allowed", decision=d, decided=iso(now()))
+            if d == "allow_hour": r["until"] = iso(now() + timedelta(hours=1))
+            if r["kind"] == "time" and d == "allow": users[r["user"]]["extra"] += 60 * r["minutes"]
+            return self.reply(200, r)
         if p == "/api/v1/names" and m == "GET":
             return self.reply(200, [dict(type=k.split(" ", 1)[0], value=k.split(" ", 1)[1], name=v) for k, v in sorted(names.items())])
         if p == "/api/v1/names" and m == "PUT":

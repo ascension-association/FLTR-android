@@ -204,6 +204,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onPause = vm::setPaused,
                     onExtra = vm::addExtra,
                     onDismissEvents = vm::dismissEvents,
+                    onDecide = vm::decide,
                 )
             }
             composable(Tab.Devices.route) {

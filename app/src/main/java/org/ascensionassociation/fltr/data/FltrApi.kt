@@ -39,6 +39,9 @@ sealed class ApiException(message: String, cause: Throwable? = null) : Exception
     /** 409 from POST /pair: another app paired first, so only the QR code works now. */
     class AlreadyPaired : ApiException("Your FLTR box is already paired with another phone.")
 
+    /** 409 from POST /requests/{id}: someone already answered it. */
+    class AlreadyDecided : ApiException("That request was already answered, maybe on another phone.")
+
     class NotFound(message: String) : ApiException(message)
     class BadRequest(message: String) : ApiException(message)
     class Server(val code: Int, message: String) : ApiException(message)
@@ -88,6 +91,16 @@ class FltrApi(
             addQueryParameter("limit", limit.coerceIn(1, 1000).toString())
         }.build()
         return get(u, ListSerializer(BlockEntry.serializer()))
+    }
+
+    /** Requests from FLTR's page, newest first. Boxes older than 0.2.11 answer 404. */
+    suspend fun requests(): List<FltrRequest> = get(url("requests"), ListSerializer(FltrRequest.serializer()))
+
+    /** Answers a request with one of the FltrRequest.DECISION_ values. */
+    suspend fun decide(id: String, decision: String): FltrRequest = try {
+        call("POST", url("requests", id), json(DecisionBody.serializer(), DecisionBody(decision)), FltrRequest.serializer())
+    } catch (e: ApiException.AlreadyPaired) { // 409
+        throw ApiException.AlreadyDecided()
     }
 
     private fun url(vararg segments: String): HttpUrl =

@@ -2,6 +2,8 @@ package org.ascensionassociation.fltr.ui.family
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,11 +18,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -38,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import java.time.Duration
 import java.time.Instant
 import org.ascensionassociation.fltr.data.FltrStatus
+import org.ascensionassociation.fltr.data.FltrRequest
 import org.ascensionassociation.fltr.data.FltrUser
 import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.parseTime
@@ -67,6 +72,7 @@ fun FamilyScreen(
     onPause: (FltrUser, Boolean) -> Unit,
     onExtra: (FltrUser, Long) -> Unit,
     onDismissEvents: () -> Unit = {},
+    onDecide: (FltrRequest, String) -> Unit = { _, _ -> },
 ) {
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -83,6 +89,9 @@ fun FamilyScreen(
             }
             state.status?.let { status ->
                 item { ProtectionCard(status) }
+            }
+            if (state.pendingRequests.isNotEmpty()) {
+                item { RequestsCard(state.pendingRequests, onDecide) }
             }
             if (state.newEvents.isNotEmpty()) {
                 item { EventsCard(state.newEvents, onDismiss = onDismissEvents) }
@@ -103,6 +112,65 @@ fun FamilyScreen(
                     onPause = { onPause(user, !user.paused) },
                     onExtra = { onExtra(user, 15 * 60L) },
                 )
+            }
+        }
+    }
+}
+
+/** Requests from FLTR's page waiting for an answer. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, String) -> Unit) {
+    StickerCard(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiaryContainer) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                if (requests.size == 1) "1 request" else "${requests.size} requests",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+        }
+        requests.forEach { r ->
+            Spacer(Modifier.height(12.dp))
+            val who = r.user?.let(::displayName) ?: r.name ?: r.ip
+            Text(
+                if (r.isSite) "$who asks to unblock ${r.host ?: r.domain}" else "$who asks for ${r.minutes} more minutes",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            val detail = buildList {
+                if (r.isSite) {
+                    r.category?.let { add(it) }
+                    r.list?.let { add("on $it") }
+                    if (r.blocked > 1) add("blocked ${r.blocked} times today")
+                }
+                if (r.user != null) r.name?.let { add(it) }
+                parseTime(r.time)?.let { add(formatRelative(it)) }
+            }.joinToString(" · ")
+            if (detail.isNotEmpty()) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+            r.message?.takeIf { it.isNotBlank() }?.let {
+                Text("“$it”", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+            if (r.isSite && r.domain != null && r.domain != r.host) {
+                Text(
+                    "Allowing unblocks ${r.domain} and its subdomains, only on this device.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (r.isSite) {
+                    FilledTonalButton(onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_HOUR) }) { Text("1 hour") }
+                    FilledTonalButton(onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_TODAY) }) { Text("Today") }
+                    FilledTonalButton(onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_ALWAYS) }) { Text("Always") }
+                } else if (r.user != null) {
+                    FilledTonalButton(onClick = { onDecide(r, FltrRequest.DECISION_ALLOW) }) { Text("Give ${r.minutes} min") }
+                }
+                OutlinedButton(onClick = { onDecide(r, FltrRequest.DECISION_DENY) }) { Text("No") }
             }
         }
     }

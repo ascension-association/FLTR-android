@@ -96,6 +96,7 @@ object ProtectionAlerts {
         ProtectionEvent.KIND_OFFLINE -> "FLTR was off"
         ProtectionEvent.KIND_WAITING -> "FLTR stopped protecting your home"
         ProtectionEvent.KIND_ROUTER_SIDE -> "Something was plugged into FLTR"
+        ProtectionEvent.KIND_REQUEST -> "New request"
         else -> "FLTR's protection changed"
     }
 }

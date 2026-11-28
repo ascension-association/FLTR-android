@@ -27,6 +27,7 @@ import org.ascensionassociation.fltr.data.CredentialStore
 import org.ascensionassociation.fltr.data.DeviceBody
 import org.ascensionassociation.fltr.data.EventStore
 import org.ascensionassociation.fltr.data.FltrApi
+import org.ascensionassociation.fltr.data.FltrRequest
 import org.ascensionassociation.fltr.data.FltrStatus
 import org.ascensionassociation.fltr.data.FltrUser
 import org.ascensionassociation.fltr.data.FoundBox
@@ -61,7 +62,11 @@ data class HomeState(
     val lastUpdated: Instant? = null,
     /** Protection events the parent hasn't dismissed yet, newest first. */
     val newEvents: List<ProtectionEvent> = emptyList(),
+    /** Requests from FLTR's page, newest first; empty from boxes without it. */
+    val requests: List<FltrRequest> = emptyList(),
 ) {
+    val pendingRequests: List<FltrRequest> get() = requests.filter { it.pending }
+
     fun user(name: String): FltrUser? = users.firstOrNull { it.name == name }
 }
 
@@ -243,6 +248,21 @@ class FltrViewModel(
         viewModelScope.launch { refresh(showSpinner = true) }
     }
 
+    /** Answers a request from FLTR's page. */
+    fun decide(request: FltrRequest, decision: String) = launchCall { api ->
+        val done = api.decide(request.id, decision)
+        _home.update { state -> state.copy(requests = state.requests.map { if (it.id == done.id) done else it }) }
+        if (done.kind == FltrRequest.KIND_TIME && done.status == FltrRequest.STATUS_ALLOWED) reloadUsers(api)
+        val who = request.user?.let(::displayName) ?: request.name ?: request.ip
+        _messages.send(
+            when {
+                decision == FltrRequest.DECISION_DENY -> "Said no to $who"
+                done.isSite -> "Unblocked ${done.domain ?: done.host} for $who"
+                else -> "Gave $who ${done.minutes} more minutes"
+            }
+        )
+    }
+
     /** The parent read the new protection events: stop showing them. */
     fun dismissEvents() {
         val newest = _home.value.newEvents.maxOfOrNull { it.id } ?: return
@@ -270,13 +290,19 @@ class FltrViewModel(
         try {
             val status = api.status()
             val users = api.users()
-            val unseen = events?.unseen(status.events).orEmpty()
+            // Requests have their own card, so they aren't shown again as events.
+            val unseen = events?.unseen(status.events).orEmpty().filter { it.kind != ProtectionEvent.KIND_REQUEST }
+            val requests = try {
+                api.requests()
+            } catch (e: ApiException.NotFound) {
+                emptyList() // a box from before FLTR's page
+            }
             // On screen counts as told: no notification for these later.
             events?.takeUnnotified(status.events)
             _home.update {
                 it.copy(
                     status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
-                    newEvents = unseen,
+                    newEvents = unseen, requests = requests,
                 )
             }
         } catch (e: ApiException) {

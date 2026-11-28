@@ -18,108 +18,133 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.ascensionassociation.fltr.R
 
-// ---- Brand palette, sampled from the official astronaut artwork ----------
-// Bold plum outlines, white and lavender fills, sky-blue and red accents.
+// ---- Brand ------------------------------------------------------------------
+// The astronaut artwork keeps its own colours. What sits behind it (launcher
+// icon, splash screen, pairing illustration) uses the Layers slate-blue tint,
+// in both modes, so the artwork's plum outlines stay readable.
 
 object Brand {
-    val Plum = Color(0xFF371A45)       // the artwork's outline colour
-    val PlumDeep = Color(0xFF220F2D)   // helmet visor
-    val Lavender = Color(0xFFB9AFBE)   // shading
-    val LavenderLight = Color(0xFFEDE7F2)
-    val Sky = Color(0xFF33AEF1)        // laptop screen
-    val SkyDeep = Color(0xFF0B76B3)    // accessible on white
-    val SkySoft = Color(0xFFD6EFFC)
-    val Red = Color(0xFFF92323)        // laptop base
-    val RedDeep = Color(0xFFC81E28)
-    val RedSoft = Color(0xFFFFE2E0)
-    val Canvas = Color(0xFFFBF8FD)
-    val Night = Color(0xFF170B1F)
+    val Backdrop = Color(0xFFDFE6F2)   // keep in sync with @color/brand_backdrop
 }
 
+// ---- Theme 07, "Layers" ----------------------------------------------------
+// Three clearly stepped surfaces (page, card, raised control), quiet secondary
+// text, slate blue for everyday actions and orange only for things that need
+// attention. Green means time left, red means paused or out of time.
+
 private val LightColors = lightColorScheme(
-    primary = Brand.Plum,
+    primary = Color(0xFF2E4E86),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFEADCF3),
-    onPrimaryContainer = Color(0xFF2A1236),
-    secondary = Brand.SkyDeep,
+    primaryContainer = Color(0xFFDFE6F2),
+    onPrimaryContainer = Color(0xFF14284A),
+    secondary = Color(0xFF11804F),
     onSecondary = Color.White,
-    secondaryContainer = Brand.SkySoft,
-    onSecondaryContainer = Color(0xFF053A57),
-    tertiary = Brand.RedDeep,
+    secondaryContainer = Color(0xFFDCF0E5),
+    onSecondaryContainer = Color(0xFF00391F),
+    tertiary = Color(0xFFC4322E),
     onTertiary = Color.White,
-    tertiaryContainer = Brand.RedSoft,
-    onTertiaryContainer = Color(0xFF5C0A10),
-    background = Brand.Canvas,
-    onBackground = Color(0xFF1F1426),
-    surface = Brand.Canvas,
-    onSurface = Color(0xFF1F1426),
-    surfaceVariant = Color(0xFFEFE9F3),
-    onSurfaceVariant = Color(0xFF5B4D63),
+    tertiaryContainer = Color(0xFFFBE3E1),
+    onTertiaryContainer = Color(0xFF5C0E0C),
+    error = Color(0xFFC4322E),
+    onError = Color.White,
+    errorContainer = Color(0xFFFBE3E1),
+    onErrorContainer = Color(0xFF5C0E0C),
+    background = Color(0xFFEEF1F5),
+    onBackground = Color(0xFF161A21),
+    surface = Color(0xFFEEF1F5),
+    onSurface = Color(0xFF161A21),
+    surfaceVariant = Color(0xFFE5E9F0),
+    onSurfaceVariant = Color(0xFF576070),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF7F2FA),
-    surfaceContainer = Color(0xFFF2ECF6),
-    surfaceContainerHigh = Color(0xFFECE5F1),
-    surfaceContainerHighest = Color(0xFFE6DEEC),
-    outline = Color(0xFF7D6E86),
-    outlineVariant = Color(0xFFD9CFE0),
+    surfaceContainerLow = Color(0xFFF8F9FB),
+    surfaceContainer = Color(0xFFE9EDF2),
+    surfaceContainerHigh = Color(0xFFE5E9F0),
+    surfaceContainerHighest = Color(0xFFDDE2EA),
+    outline = Color(0xFF7D8696),
+    outlineVariant = Color(0xFFDDE1E8),
 )
 
+// Dark: lighter means closer, so cards (surfaceContainerLowest, which the app
+// uses for cards) sit one step above the page and raised controls above that.
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFE3C9F2),
-    onPrimary = Color(0xFF3A1D49),
-    primaryContainer = Color(0xFF52306A),
-    onPrimaryContainer = Color(0xFFF4E6FB),
-    secondary = Color(0xFF86D1FA),
-    onSecondary = Color(0xFF003450),
-    secondaryContainer = Color(0xFF0B4F75),
-    onSecondaryContainer = Brand.SkySoft,
-    tertiary = Color(0xFFFFB3AE),
-    onTertiary = Color(0xFF68000F),
-    tertiaryContainer = Color(0xFF8E1520),
-    onTertiaryContainer = Brand.RedSoft,
-    background = Brand.Night,
-    onBackground = Color(0xFFEDE3F2),
-    surface = Brand.Night,
-    onSurface = Color(0xFFEDE3F2),
-    surfaceVariant = Color(0xFF3A2C44),
-    onSurfaceVariant = Color(0xFFCFC1D8),
-    surfaceContainerLowest = Color(0xFF12081A),
-    surfaceContainerLow = Color(0xFF1F1228),
-    surfaceContainer = Color(0xFF241630),
-    surfaceContainerHigh = Color(0xFF2E2039),
-    surfaceContainerHighest = Color(0xFF392B44),
-    outline = Color(0xFF9C8CA6),
-    outlineVariant = Color(0xFF4A3B54),
+    primary = Color(0xFFA3BBEA),
+    onPrimary = Color(0xFF10203D),
+    primaryContainer = Color(0xFF2A3850),
+    onPrimaryContainer = Color(0xFFDCE6F8),
+    secondary = Color(0xFF63D19C),
+    onSecondary = Color(0xFF00391F),
+    secondaryContainer = Color(0xFF17402E),
+    onSecondaryContainer = Color(0xFFC8F0DA),
+    tertiary = Color(0xFFFF8C86),
+    onTertiary = Color(0xFF5C0E0C),
+    tertiaryContainer = Color(0xFF4F2224),
+    onTertiaryContainer = Color(0xFFFFDAD7),
+    error = Color(0xFFFF8C86),
+    onError = Color(0xFF5C0E0C),
+    errorContainer = Color(0xFF4F2224),
+    onErrorContainer = Color(0xFFFFDAD7),
+    background = Color(0xFF111418),
+    onBackground = Color(0xFFECEFF3),
+    surface = Color(0xFF111418),
+    onSurface = Color(0xFFECEFF3),
+    surfaceVariant = Color(0xFF262B34),
+    onSurfaceVariant = Color(0xFF98A1AE),
+    surfaceContainerLowest = Color(0xFF1A1E24),
+    surfaceContainerLow = Color(0xFF161A1F),
+    surfaceContainer = Color(0xFF1E232A),
+    surfaceContainerHigh = Color(0xFF262B34),
+    surfaceContainerHighest = Color(0xFF2E343E),
+    outline = Color(0xFF6B7482),
+    outlineVariant = Color(0xFF2B313B),
 )
 
-/** Colours outside Material's roles: the "sticker" outline and status accents. */
+/** Colours outside Material's roles: status accents, card depth and avatars. */
 @Immutable
 data class FltrColors(
-    val stroke: Color,
     val good: Color,
     val goodContainer: Color,
     val warn: Color,
     val warnContainer: Color,
+    val onWarnContainer: Color,
+    /** Cards cast a soft shadow in light mode; dark mode uses surface steps instead. */
+    val cardShadow: Dp,
+    /** Avatar fills paired with the initial colour that passes contrast on each. */
+    val avatars: List<Pair<Color, Color>>,
 )
 
 private val LightExtra = FltrColors(
-    stroke = Brand.Plum,
-    good = Brand.SkyDeep,
-    goodContainer = Brand.SkySoft,
-    warn = Color(0xFF8A5A00),
-    warnContainer = Color(0xFFFFEBC2),
+    good = Color(0xFF11804F),
+    goodContainer = Color(0xFFDCF0E5),
+    warn = Color(0xFFB54A0C),
+    warnContainer = Color(0xFFFCE6D8),
+    onWarnContainer = Color(0xFF4A1C00),
+    cardShadow = 2.dp,
+    avatars = listOf(
+        Color(0xFF2E4E86) to Color.White,
+        Color(0xFFB54A0C) to Color.White,
+        Color(0xFF0F7C70) to Color.White,
+        Color(0xFF7347B8) to Color.White,
+    ),
 )
 
 private val DarkExtra = FltrColors(
-    stroke = Color(0xFF5D4769),
-    good = Color(0xFF86D1FA),
-    goodContainer = Color(0xFF0B4F75),
-    warn = Color(0xFFFFCF70),
-    warnContainer = Color(0xFF5A3E00),
+    good = Color(0xFF63D19C),
+    goodContainer = Color(0xFF17402E),
+    warn = Color(0xFFFF9B63),
+    warnContainer = Color(0xFF4F2A14),
+    onWarnContainer = Color(0xFFFFDCC8),
+    cardShadow = 0.dp,
+    avatars = listOf(
+        Color(0xFFA3BBEA) to Color(0xFF111111),
+        Color(0xFFFF9B63) to Color(0xFF111111),
+        Color(0xFF5ECFC0) to Color(0xFF111111),
+        Color(0xFFB89AF0) to Color(0xFF111111),
+    ),
 )
 
 val LocalFltrColors = staticCompositionLocalOf { LightExtra }
@@ -159,13 +184,13 @@ private val FltrTypography = Typography(
     labelSmall = Base.labelSmall.n(FontWeight.Bold),
 )
 
-// Generous, friendly corners to match the illustration's rounded shapes.
+// Layers: 14dp cards, 10dp controls.
 private val FltrShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(14.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable

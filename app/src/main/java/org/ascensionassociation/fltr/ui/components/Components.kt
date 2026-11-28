@@ -1,11 +1,9 @@
 package org.ascensionassociation.fltr.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +52,8 @@ fun Astronaut(modifier: Modifier = Modifier) {
 }
 
 /**
- * A card in the style of the artwork: flat fill with a bold outline.
+ * A "Layers" card: one surface step above the page, with a soft shadow in
+ * light mode and no outline.
  */
 @Composable
 fun StickerCard(
@@ -64,13 +63,13 @@ fun StickerCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
-    val border = BorderStroke(2.dp, FltrTheme.colors.stroke)
+    val shadow = FltrTheme.colors.cardShadow
     if (onClick != null) {
-        Surface(onClick = onClick, modifier = modifier, shape = shape, color = color, border = border) {
+        Surface(onClick = onClick, modifier = modifier, shape = shape, color = color, shadowElevation = shadow) {
             Column(Modifier.padding(18.dp), content = content)
         }
     } else {
-        Surface(modifier = modifier, shape = shape, color = color, border = border) {
+        Surface(modifier = modifier, shape = shape, color = color, shadowElevation = shadow) {
             Column(Modifier.padding(18.dp), content = content)
         }
     }
@@ -105,26 +104,21 @@ fun TimeRing(
     }
 }
 
-private val AvatarColors = listOf(
-    Color(0xFFFFD9E4), Color(0xFFD6EFFC), Color(0xFFE5F6D3), Color(0xFFFFEBC2),
-    Color(0xFFEADCF3), Color(0xFFFFE2E0), Color(0xFFD5F2EC),
-)
-
-/** A round initial badge with a pastel colour picked from the name. */
+/** A round initial badge with a colour picked from the name. */
 @Composable
 fun PersonAvatar(name: String, modifier: Modifier = Modifier, size: Dp = 48.dp) {
-    val bg = AvatarColors[(name.lowercase().hashCode() and 0x7fffffff) % AvatarColors.size]
+    val avatars = FltrTheme.colors.avatars
+    val (bg, ink) = avatars[(name.lowercase().hashCode() and 0x7fffffff) % avatars.size]
     Box(
         modifier
             .size(size)
             .clip(CircleShape)
-            .background(bg)
-            .border(2.dp, FltrTheme.colors.stroke, CircleShape),
+            .background(bg),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             name.take(1).uppercase(),
-            color = Color(0xFF371A45),
+            color = ink,
             fontWeight = FontWeight.Black,
             fontSize = (size.value * 0.42f).sp,
         )
@@ -188,13 +182,13 @@ fun Illustrated(
         )
         if (primary != null) {
             Spacer(Modifier.height(24.dp))
-            Button(onClick = primary.second, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Button(shape = MaterialTheme.shapes.small, onClick = primary.second, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text(primary.first)
             }
         }
         if (secondary != null) {
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = secondary.second, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = secondary.second, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text(secondary.first)
             }
         }

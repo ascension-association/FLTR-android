@@ -84,7 +84,7 @@ fun PairScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(16.dp))
-            Surface(shape = CircleShape, color = Brand.SkySoft, modifier = Modifier.size(240.dp)) {
+            Surface(shape = CircleShape, color = Brand.Backdrop, modifier = Modifier.size(240.dp)) {
                 Astronaut(Modifier.padding(28.dp))
             }
             Spacer(Modifier.height(24.dp))
@@ -115,18 +115,18 @@ fun PairScreen(
             }
 
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onFind, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
+            Button(shape = MaterialTheme.shapes.small, onClick = onFind, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
                 Icon(Icons.Rounded.Search, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
                 Text("Find my FLTR box")
             }
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = scan, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = scan, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
                 Icon(Icons.Rounded.QrCodeScanner, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
                 Text("Scan pairing code")
             }
-            TextButton(onClick = { showPaste = true }, modifier = Modifier.padding(top = 4.dp)) {
+            TextButton(shape = MaterialTheme.shapes.small, onClick = { showPaste = true }, modifier = Modifier.padding(top = 4.dp)) {
                 Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
                 Text("Paste a pairing link instead")
@@ -142,7 +142,7 @@ fun PairScreen(
         PairState.Idle -> Unit
         PairState.Checking -> AlertDialog(
             onDismissRequest = onDismiss,
-            confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+            confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
             title = { Text("Connecting…") },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -153,7 +153,7 @@ fun PairScreen(
         )
         PairState.Searching -> AlertDialog(
             onDismissRequest = onDismiss,
-            confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+            confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
             title = { Text("Looking for FLTR…") },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -172,8 +172,8 @@ fun PairScreen(
                         "so this one will manage it. Only continue if this is your box."
                 )
             },
-            confirmButton = { Button(onClick = { onClaim(state.box) }) { Text("Pair") } },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+            confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = { onClaim(state.box) }) { Text("Pair") } },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
         )
         is PairState.Confirm -> AlertDialog(
             onDismissRequest = onDismiss,
@@ -184,8 +184,8 @@ fun PairScreen(
                         "Only continue if you just scanned your own box's code."
                 )
             },
-            confirmButton = { Button(onClick = { onConfirm(state.pairing) }) { Text("Pair") } },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+            confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = { onConfirm(state.pairing) }) { Text("Pair") } },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
         )
         is PairState.Failed -> AlertDialog(
             onDismissRequest = onDismiss,
@@ -193,20 +193,20 @@ fun PairScreen(
             text = { Text(state.message) },
             confirmButton = {
                 if (state.canSearchAgain) {
-                    Button(onClick = onFind) { Text("Search again") }
+                    Button(shape = MaterialTheme.shapes.small, onClick = onFind) { Text("Search again") }
                 } else if (state.pairing != null) {
-                    Button(onClick = { onConfirm(state.pairing) }) { Text("Try again") }
+                    Button(shape = MaterialTheme.shapes.small, onClick = { onConfirm(state.pairing) }) { Text("Try again") }
                 } else {
-                    Button(onClick = { onDismiss(); scan() }) { Text("Scan again") }
+                    Button(shape = MaterialTheme.shapes.small, onClick = { onDismiss(); scan() }) { Text("Scan again") }
                 }
             },
             dismissButton = {
                 if (state.canSaveAnyway && state.pairing != null) {
-                    TextButton(onClick = { onSaveAnyway(state.pairing) }) { Text("Save anyway") }
+                    TextButton(shape = MaterialTheme.shapes.small, onClick = { onSaveAnyway(state.pairing) }) { Text("Save anyway") }
                 } else if (state.canSearchAgain) {
-                    TextButton(onClick = { onDismiss(); scan() }) { Text("Scan code instead") }
+                    TextButton(shape = MaterialTheme.shapes.small, onClick = { onDismiss(); scan() }) { Text("Scan code instead") }
                 } else {
-                    TextButton(onClick = onDismiss) { Text("Close") }
+                    TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Close") }
                 }
             },
         )
@@ -244,7 +244,7 @@ private fun PasteDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-        confirmButton = { Button(onClick = { onSubmit(text) }, enabled = text.isNotBlank()) { Text("Pair") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = { onSubmit(text) }, enabled = text.isNotBlank()) { Text("Pair") } },
+        dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
     )
 }

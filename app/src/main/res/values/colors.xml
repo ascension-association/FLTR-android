@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Sampled from the official astronaut artwork. -->
-    <color name="sky_soft">#FFD6EFFC</color>
-    <color name="canvas">#FFFBF8FD</color>
-    <color name="canvas_night">#FF170B1F</color>
-    <color name="ic_launcher_background">#FFD6EFFC</color>
+    <!-- Window colours match the "Layers" theme (ui/theme/Theme.kt). -->
+    <color name="canvas">#FFEEF1F5</color>
+    <color name="canvas_night">#FF111418</color>
+    <!-- Behind the astronaut artwork: launcher icon and light splash screen. Brand.Backdrop in Compose. -->
+    <color name="brand_backdrop">#FFDFE6F2</color>
+    <color name="ic_launcher_background">@color/brand_backdrop</color>
 </resources>

@@ -74,7 +74,7 @@ fun ProblemBanner(problem: Problem, onRetry: () -> Unit, onPairAgain: () -> Unit
                 modifier = Modifier.size(20.dp),
             )
             Text(problem.title(), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            TextButton(onClick = if (needsPairing) onPairAgain else onRetry) {
+            TextButton(shape = MaterialTheme.shapes.small, onClick = if (needsPairing) onPairAgain else onRetry) {
                 Text(if (needsPairing) "Pair again" else "Retry")
             }
         }

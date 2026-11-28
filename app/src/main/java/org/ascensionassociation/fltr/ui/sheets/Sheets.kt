@@ -115,11 +115,11 @@ fun AllowanceSheet(
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (canUseRulesDefault) {
-                    TextButton(onClick = { onSave(null) }) { Text("Use FLTR default") }
+                    TextButton(shape = MaterialTheme.shapes.small, onClick = { onSave(null) }) { Text("Use FLTR default") }
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-                Button(onClick = { onSave(seconds.toLong()) }) { Text("Save") }
+                TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") }
+                Button(shape = MaterialTheme.shapes.small, onClick = { onSave(seconds.toLong()) }) { Text("Save") }
             }
         }
     }
@@ -208,6 +208,7 @@ fun DeviceChooser(
                 modifier = Modifier.weight(1f),
             )
             Button(
+                shape = MaterialTheme.shapes.small,
                 onClick = {
                     selected.add(DeviceBody(manualType, manualValue))
                     manualValue = ""
@@ -250,6 +251,7 @@ fun AddDeviceSheet(
             DeviceChooser(seen, selected)
             Spacer(Modifier.height(16.dp))
             Button(
+                shape = MaterialTheme.shapes.small,
                 onClick = { onAdd(selected.toList()) },
                 enabled = selected.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -299,6 +301,7 @@ fun AddPersonSheet(
                 DeviceChooser(seen, selected)
                 Spacer(Modifier.height(20.dp))
                 Button(
+                    shape = MaterialTheme.shapes.small,
                     onClick = { onCreate(name, allowance, selected.toList()) },
                     enabled = name.isNotEmpty() && nameError == null,
                     modifier = Modifier.fillMaxWidth().height(52.dp),

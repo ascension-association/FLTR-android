@@ -121,14 +121,14 @@ fun FamilyScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, String) -> Unit) {
-    StickerCard(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiaryContainer) {
+    StickerCard(Modifier.fillMaxWidth(), color = FltrTheme.colors.warnContainer) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+            Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = FltrTheme.colors.onWarnContainer)
             Spacer(Modifier.width(10.dp))
             Text(
                 if (requests.size == 1) "1 request" else "${requests.size} requests",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                color = FltrTheme.colors.onWarnContainer,
             )
         }
         requests.forEach { r ->
@@ -137,7 +137,7 @@ private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, St
             Text(
                 if (r.isSite) "$who asks to unblock ${r.host ?: r.domain}" else "$who asks for ${r.minutes} more minutes",
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                color = FltrTheme.colors.onWarnContainer,
             )
             val detail = buildList {
                 if (r.isSite) {
@@ -149,28 +149,28 @@ private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, St
                 parseTime(r.time)?.let { add(formatRelative(it)) }
             }.joinToString(" · ")
             if (detail.isNotEmpty()) {
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = FltrTheme.colors.onWarnContainer)
             }
             r.message?.takeIf { it.isNotBlank() }?.let {
-                Text("“$it”", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                Text("“$it”", style = MaterialTheme.typography.bodyMedium, color = FltrTheme.colors.onWarnContainer)
             }
             if (r.isSite && r.domain != null && r.domain != r.host) {
                 Text(
                     "Allowing unblocks ${r.domain} and its subdomains, only on this device.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    color = FltrTheme.colors.onWarnContainer,
                 )
             }
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (r.isSite) {
-                    FilledTonalButton(onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_HOUR) }) { Text("1 hour") }
-                    FilledTonalButton(onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_TODAY) }) { Text("Today") }
-                    FilledTonalButton(onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_ALWAYS) }) { Text("Always") }
+                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_HOUR) }) { Text("1 hour") }
+                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_TODAY) }) { Text("Today") }
+                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_ALWAYS) }) { Text("Always") }
                 } else if (r.user != null) {
-                    FilledTonalButton(onClick = { onDecide(r, FltrRequest.DECISION_ALLOW) }) { Text("Give ${r.minutes} min") }
+                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { onDecide(r, FltrRequest.DECISION_ALLOW) }) { Text("Give ${r.minutes} min") }
                 }
-                OutlinedButton(onClick = { onDecide(r, FltrRequest.DECISION_DENY) }) { Text("No") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onDecide(r, FltrRequest.DECISION_DENY) }) { Text("No") }
             }
         }
     }
@@ -203,7 +203,7 @@ private fun EventsCard(events: List<ProtectionEvent>, onDismiss: () -> Unit) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Got it") }
+        TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Got it") }
     }
 }
 
@@ -314,6 +314,7 @@ private fun UserCard(user: FltrUser, onClick: () -> Unit, onPause: () -> Unit, o
                     )
                 }
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.small,
                     onClick = onExtra,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                     modifier = Modifier.height(32.dp),

@@ -179,11 +179,12 @@ fun UserScreen(
                 },
                 confirmButton = {
                     Button(
+                        shape = MaterialTheme.shapes.small,
                         onClick = { confirmDelete = false; onDelete(user) },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     ) { Text("Remove") }
                 },
-                dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmDelete = false }) { Text("Cancel") } },
             )
         }
     }
@@ -252,6 +253,7 @@ private fun PauseCard(user: FltrUser, onToggle: () -> Unit) {
             }
             Spacer(Modifier.size(12.dp))
             Button(
+                shape = MaterialTheme.shapes.small,
                 onClick = onToggle,
                 colors = if (user.paused) ButtonDefaults.buttonColors()
                 else ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary),
@@ -317,7 +319,7 @@ private fun DevicesCard(user: FltrUser, seen: List<SeenDevice>, onAdd: () -> Uni
     StickerCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Devices", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onAdd) {
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onAdd) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(4.dp))
                 Text("Add")

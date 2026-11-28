@@ -106,11 +106,12 @@ fun BoxScreen(
             },
             confirmButton = {
                 Button(
+                    shape = MaterialTheme.shapes.small,
                     onClick = { confirmForget = false; onForget() },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) { Text("Forget") }
             },
-            dismissButton = { TextButton(onClick = { confirmForget = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false }) { Text("Cancel") } },
         )
     }
 }
@@ -226,7 +227,7 @@ private fun ConnectionCard(pairing: Pairing, onForget: () -> Unit) {
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
         )
-        OutlinedButton(onClick = onForget, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onForget, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
             Text("Forget this box")

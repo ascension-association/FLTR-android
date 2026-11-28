@@ -165,13 +165,13 @@ private fun RenameDialog(device: SeenDevice, onSave: (String) -> Unit, onDismiss
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(text) }, enabled = canSave) { Text("Save") }
+            Button(shape = MaterialTheme.shapes.small, onClick = { onSave(text) }, enabled = canSave) { Text("Save") }
         },
         dismissButton = {
             if (device.name != null) {
-                TextButton(onClick = { onSave("") }) { Text("Remove name") }
+                TextButton(shape = MaterialTheme.shapes.small, onClick = { onSave("") }) { Text("Remove name") }
             } else {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") }
             }
         },
     )
@@ -297,7 +297,7 @@ private fun AssignSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onRename) {
+                TextButton(shape = MaterialTheme.shapes.small, onClick = onRename) {
                     Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(6.dp))
                     Text(if (device.name == null) "Name it" else "Rename")
@@ -335,7 +335,7 @@ private fun AssignSheet(
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { onAddPerson(device.toBody(preferMac = byMac)) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Button(shape = MaterialTheme.shapes.small, onClick = { onAddPerson(device.toBody(preferMac = byMac)) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Icon(Icons.Rounded.PersonAdd, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
                 Text("Someone new")

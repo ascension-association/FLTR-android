@@ -69,6 +69,14 @@ for i, (u, ip, reason, h) in enumerate([
     if u: e["user"] = u
     if ip == "192.168.1.31": e["client_label"] = "Smart TV YouTube"
     blocks.append(e)
+for u, ip, host, lst, cat, h in [
+    ("alice", "192.168.1.10", "www.bet365.com", "HaGeZi Gambling", "Gambling", 0.8),
+    (None, "192.168.1.31", "www.pornhub.com", "OISD NSFW", "Adult content", 3.2),
+    ("bob", "192.168.1.11", "nordvpn.com", "HaGeZi VPN & Proxy Bypass", "VPNs & proxies", 5)]:
+    e = dict(time=iso(now() - timedelta(hours=h)), proto="dns", client=ip, client_port=0, server="", server_port=53,
+             **{"class": "DNS"}, host=host, reason="blocklist", list=lst, category=cat, entry=host.removeprefix("www."))
+    if u: e["user"] = u
+    blocks.append(e)
 blocks.sort(key=lambda e: e["time"])
 
 names = {}  # "mac aa:..." or "ip 1.2.3.4/32" -> name

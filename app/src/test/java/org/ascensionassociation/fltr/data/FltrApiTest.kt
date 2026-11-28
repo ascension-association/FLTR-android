@@ -104,6 +104,28 @@ class FltrApiTest {
     }
 
     @Test
+    fun decodesBlocklistEntries() = runTest {
+        server.enqueue(
+            json(
+                """[{"time":"2026-10-12T14:20:05Z","proto":"dns","client":"192.168.1.10","class":"DNS",
+                "host":"www.bet365.com","user":"alice","reason":"blocklist","list":"HaGeZi Gambling",
+                "category":"Gambling","entry":"bet365.com"},
+                {"time":"2026-10-12T14:21:00Z","class":"DNS","host":"x.example","reason":"blocklist","list":"lists.example.org/x"},
+                {"time":"2026-10-12T14:22:00Z","class":"TLS.YouTube","reason":"rule","rule":{"type":"ip","value":"192.168.1.10/32"}}]"""
+            )
+        )
+        val (list, unknown, rule) = api().blocks()
+        assertTrue(list.fromList)
+        assertEquals("Gambling", list.app)
+        assertEquals("HaGeZi Gambling", list.list)
+        assertEquals("bet365.com", list.entry)
+        assertNull(list.rule)
+        assertEquals("Blocked site", unknown.app)
+        assertFalse(rule.fromList)
+        assertEquals("YouTube", rule.app)
+    }
+
+    @Test
     fun marksTheRouterByThePhonesGateway() {
         val seen = listOf(
             SeenDevice(ip = "192.168.1.1"),

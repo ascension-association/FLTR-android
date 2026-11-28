@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.PauseCircle
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -115,6 +116,8 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean) {
     val (icon, tint, why) = when (entry.reason) {
         BlockEntry.REASON_ALLOWANCE -> Triple(Icons.Rounded.HourglassBottom, extra.warn, "Out of time")
         BlockEntry.REASON_PAUSED -> Triple(Icons.Rounded.PauseCircle, MaterialTheme.colorScheme.tertiary, "Paused")
+        BlockEntry.REASON_BLOCKLIST ->
+            Triple(Icons.Rounded.Public, MaterialTheme.colorScheme.tertiary, entry.list?.let { "On $it" } ?: "On a block list")
         else -> Triple(Icons.Rounded.Block, MaterialTheme.colorScheme.tertiary, "Always blocked")
     }
     val who = entry.user?.let(::displayName) ?: entry.clientLabel ?: entry.client
@@ -131,7 +134,8 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(why, entry.host, entry.clientLabel.takeIf { showUser && entry.user != null })
+                (if (entry.fromList) listOfNotNull(entry.host, why)
+                else listOfNotNull(why, entry.host, entry.clientLabel.takeIf { showUser && entry.user != null }))
                     .joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

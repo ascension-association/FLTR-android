@@ -161,14 +161,28 @@ data class BlockEntry(
     val reason: String = REASON_RULE,
     val allowance: String? = null,
     val mode: String? = null,
+    /** For [REASON_BLOCKLIST]: the domain list that has [host], e.g. "HaGeZi Gambling". */
+    val list: String? = null,
+    /** For [REASON_BLOCKLIST]: what that list blocks, e.g. "Gambling". */
+    val category: String? = null,
+    /** For [REASON_BLOCKLIST]: the listed domain that matched ([host] or a parent). */
+    val entry: String? = null,
 ) {
-    /** The protocol nDPI saw, e.g. "YouTube" from "TLS.YouTube". */
-    val app: String get() = classification.substringAfterLast('.').ifEmpty { classification }
+    val fromList: Boolean get() = reason == REASON_BLOCKLIST
+
+    /**
+     * What was blocked: the protocol nDPI saw, e.g. "YouTube" from
+     * "TLS.YouTube", or for a domain list, the kind of site.
+     */
+    val app: String
+        get() = if (fromList) category?.takeIf { it.isNotBlank() } ?: "Blocked site"
+        else classification.substringAfterLast('.').ifEmpty { classification }
 
     companion object {
         const val REASON_RULE = "rule"
         const val REASON_ALLOWANCE = "allowance_exhausted"
         const val REASON_PAUSED = "paused"
+        const val REASON_BLOCKLIST = "blocklist"
     }
 }
 

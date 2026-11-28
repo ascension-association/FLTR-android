@@ -342,22 +342,30 @@ class FltrViewModel(
         _messages.send("Saved ${displayName(user.name)}'s daily time")
     }
 
-    fun createUser(name: String, allowanceSeconds: Long, devices: List<DeviceBody>, onDone: () -> Unit) =
+    fun createUser(
+        name: String,
+        allowanceSeconds: Long,
+        devices: List<DeviceBody>,
+        deviceNames: Map<DeviceBody, String> = emptyMap(),
+        onDone: () -> Unit,
+    ) =
         launchCall { api ->
             detachFromOtherUsers(api, name, devices)
             api.putUser(name, PutUserBody(allowanceSeconds = allowanceSeconds, devices = devices))
+            saveDeviceNames(api, deviceNames)
             reloadUsers(api)
             onDone()
             _messages.send("Added ${displayName(name)}")
         }
 
     /** One PUT for all of them: PUT replaces the device list, so separate calls would race. */
-    fun addDevices(user: FltrUser, devices: List<DeviceBody>) = launchCall { api ->
+    fun addDevices(user: FltrUser, devices: List<DeviceBody>, names: Map<DeviceBody, String> = emptyMap()) = launchCall { api ->
         if (devices.isEmpty()) return@launchCall
         detachFromOtherUsers(api, user.name, devices)
         val current = user.settingsDevices.map { it.toBody() }
         val added = devices.filterNot { new -> current.any { it.matches(new) } }
         api.putUser(user.name, bodyWithDevices(user, current + added))
+        saveDeviceNames(api, names)
         reloadUsers(api)
         _messages.send(
             if (devices.size == 1) "Added the device to ${displayName(user.name)}"
@@ -393,6 +401,16 @@ class FltrViewModel(
         reloadUsers(api)
         refreshDevicesNow(api)
         _messages.send(if (trimmed.isEmpty()) "Removed the device's name" else "Renamed to $trimmed")
+    }
+
+    /**
+     * Names devices just added, by the address they were added with (the
+     * device chooser prefers MAC, so names survive IP changes).
+     */
+    private suspend fun saveDeviceNames(api: FltrApi, names: Map<DeviceBody, String>) {
+        if (names.isEmpty()) return
+        names.forEach { (body, name) -> api.setName(body.type, body.value, name) }
+        refreshDevicesNow(api)
     }
 
     private suspend fun refreshDevicesNow(api: FltrApi) {

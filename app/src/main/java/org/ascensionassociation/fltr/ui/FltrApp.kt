@@ -269,8 +269,8 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 existingNames = state.users.map { it.name.lowercase() }.toSet(),
                 seen = state.devices,
                 initialDevices = listOfNotNull(addPersonDevice),
-                onCreate = { name, allowance, devices ->
-                    vm.createUser(name, allowance, devices) {
+                onCreate = { name, allowance, devices, deviceNames ->
+                    vm.createUser(name, allowance, devices, deviceNames) {
                         addPerson = false
                         addPersonDevice = null
                     }

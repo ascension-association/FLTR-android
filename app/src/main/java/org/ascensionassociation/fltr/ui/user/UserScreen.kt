@@ -85,7 +85,7 @@ fun UserScreen(
     onPause: (FltrUser, Boolean) -> Unit,
     onExtra: (FltrUser, Long) -> Unit,
     onSetAllowance: (FltrUser, Long?) -> Unit,
-    onAddDevices: (FltrUser, List<DeviceBody>) -> Unit,
+    onAddDevices: (FltrUser, List<DeviceBody>, Map<DeviceBody, String>) -> Unit,
     onRemoveDevice: (FltrUser, DeviceBody) -> Unit,
     onDelete: (FltrUser) -> Unit,
     onLoadDevices: () -> Unit,
@@ -162,7 +162,7 @@ fun UserScreen(
             AddDeviceSheet(
                 personName = user.name,
                 seen = state.devices.filter { d -> mine.none { it.matches(DeviceBody("mac", d.mac ?: "")) || it.matches(DeviceBody("ip", d.ip)) } },
-                onAdd = { addDevice = false; onAddDevices(user, it) },
+                onAdd = { devices, names -> addDevice = false; onAddDevices(user, devices, names) },
                 onDismiss = { addDevice = false },
             )
         }

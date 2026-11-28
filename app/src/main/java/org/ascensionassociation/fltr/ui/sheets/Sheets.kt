@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -128,6 +129,36 @@ fun AllowanceSheet(
 /** A device the person can pick: seen on the network, not yet theirs. */
 private fun SeenDevice.title() = title ?: host?.let { "Last visited $it" } ?: "Unknown device"
 
+/** Longest device name FLTR accepts. */
+const val MAX_DEVICE_NAME = 64
+
+/** Keeps a typed device name within what FLTR accepts. */
+fun cleanDeviceName(text: String): String = text.filterNot(Char::isISOControl).take(MAX_DEVICE_NAME)
+
+/**
+ * The names to save for [selected] devices: only ones the parent typed, and
+ * only when they differ from the name FLTR already has.
+ */
+fun namesToSave(seen: List<SeenDevice>, selected: List<DeviceBody>, names: Map<DeviceBody, String>): Map<DeviceBody, String> =
+    selected.mapNotNull { body ->
+        val name = names[body]?.trim().orEmpty()
+        val current = seen.firstOrNull { it.toBody() == body }?.name
+        if (name.isEmpty() || name == current) null else body to name
+    }.toMap()
+
+@Composable
+private fun DeviceNameField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(cleanDeviceName(it)) },
+        label = { Text("Device name (optional)") },
+        placeholder = { Text("e.g. Alice's iPad") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
 /** MAC is steadier than IP on most home networks, unless the phone randomizes it. */
 fun SeenDevice.toBody(preferMac: Boolean = true): DeviceBody =
     if (preferMac && mac != null) DeviceBody("mac", mac) else DeviceBody("ip", ip)
@@ -149,17 +180,19 @@ private fun SeenDeviceRow(device: SeenDevice, checked: Boolean, onToggle: () -> 
 }
 
 /**
- * Pick devices from what FLTR has seen, or type a MAC or IP address.
- * Shared by "Add device" and "Add person".
+ * Pick devices from what FLTR has seen, or type a MAC or IP address, and
+ * optionally name each one. Shared by "Add device" and "Add person".
  */
 @Composable
 fun DeviceChooser(
     seen: List<SeenDevice>,
     selected: MutableList<DeviceBody>,
+    names: MutableMap<DeviceBody, String>,
     modifier: Modifier = Modifier,
 ) {
     var manualType by rememberSaveable { mutableStateOf("mac") }
     var manualValue by rememberSaveable { mutableStateOf("") }
+    var manualName by rememberSaveable { mutableStateOf("") }
     // The router isn't anyone's device.
     val seen = seen.filterNot { it.router }
     Column(modifier) {
@@ -177,7 +210,20 @@ fun DeviceChooser(
                     val body = device.toBody()
                     val checked = selected.any { it == body }
                     SeenDeviceRow(device, checked) {
-                        if (checked) selected.removeAll { it == body } else selected.add(body)
+                        if (checked) {
+                            selected.removeAll { it == body }
+                            names.remove(body)
+                        } else {
+                            selected.add(body)
+                            device.name?.let { names[body] = it }
+                        }
+                    }
+                    if (checked) {
+                        DeviceNameField(
+                            value = names[body].orEmpty(),
+                            onChange = { names[body] = it },
+                            modifier = Modifier.padding(start = 16.dp, end = 4.dp, bottom = 8.dp),
+                        )
                     }
                 }
             }
@@ -210,18 +256,24 @@ fun DeviceChooser(
             Button(
                 shape = MaterialTheme.shapes.small,
                 onClick = {
-                    selected.add(DeviceBody(manualType, manualValue))
+                    val body = DeviceBody(manualType, manualValue)
+                    if (body !in selected) selected.add(body)
+                    if (manualName.isNotBlank()) names[body] = manualName.trim()
                     manualValue = ""
+                    manualName = ""
                 },
                 enabled = manualValue.isNotEmpty(),
             ) { Text("Add") }
         }
+        Spacer(Modifier.height(8.dp))
+        DeviceNameField(manualName, onChange = { manualName = it })
         val manual = selected.filter { body -> seen.none { it.toBody() == body } }
         if (manual.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             manual.forEach { body ->
+                val name = names[body]?.takeIf { it.isNotBlank() }?.let { "$it, " }.orEmpty()
                 Text(
-                    "• ${body.value} (${body.type.uppercase()})",
+                    "• $name${body.value} (${body.type.uppercase()})",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -234,10 +286,11 @@ fun DeviceChooser(
 fun AddDeviceSheet(
     personName: String,
     seen: List<SeenDevice>,
-    onAdd: (List<DeviceBody>) -> Unit,
+    onAdd: (devices: List<DeviceBody>, names: Map<DeviceBody, String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val selected = remember { mutableStateListOf<DeviceBody>() }
+    val names = remember { mutableStateMapOf<DeviceBody, String>() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier
@@ -248,11 +301,11 @@ fun AddDeviceSheet(
         ) {
             Text("Add a device for ${displayName(personName)}", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(12.dp))
-            DeviceChooser(seen, selected)
+            DeviceChooser(seen, selected, names)
             Spacer(Modifier.height(16.dp))
             Button(
                 shape = MaterialTheme.shapes.small,
-                onClick = { onAdd(selected.toList()) },
+                onClick = { onAdd(selected.toList(), namesToSave(seen, selected, names)) },
                 enabled = selected.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text(if (selected.size > 1) "Add ${selected.size} devices" else "Add device") }
@@ -265,13 +318,18 @@ fun AddDeviceSheet(
 fun AddPersonSheet(
     existingNames: Set<String>,
     seen: List<SeenDevice>,
-    onCreate: (name: String, allowanceSeconds: Long, devices: List<DeviceBody>) -> Unit,
+    onCreate: (name: String, allowanceSeconds: Long, devices: List<DeviceBody>, deviceNames: Map<DeviceBody, String>) -> Unit,
     onDismiss: () -> Unit,
     initialDevices: List<DeviceBody> = emptyList(),
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var allowance by rememberSaveable { mutableStateOf(60 * 60L) }
     val selected = remember { mutableStateListOf<DeviceBody>().apply { addAll(initialDevices) } }
+    val deviceNames = remember {
+        mutableStateMapOf<DeviceBody, String>().apply {
+            initialDevices.forEach { body -> seen.firstOrNull { it.toBody() == body }?.name?.let { put(body, it) } }
+        }
+    }
     val nameError = when {
         name.isEmpty() -> null
         !isValidUserName(name) -> "Use letters, numbers, '.', '_' or '-' (no spaces)"
@@ -298,11 +356,11 @@ fun AddPersonSheet(
                 Spacer(Modifier.height(24.dp))
                 Text("Their devices", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
-                DeviceChooser(seen, selected)
+                DeviceChooser(seen, selected, deviceNames)
                 Spacer(Modifier.height(20.dp))
                 Button(
                     shape = MaterialTheme.shapes.small,
-                    onClick = { onCreate(name, allowance, selected.toList()) },
+                    onClick = { onCreate(name, allowance, selected.toList(), namesToSave(seen, selected, deviceNames)) },
                     enabled = name.isNotEmpty() && nameError == null,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) { Text("Add ${if (name.isEmpty()) "person" else displayName(name)}") }

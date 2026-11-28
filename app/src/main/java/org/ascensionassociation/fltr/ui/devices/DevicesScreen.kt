@@ -59,6 +59,7 @@ import org.ascensionassociation.fltr.ui.components.PersonAvatar
 import org.ascensionassociation.fltr.ui.components.Pill
 import org.ascensionassociation.fltr.ui.components.ProblemBanner
 import org.ascensionassociation.fltr.ui.components.StickerCard
+import org.ascensionassociation.fltr.ui.sheets.cleanDeviceName
 import org.ascensionassociation.fltr.ui.sheets.toBody
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatRelative
@@ -133,9 +134,6 @@ fun DevicesScreen(
     }
 }
 
-/** Longest name FLTR accepts. */
-private const val MAX_NAME = 64
-
 @Composable
 private fun RenameDialog(device: SeenDevice, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(device.name.orEmpty()) }
@@ -147,7 +145,7 @@ private fun RenameDialog(device: SeenDevice, onSave: (String) -> Unit, onDismiss
             Column {
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { if (it.length <= MAX_NAME) text = it.filterNot(Char::isISOControl) },
+                    onValueChange = { text = cleanDeviceName(it) },
                     label = { Text("Name") },
                     placeholder = { Text("e.g. Alice's iPad") },
                     singleLine = true,

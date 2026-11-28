@@ -46,6 +46,17 @@ seen = [
     dict(ip="192.168.1.23", client_label="Safari (TCP)", host="www.google.com", m=9),
     dict(ip="192.168.1.31", mac="aa:bb:cc:dd:ee:07", client_label="Smart TV YouTube", host="www.youtube.com", m=26),
     dict(ip="192.168.1.52", mac="aa:bb:cc:dd:ee:09", host="connectivitycheck.gstatic.com", m=95),
+    dict(ip="192.168.1.1", mac="aa:bb:cc:dd:ee:fe", host="pool.ntp.org", m=3, router=True),
+]
+# MOCK_FLTR_PROTECTION=waiting shows the "not protecting" state.
+PROT = os.environ.get("MOCK_FLTR_PROTECTION", "steering")
+events = [
+    dict(id=2, time=iso(now() - timedelta(hours=5)), kind="offline",
+         message="FLTR was off or unplugged for about 2 hours, so your devices weren't protected during that time.",
+         **{"from": iso(now() - timedelta(hours=7, minutes=12)), "to": iso(now() - timedelta(hours=5))}),
+    dict(id=3, time=iso(now() - timedelta(minutes=40)), kind="router_side",
+         message="Both of FLTR's ports are in use, but some devices are connected straight to your router (by cable or "
+                 "its Wi-Fi). FLTR keeps protecting all of them, including any on its second port."),
 ]
 blocks = []
 for i, (u, ip, reason, h) in enumerate([
@@ -102,7 +113,12 @@ class H(BaseHTTPRequestHandler):
             return self.reply(200, dict(mode="queue", fail_closed=True, protocols=["YouTube", "YouTubeUpload", "YouTubeKids"],
                 started=iso(STARTED), time=iso(now()), uptime_seconds=int((now() - STARTED).total_seconds()),
                 next_reset=reset.astimezone(timezone(timedelta(hours=-7))).isoformat(), rules={"ip": 1, "mac": 3, "ja4": 0},
-                users=len(users)))
+                users=len(users),
+                protection=dict(state=PROT, since=iso(STARTED), devices_active=4, message={
+                    "steering": "FLTR is protecting the devices on your home network.",
+                    "waiting": "FLTR isn't protecting your home network. Check that its cable goes to your router.",
+                }.get(PROT, "")),
+                events=sorted(events, key=lambda e: -e["id"])))
         if p == "/api/v1/users" and m == "GET":
             return self.reply(200, [user_obj(k) for k in sorted(users)])
         if p == "/api/v1/devices" and m == "GET":

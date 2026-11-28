@@ -38,6 +38,8 @@ import java.time.Instant
 import org.ascensionassociation.fltr.BuildConfig
 import org.ascensionassociation.fltr.data.FltrStatus
 import org.ascensionassociation.fltr.data.Pairing
+import org.ascensionassociation.fltr.data.Protection
+import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.HomeState
 import org.ascensionassociation.fltr.ui.components.Astronaut
@@ -120,6 +122,18 @@ private fun StatusCard(status: FltrStatus) {
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Protection", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
+        status.protection?.let { prot ->
+            Fact(
+                "Network",
+                when (prot.state) {
+                    Protection.STATE_STEERING -> "Steers every device's traffic through FLTR"
+                    Protection.STATE_BRIDGE -> "Sits between your router and your devices"
+                    else -> prot.message.ifEmpty { prot.state }
+                },
+                warn = prot.unprotected,
+            )
+            Fact("Devices active", "${prot.devicesActive} in the last 15 minutes")
+        }
         Fact(
             "Filtering",
             when (status.mode) {
@@ -161,6 +175,19 @@ private fun StatusCard(status: FltrStatus) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
         )
+        if (status.events.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Text("Recent changes", style = MaterialTheme.typography.titleSmall)
+            status.events.take(5).forEach { e ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    ProtectionAlerts.title(e) + (parseTime(e.time)?.let { " · " + formatRelative(it) } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (e.warning) FltrTheme.colors.warn else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(e.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 

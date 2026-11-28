@@ -20,7 +20,50 @@ data class FltrStatus(
     @SerialName("next_reset") val nextReset: String? = null,
     val rules: Map<String, Int> = emptyMap(),
     val users: Int = 0,
+    /** Missing from FLTR boxes older than 0.2.9. */
+    val protection: Protection? = null,
+    /** Newest first. */
+    val events: List<ProtectionEvent> = emptyList(),
 )
+
+/** What FLTR's network protection covers now (docs/API.md, GET /status). */
+@Serializable
+data class Protection(
+    val state: String = "",
+    val since: String? = null,
+    val message: String = "",
+    @SerialName("devices_active") val devicesActive: Int = 0,
+) {
+    /** True when FLTR isn't protecting the home network right now. */
+    val unprotected: Boolean get() = state == STATE_WAITING || state == STATE_OFF
+
+    companion object {
+        const val STATE_STEERING = "steering"
+        const val STATE_BRIDGE = "bridge"
+        const val STATE_WAITING = "waiting"
+        const val STATE_OFF = "off"
+    }
+}
+
+/** A change to FLTR's protection the parent should hear about. */
+@Serializable
+data class ProtectionEvent(
+    val id: Long,
+    val time: String? = null,
+    val kind: String = "",
+    val message: String = "",
+    val from: String? = null,
+    val to: String? = null,
+) {
+    /** Bad news: protection stopped, or was off for a while. Other events are reassurance. */
+    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE
+
+    companion object {
+        const val KIND_WAITING = "waiting"
+        const val KIND_OFFLINE = "offline"
+        const val KIND_ROUTER_SIDE = "router_side"
+    }
+}
 
 @Serializable
 data class FltrUser(
@@ -77,10 +120,25 @@ data class SeenDevice(
     val rule: String? = null,
     /** The name given to this device in the app (by MAC, or else IP), if any. */
     val name: String? = null,
+    /**
+     * The home network's router. FLTR sets it for its default gateway; the
+     * app also sets it for the phone's (see [markRouter]). It isn't offered
+     * to be given to a person.
+     */
+    val router: Boolean = false,
 ) {
     /** What to call it: its given name, else the software FLTR recognized. */
     val title: String? get() = name?.takeIf { it.isNotBlank() } ?: clientLabel
 }
+
+/**
+ * Marks the router in [devices], also by the phone's own default [gateways]
+ * on the home Wi-Fi, for boxes that don't flag it themselves. The router
+ * goes last: it's listed, but there's nothing to do with it.
+ */
+fun markRouter(devices: List<SeenDevice>, gateways: Collection<String>): List<SeenDevice> =
+    devices.map { if (!it.router && it.ip in gateways) it.copy(router = true) else it }
+        .sortedBy { it.router }
 
 @Serializable
 data class BlockRule(val type: String = "", val value: String = "")

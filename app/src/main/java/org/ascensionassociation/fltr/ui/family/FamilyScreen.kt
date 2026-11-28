@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
@@ -27,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,7 +39,9 @@ import java.time.Duration
 import java.time.Instant
 import org.ascensionassociation.fltr.data.FltrStatus
 import org.ascensionassociation.fltr.data.FltrUser
+import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.parseTime
+import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.ui.HomeState
 import org.ascensionassociation.fltr.ui.components.Illustrated
 import org.ascensionassociation.fltr.ui.components.PersonAvatar
@@ -49,6 +53,7 @@ import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatClock
 import org.ascensionassociation.fltr.util.formatDuration
+import org.ascensionassociation.fltr.util.formatRelative
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +66,7 @@ fun FamilyScreen(
     onAddPerson: () -> Unit,
     onPause: (FltrUser, Boolean) -> Unit,
     onExtra: (FltrUser, Long) -> Unit,
+    onDismissEvents: () -> Unit = {},
 ) {
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -77,6 +83,9 @@ fun FamilyScreen(
             }
             state.status?.let { status ->
                 item { ProtectionCard(status) }
+            }
+            if (state.newEvents.isNotEmpty()) {
+                item { EventsCard(state.newEvents, onDismiss = onDismissEvents) }
             }
             if (state.loaded && state.users.isEmpty()) {
                 item {
@@ -99,11 +108,48 @@ fun FamilyScreen(
     }
 }
 
+/** What changed with FLTR's protection since the parent last looked. */
+@Composable
+private fun EventsCard(events: List<ProtectionEvent>, onDismiss: () -> Unit) {
+    val extra = FltrTheme.colors
+    val warn = events.any { it.warning }
+    StickerCard(
+        Modifier.fillMaxWidth(),
+        color = if (warn) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (warn) Icons.Rounded.Warning else Icons.Rounded.Info,
+                contentDescription = null,
+                tint = if (warn) extra.warn else MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text("What changed", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        }
+        events.take(5).forEach { e ->
+            Spacer(Modifier.height(10.dp))
+            Text(ProtectionAlerts.title(e), style = MaterialTheme.typography.titleSmall)
+            Text(
+                listOfNotNull(e.message, parseTime(e.time)?.let { formatRelative(it) }).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Got it") }
+    }
+}
+
 @Composable
 private fun ProtectionCard(status: FltrStatus) {
     val extra = FltrTheme.colors
     val reset = parseTime(status.nextReset)
-    StickerCard(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondaryContainer) {
+    val prot = status.protection
+    val unprotected = prot?.unprotected == true
+    val ok = status.failClosed && !unprotected
+    StickerCard(
+        Modifier.fillMaxWidth(),
+        color = if (unprotected) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
@@ -111,24 +157,27 @@ private fun ProtectionCard(status: FltrStatus) {
                 modifier = Modifier.size(48.dp),
             ) {
                 Icon(
-                    if (status.failClosed) Icons.Rounded.Shield else Icons.Rounded.Warning,
+                    if (ok) Icons.Rounded.Shield else Icons.Rounded.Warning,
                     contentDescription = null,
-                    tint = if (status.failClosed) extra.good else extra.warn,
+                    tint = if (ok) extra.good else extra.warn,
                     modifier = Modifier.padding(10.dp),
                 )
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
+                val onCard = if (unprotected) MaterialTheme.colorScheme.onErrorContainer
+                else MaterialTheme.colorScheme.onSecondaryContainer
                 Text(
-                    "Your home is protected",
+                    if (unprotected) "Your home isn't protected" else "Your home is protected",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = onCard,
                 )
                 Text(
-                    "Managing " + status.protocols.joinToString(", ").ifEmpty { "nothing yet" },
+                    if (unprotected) prot?.message.orEmpty()
+                    else "Managing " + status.protocols.joinToString(", ").ifEmpty { "nothing yet" },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    maxLines = 2,
+                    color = onCard,
+                    maxLines = if (unprotected) 4 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

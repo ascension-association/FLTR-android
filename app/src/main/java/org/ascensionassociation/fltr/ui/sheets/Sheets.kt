@@ -160,6 +160,8 @@ fun DeviceChooser(
 ) {
     var manualType by rememberSaveable { mutableStateOf("mac") }
     var manualValue by rememberSaveable { mutableStateOf("") }
+    // The router isn't anyone's device.
+    val seen = seen.filterNot { it.router }
     Column(modifier) {
         if (seen.isEmpty()) {
             Text(

@@ -1,5 +1,9 @@
 package org.ascensionassociation.fltr.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -36,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +52,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.DeviceBody
 import org.ascensionassociation.fltr.ui.activity.ActivityScreen
 import org.ascensionassociation.fltr.ui.box.BoxScreen
@@ -98,6 +104,7 @@ fun FltrApp(vm: FltrViewModel) {
 @Composable
 private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.Pairing, snackbar: SnackbarHostState) {
     val state by vm.home.collectAsStateWithLifecycle()
+    AskForAlerts()
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -196,6 +203,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onAddPerson = { vm.refreshDevices(); addPerson = true },
                     onPause = vm::setPaused,
                     onExtra = vm::addExtra,
+                    onDismissEvents = vm::dismissEvents,
                 )
             }
             composable(Tab.Devices.route) {
@@ -268,6 +276,25 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 },
                 onDismiss = { addPerson = false; addPersonDevice = null },
             )
+        }
+    }
+}
+
+/**
+ * Once paired, asks (on Android 13 and later) to post notifications, so the
+ * parent hears when FLTR stops protecting the home or something changes.
+ * Android stops showing the prompt after it's been turned down twice.
+ */
+@Composable
+private fun AskForAlerts() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        if (!asked && !ProtectionAlerts.allowed(context)) {
+            asked = true
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 }

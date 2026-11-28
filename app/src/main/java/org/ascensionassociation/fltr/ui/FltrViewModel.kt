@@ -19,11 +19,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ascensionassociation.fltr.FltrApplication
+import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.ApiException
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.BoxFinder
 import org.ascensionassociation.fltr.data.CredentialStore
 import org.ascensionassociation.fltr.data.DeviceBody
+import org.ascensionassociation.fltr.data.EventStore
 import org.ascensionassociation.fltr.data.FltrApi
 import org.ascensionassociation.fltr.data.FltrStatus
 import org.ascensionassociation.fltr.data.FltrUser
@@ -31,8 +33,10 @@ import org.ascensionassociation.fltr.data.FoundBox
 import org.ascensionassociation.fltr.data.HomeNetwork
 import org.ascensionassociation.fltr.data.InvalidPairingException
 import org.ascensionassociation.fltr.data.Pairing
+import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.PutUserBody
 import org.ascensionassociation.fltr.data.SeenDevice
+import org.ascensionassociation.fltr.data.markRouter
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatDuration
 
@@ -55,6 +59,8 @@ data class HomeState(
     val refreshing: Boolean = false,
     val problem: Problem? = null,
     val lastUpdated: Instant? = null,
+    /** Protection events the parent hasn't dismissed yet, newest first. */
+    val newEvents: List<ProtectionEvent> = emptyList(),
 ) {
     fun user(name: String): FltrUser? = users.firstOrNull { it.name == name }
 }
@@ -80,6 +86,9 @@ sealed interface PairState {
 class FltrViewModel(
     private val credentials: CredentialStore,
     private val homeNetwork: HomeNetwork,
+    private val events: EventStore? = null,
+    /** Turns the background protection check on (paired) or off. */
+    private val backgroundAlerts: (Boolean) -> Unit = {},
     private val finder: BoxFinder = BoxFinder(),
 ) : ViewModel() {
 
@@ -166,6 +175,8 @@ class FltrViewModel(
 
     fun forgetBox() {
         credentials.clear()
+        events?.clear()
+        backgroundAlerts(false)
         api = null
         _pairing.value = null
         _home.value = HomeState()
@@ -204,6 +215,8 @@ class FltrViewModel(
 
     private fun savePairing(pairing: Pairing) {
         credentials.save(pairing)
+        events?.clear()
+        backgroundAlerts(true)
         api = FltrApi(pairing)
         _home.value = HomeState()
         _pairing.value = pairing
@@ -230,8 +243,19 @@ class FltrViewModel(
         viewModelScope.launch { refresh(showSpinner = true) }
     }
 
+    /** The parent read the new protection events: stop showing them. */
+    fun dismissEvents() {
+        val newest = _home.value.newEvents.maxOfOrNull { it.id } ?: return
+        events?.markSeen(newest)
+        _home.update { it.copy(newEvents = emptyList()) }
+    }
+
+    /** Seen devices, with the router marked, also by the phone's own gateway. */
+    private suspend fun loadDevices(api: FltrApi): List<SeenDevice> =
+        markRouter(api.devices(), homeNetwork.subnet()?.gateways.orEmpty().mapNotNull { it.hostAddress })
+
     fun refreshDevices() = launchCall { api ->
-        val devices = api.devices()
+        val devices = loadDevices(api)
         _home.update { it.copy(devices = devices) }
     }
 
@@ -246,8 +270,14 @@ class FltrViewModel(
         try {
             val status = api.status()
             val users = api.users()
+            val unseen = events?.unseen(status.events).orEmpty()
+            // On screen counts as told: no notification for these later.
+            events?.takeUnnotified(status.events)
             _home.update {
-                it.copy(status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now())
+                it.copy(
+                    status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
+                    newEvents = unseen,
+                )
             }
         } catch (e: ApiException) {
             _home.update { it.copy(problem = problemFor(e)) }
@@ -340,7 +370,7 @@ class FltrViewModel(
     }
 
     private suspend fun refreshDevicesNow(api: FltrApi) {
-        val devices = api.devices()
+        val devices = loadDevices(api)
         _home.update { it.copy(devices = devices) }
     }
 
@@ -401,7 +431,7 @@ class FltrViewModel(
         val users = api.users()
         _home.update { it.copy(users = users, lastUpdated = Instant.now()) }
         if (_home.value.devices.isNotEmpty()) {
-            val devices = api.devices()
+            val devices = loadDevices(api)
             _home.update { it.copy(devices = devices) }
         }
     }
@@ -448,7 +478,9 @@ class FltrViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as FltrApplication
-                FltrViewModel(app.credentials, app.homeNetwork)
+                FltrViewModel(app.credentials, app.homeNetwork, app.events, backgroundAlerts = { on ->
+                    if (on) ProtectionAlerts.schedule(app) else ProtectionAlerts.cancel(app)
+                })
             }
         }
     }

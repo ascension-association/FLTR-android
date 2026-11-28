@@ -76,6 +76,47 @@ class FltrApiTest {
     }
 
     @Test
+    fun decodesProtectionAndRouter() = runTest {
+        server.enqueue(
+            json(
+                """{"mode":"queue","protection":{"state":"waiting","message":"Not protecting","devices_active":3},
+                "events":[{"id":7,"kind":"offline","message":"Off","from":"2026-10-12T06:00:00Z","to":"2026-10-12T08:00:00Z"},
+                {"id":6,"kind":"router_side","message":"Plugged in"}]}"""
+            )
+        )
+        val st = api().status()
+        assertEquals("waiting", st.protection?.state)
+        assertTrue(st.protection!!.unprotected)
+        assertEquals(3, st.protection!!.devicesActive)
+        assertEquals(listOf(7L, 6L), st.events.map { it.id })
+        assertTrue(st.events[0].warning)
+        assertFalse(st.events[1].warning)
+
+        server.enqueue(json("""{"mode":"queue"}"""))
+        val old = api().status()
+        assertNull(old.protection)
+        assertTrue(old.events.isEmpty())
+
+        server.enqueue(json("""[{"ip":"192.168.1.1","router":true},{"ip":"192.168.1.10"}]"""))
+        val devices = api().devices()
+        assertTrue(devices[0].router)
+        assertFalse(devices[1].router)
+    }
+
+    @Test
+    fun marksTheRouterByThePhonesGateway() {
+        val seen = listOf(
+            SeenDevice(ip = "192.168.1.1"),
+            SeenDevice(ip = "192.168.1.10"),
+            SeenDevice(ip = "192.168.1.254", router = true),
+        )
+        val marked = markRouter(seen, listOf("192.168.1.1"))
+        assertEquals(listOf("192.168.1.10", "192.168.1.1", "192.168.1.254"), marked.map { it.ip })
+        assertEquals(listOf(false, true, true), marked.map { it.router })
+        assertEquals(listOf(false, false, true), markRouter(seen, emptyList()).map { it.router })
+    }
+
+    @Test
     fun decodesUsers() = runTest {
         server.enqueue(
             json(

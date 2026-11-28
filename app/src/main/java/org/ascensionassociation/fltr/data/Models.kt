@@ -189,7 +189,7 @@ data class BlockEntry(
     }
 }
 
-/** Something someone asked a parent for on FLTR's page (http://fltr.local). */
+/** Something someone asked a parent for on FLTR's page (http://fltr.home). */
 @Serializable
 data class FltrRequest(
     val id: String,

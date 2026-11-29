@@ -25,84 +25,90 @@ import org.ascensionassociation.fltr.R
 
 // ---- Brand ------------------------------------------------------------------
 // The astronaut artwork keeps its own colours. What sits behind it (launcher
-// icon, splash screen, pairing illustration) uses the Night Desk lavender tint,
+// icon, splash screen, pairing illustration) uses the Soft Relief violet tint,
 // in both modes, so the artwork's plum outlines stay readable.
 
 object Brand {
-    val Backdrop = Color(0xFFE7E1FC)   // keep in sync with @color/brand_backdrop
+    val Backdrop = Color(0xFFDCD5F7)   // keep in sync with @color/brand_backdrop
 }
 
-// ---- Theme 04, "Night Desk" ------------------------------------------------
-// A hued dark base (deep indigo, not neutral grey) with violet accents that
-// glow against it, paired with a near-white lavender light mode so both feel
-// like the same product. Violet for everyday actions, green means time left,
-// amber means running low, red means paused or out of time.
+// ---- Theme 03, "Soft Relief" -----------------------------------------------
+// Neumorphism, kept accessible. In light mode cards share the canvas colour and
+// are pressed out of it by a paired highlight and shadow. In dark mode the
+// shadows go: a faint top highlight and one step of elevation do the job.
+// Violet for everyday actions, a violet-to-pink ring for time left, apricot
+// for running low, red for paused or out of time.
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF5B3FE0),
+    primary = Color(0xFF6440D6),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE7E1FC),
-    onPrimaryContainer = Color(0xFF1E0F6B),
-    secondary = Color(0xFF0F7F5A),
+    primaryContainer = Color(0xFFDCD5F7),
+    onPrimaryContainer = Color(0xFF230F66),
+    secondary = Color(0xFF13805E),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDAF0E6),
+    secondaryContainer = Color(0xFFD5E9E1),
     onSecondaryContainer = Color(0xFF00382A),
-    tertiary = Color(0xFFC22E49),
+    tertiary = Color(0xFFBC323D),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFBE2E7),
-    onTertiaryContainer = Color(0xFF5A0A1D),
-    error = Color(0xFFC22E49),
+    tertiaryContainer = Color(0xFFF3DADD),
+    onTertiaryContainer = Color(0xFF5C0E14),
+    error = Color(0xFFBC323D),
     onError = Color.White,
-    errorContainer = Color(0xFFFBE2E7),
-    onErrorContainer = Color(0xFF5A0A1D),
-    background = Color(0xFFF5F4FC),
-    onBackground = Color(0xFF17163A),
-    surface = Color(0xFFF5F4FC),
-    onSurface = Color(0xFF17163A),
-    surfaceVariant = Color(0xFFEEEDFA),
-    onSurfaceVariant = Color(0xFF5B5A7E),
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFAF9FE),
-    surfaceContainer = Color(0xFFF0EFFA),
-    surfaceContainerHigh = Color(0xFFEEEDFA),
-    surfaceContainerHighest = Color(0xFFE4E2F4),
-    outline = Color(0xFF7D7BA0),
-    outlineVariant = Color(0xFFE2E0F3),
+    errorContainer = Color(0xFFF3DADD),
+    onErrorContainer = Color(0xFF5C0E14),
+    background = Color(0xFFE7EAF0),
+    onBackground = Color(0xFF20232E),
+    surface = Color(0xFFE7EAF0),
+    onSurface = Color(0xFF20232E),
+    surfaceVariant = Color(0xFFDCE0E8),
+    onSurfaceVariant = Color(0xFF555B6D),
+    // Cards are the canvas colour: the relief shadows separate them.
+    surfaceContainerLowest = Color(0xFFE7EAF0),
+    surfaceContainerLow = Color(0xFFE2E6ED),
+    surfaceContainer = Color(0xFFDFE3EA),
+    surfaceContainerHigh = Color(0xFFDCE0E8),
+    surfaceContainerHighest = Color(0xFFD3D8E2),
+    outline = Color(0xFF7A8094),
+    outlineVariant = Color(0xFFD3D7E0),
 )
 
 // Dark: lighter means closer, so cards (surfaceContainerLowest, which the app
 // uses for cards) sit one step above the page and raised controls above that.
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF9483FF),
-    onPrimary = Color(0xFF120E33),
-    primaryContainer = Color(0xFF2C2A66),
-    onPrimaryContainer = Color(0xFFE3DEFF),
-    secondary = Color(0xFF55D6A4),
+    primary = Color(0xFFB19CFF),
+    onPrimary = Color(0xFF1E1440),
+    primaryContainer = Color(0xFF3A3460),
+    onPrimaryContainer = Color(0xFFE6DEFF),
+    secondary = Color(0xFF5ED0A0),
     onSecondary = Color(0xFF00382A),
-    secondaryContainer = Color(0xFF1B3F46),
+    secondaryContainer = Color(0xFF1F3D37),
     onSecondaryContainer = Color(0xFFC6F2DF),
-    tertiary = Color(0xFFFF8095),
-    onTertiary = Color(0xFF5A0A1D),
-    tertiaryContainer = Color(0xFF4E2140),
-    onTertiaryContainer = Color(0xFFFFD9DF),
-    error = Color(0xFFFF8095),
-    onError = Color(0xFF5A0A1D),
-    errorContainer = Color(0xFF4E2140),
-    onErrorContainer = Color(0xFFFFD9DF),
-    background = Color(0xFF0E0F2A),
-    onBackground = Color(0xFFECEBFA),
-    surface = Color(0xFF0E0F2A),
-    onSurface = Color(0xFFECEBFA),
-    surfaceVariant = Color(0xFF22254D),
-    onSurfaceVariant = Color(0xFFA3A4C8),
-    surfaceContainerLowest = Color(0xFF181A3A),
-    surfaceContainerLow = Color(0xFF13152F),
-    surfaceContainer = Color(0xFF1C1E42),
-    surfaceContainerHigh = Color(0xFF22254D),
-    surfaceContainerHighest = Color(0xFF2A2D58),
-    outline = Color(0xFF6C6E9A),
-    outlineVariant = Color(0xFF262955),
+    tertiary = Color(0xFFFF8F9B),
+    onTertiary = Color(0xFF5C0E14),
+    tertiaryContainer = Color(0xFF4E2530),
+    onTertiaryContainer = Color(0xFFFFD9DD),
+    error = Color(0xFFFF8F9B),
+    onError = Color(0xFF5C0E14),
+    errorContainer = Color(0xFF4E2530),
+    onErrorContainer = Color(0xFFFFD9DD),
+    background = Color(0xFF1D1E26),
+    onBackground = Color(0xFFE9E8F2),
+    surface = Color(0xFF1D1E26),
+    onSurface = Color(0xFFE9E8F2),
+    surfaceVariant = Color(0xFF2F3040),
+    onSurfaceVariant = Color(0xFFA09FB4),
+    surfaceContainerLowest = Color(0xFF25262F),
+    surfaceContainerLow = Color(0xFF21222B),
+    surfaceContainer = Color(0xFF292A34),
+    surfaceContainerHigh = Color(0xFF2F3040),
+    surfaceContainerHighest = Color(0xFF33344A),
+    outline = Color(0xFF6E6D82),
+    outlineVariant = Color(0xFF2E2F3B),
 )
+
+/** Light-mode card relief: a highlight up-left and a shadow down-right. */
+@Immutable
+data class Relief(val highlight: Color, val shade: Color, val offset: Dp, val blur: Dp)
 
 /** Colours outside Material's roles: status accents, card depth and avatars. */
 @Immutable
@@ -112,39 +118,51 @@ data class FltrColors(
     val warn: Color,
     val warnContainer: Color,
     val onWarnContainer: Color,
-    /** Cards cast a soft shadow in light mode; dark mode uses surface steps instead. */
+    /** Plain drop shadow under cards; used where [relief] can't be drawn. */
     val cardShadow: Dp,
+    /** Neumorphic card relief (light mode only). */
+    val relief: Relief?,
+    /** A faint highlight along a card's top edge (dark mode, instead of shadows). */
+    val cardEdge: Color?,
+    /** The time-left ring is drawn with this gradient when it shows "on track". */
+    val ringGradient: List<Color>?,
     /** Avatar fills paired with the initial colour that passes contrast on each. */
     val avatars: List<Pair<Color, Color>>,
 )
 
 private val LightExtra = FltrColors(
-    good = Color(0xFF0F7F5A),
-    goodContainer = Color(0xFFDAF0E6),
-    warn = Color(0xFF935600),
-    warnContainer = Color(0xFFFBEBD3),
-    onWarnContainer = Color(0xFF3D2400),
+    good = Color(0xFF13805E),
+    goodContainer = Color(0xFFD5E9E1),
+    warn = Color(0xFFA9500A),
+    warnContainer = Color(0xFFF6E2D6),
+    onWarnContainer = Color(0xFF4A1E04),
     cardShadow = 2.dp,
+    relief = Relief(highlight = Color.White, shade = Color(0xFFC5CAD5), offset = 5.dp, blur = 12.dp),
+    cardEdge = null,
+    ringGradient = listOf(Color(0xFF7A55F0), Color(0xFFD84FB4)),
     avatars = listOf(
-        Color(0xFF3F63E0) to Color.White,
-        Color(0xFF8A45E0) to Color.White,
-        Color(0xFF11877C) to Color.White,
-        Color(0xFFC23C86) to Color.White,
+        Color(0xFF6440D6) to Color.White,
+        Color(0xFFC2378F) to Color.White,
+        Color(0xFF167E9C) to Color.White,
+        Color(0xFF1E8A55) to Color.White,
     ),
 )
 
 private val DarkExtra = FltrColors(
-    good = Color(0xFF55D6A4),
-    goodContainer = Color(0xFF1B3F46),
-    warn = Color(0xFFF4B860),
-    warnContainer = Color(0xFF48381F),
-    onWarnContainer = Color(0xFFFFE3BD),
+    good = Color(0xFF5ED0A0),
+    goodContainer = Color(0xFF1F3D37),
+    warn = Color(0xFFFFA877),
+    warnContainer = Color(0xFF4A2E24),
+    onWarnContainer = Color(0xFFFFE0CC),
     cardShadow = 0.dp,
+    relief = null,
+    cardEdge = Color.White.copy(alpha = 0.06f),
+    ringGradient = listOf(Color(0xFF9B82FF), Color(0xFFF08BD0)),
     avatars = listOf(
-        Color(0xFF7C96FF) to Color(0xFF111111),
-        Color(0xFFB98AFF) to Color(0xFF111111),
-        Color(0xFF5CD3C7) to Color(0xFF111111),
-        Color(0xFFF08BC0) to Color(0xFF111111),
+        Color(0xFFA992FF) to Color(0xFF111111),
+        Color(0xFFF08BD0) to Color(0xFF111111),
+        Color(0xFF6CC7E0) to Color(0xFF111111),
+        Color(0xFF71D3A0) to Color(0xFF111111),
     ),
 )
 
@@ -185,12 +203,12 @@ private val FltrTypography = Typography(
     labelSmall = Base.labelSmall.n(FontWeight.Bold),
 )
 
-// Night Desk: 18dp cards, 12dp controls.
+// Soft Relief: 22dp cards, 14dp controls.
 private val FltrShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(14.dp),
     medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 

@@ -1,5 +1,7 @@
 package org.ascensionassociation.fltr.ui.components
 
+import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -28,6 +30,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -40,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.ascensionassociation.fltr.R
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
+import org.ascensionassociation.fltr.ui.theme.Relief
 
 /** The official astronaut. */
 @Composable
@@ -52,8 +63,9 @@ fun Astronaut(modifier: Modifier = Modifier) {
 }
 
 /**
- * A "Night Desk" card: one surface step above the page, with a soft shadow in
- * light mode and no outline.
+ * A "Soft Relief" card. Light mode: the card is pressed out of the canvas by a
+ * paired highlight and shadow (a plain drop shadow before Android 9, which
+ * can't draw coloured shadows). Dark mode: no shadow, a faint top highlight.
  */
 @Composable
 fun StickerCard(
@@ -63,15 +75,34 @@ fun StickerCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
-    val shadow = FltrTheme.colors.cardShadow
+    val extra = FltrTheme.colors
+    val relief = extra.relief?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P }
+    val shadow = if (relief != null) 0.dp else extra.cardShadow
+    val border = extra.cardEdge?.let { BorderStroke(1.dp, Brush.verticalGradient(listOf(it, Color.Transparent))) }
+    val m = if (relief != null) modifier.softRelief(shape, color, relief) else modifier
     if (onClick != null) {
-        Surface(onClick = onClick, modifier = modifier, shape = shape, color = color, shadowElevation = shadow) {
+        Surface(onClick = onClick, modifier = m, shape = shape, color = color, shadowElevation = shadow, border = border) {
             Column(Modifier.padding(18.dp), content = content)
         }
     } else {
-        Surface(modifier = modifier, shape = shape, color = color, shadowElevation = shadow) {
+        Surface(modifier = m, shape = shape, color = color, shadowElevation = shadow, border = border) {
             Column(Modifier.padding(18.dp), content = content)
         }
+    }
+}
+
+/** Draws the neumorphic highlight/shadow pair behind a card of [color]. */
+private fun Modifier.softRelief(shape: Shape, color: Color, relief: Relief) = drawBehind {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val off = relief.offset.toPx()
+    val blur = relief.blur.toPx()
+    drawIntoCanvas { canvas ->
+        val paint = Paint().apply { this.color = color }
+        val fp = paint.asFrameworkPaint()
+        fp.setShadowLayer(blur, -off, -off, relief.highlight.toArgb())
+        canvas.drawOutline(outline, paint)
+        fp.setShadowLayer(blur, off, off, relief.shade.toArgb())
+        canvas.drawOutline(outline, paint)
     }
 }
 
@@ -89,6 +120,8 @@ fun TimeRing(
     content: @Composable () -> Unit = {},
 ) {
     val animated by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "ring")
+    // "On track" (the default colour) uses the theme's gradient, when it has one.
+    val gradient = FltrTheme.colors.ringGradient?.takeIf { color == MaterialTheme.colorScheme.secondary }
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val px = stroke.toPx()
@@ -97,7 +130,13 @@ fun TimeRing(
             val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
             drawArc(track, -90f, 360f, false, topLeft, arcSize, style = Stroke(px))
             if (animated > 0f) {
-                drawArc(color, -90f, 360f * animated, false, topLeft, arcSize, style = Stroke(px, cap = StrokeCap.Round))
+                val stroke = Stroke(px, cap = StrokeCap.Round)
+                if (gradient != null) {
+                    val brush = Brush.linearGradient(gradient, start = Offset.Zero, end = Offset(this.size.width, this.size.height))
+                    drawArc(brush, -90f, 360f * animated, false, topLeft, arcSize, style = stroke)
+                } else {
+                    drawArc(color, -90f, 360f * animated, false, topLeft, arcSize, style = stroke)
+                }
             }
         }
         content()

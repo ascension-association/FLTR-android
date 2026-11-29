@@ -1,5 +1,6 @@
 package org.ascensionassociation.fltr.ui.box
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -97,10 +98,11 @@ fun BoxScreen(
     if (confirmForget) {
         AlertDialog(
             onDismissRequest = { confirmForget = false },
-            title = { Text("Forget this FLTR box?") },
+            icon = { Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Are you sure?") },
             text = {
                 Text(
-                    "This phone stops managing FLTR until you scan its pairing code again. FLTR keeps all of its " +
+                    "Forget this FLTR box? This phone stops managing FLTR until you scan its pairing code again. FLTR keeps all of its " +
                         "settings. To unpair every phone, set FLTR_ARGS=-unpair=<today's date> on the box."
                 )
             },
@@ -109,7 +111,7 @@ fun BoxScreen(
                     shape = MaterialTheme.shapes.small,
                     onClick = { confirmForget = false; onForget() },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) { Text("Forget") }
+                ) { Text("Yes, disconnect this app from the FLTR appliance") }
             },
             dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false }) { Text("Cancel") } },
         )
@@ -227,8 +229,16 @@ private fun ConnectionCard(pairing: Pairing, onForget: () -> Unit) {
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
         )
-        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onForget, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp))
+        // Destructive: red, with a warning sign, so it isn't mistaken for an everyday action.
+        val danger = MaterialTheme.colorScheme.error
+        OutlinedButton(
+            shape = MaterialTheme.shapes.small,
+            onClick = onForget,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = danger),
+            border = BorderStroke(1.5.dp, danger),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Rounded.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
             Text("Forget this box")
         }

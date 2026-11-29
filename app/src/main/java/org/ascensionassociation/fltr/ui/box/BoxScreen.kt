@@ -136,7 +136,7 @@ private fun StatusCard(status: FltrStatus) {
             Fact("Devices active", "${prot.devicesActive} in the last 15 minutes")
             Fact(
                 "Household page",
-                "http://fltr.home: anyone at home can see what FLTR does for their device, and ask you to unblock a site or for more time",
+                "http://my.fltr.us: anyone at home can see what FLTR does for their device, and ask you to unblock a site or for more time",
             )
         }
         Fact(

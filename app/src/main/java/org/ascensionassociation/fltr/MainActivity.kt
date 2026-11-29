@@ -115,7 +115,10 @@ class MainActivity : FragmentActivity() {
 
     /** fltr://pair?… from the system camera or another app. */
     private fun handlePairingLink(intent: Intent?) {
-        val data = intent?.data ?: return
+        // Reopened from recents (or after the system ended the app), the task brings back the link that
+        // first opened it: that one was handled then.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val data = intent.data ?: return
         if (data.scheme.equals(Pairing.SCHEME, ignoreCase = true)) {
             vm.pairFromLink(data.toString())
         }

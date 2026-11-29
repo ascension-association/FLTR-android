@@ -108,6 +108,8 @@ class FltrViewModel(
     private val finder: BoxFinder = BoxFinder(),
     /** The parent saw the blocks up to this time: no notification for them later. */
     private val blocksSeen: (Instant) -> Unit = {},
+    /** Just paired with a box: what it had before counts as read. */
+    private val paired: () -> Unit = {},
 ) : ViewModel() {
 
     private val _openActivity = MutableStateFlow(false)
@@ -140,7 +142,10 @@ class FltrViewModel(
     fun pair(raw: String) = parseThen(raw) { verifyAndSave(it) }
 
     /** From a fltr:// link opened elsewhere: confirm first, a web page could have sent it. */
-    fun pairFromLink(raw: String) = parseThen(raw) { _pairState.value = PairState.Confirm(it) }
+    /** A pairing link from outside the app: ask first, unless it's the box this phone is already paired with. */
+    fun pairFromLink(raw: String) = parseThen(raw) {
+        if (it != _pairing.value) _pairState.value = PairState.Confirm(it)
+    }
 
     fun confirmPairing(pairing: Pairing) = verifyAndSave(pairing)
 
@@ -244,6 +249,7 @@ class FltrViewModel(
 
     private fun savePairing(pairing: Pairing) {
         adoptPhoneZone = true
+        paired()
         credentials.save(pairing)
         events?.clear()
         backgroundAlerts(true)
@@ -656,6 +662,7 @@ class FltrViewModel(
                     app.credentials, app.homeNetwork, app.events,
                     backgroundAlerts = { on -> if (on) ProtectionAlerts.schedule(app) else ProtectionAlerts.cancel(app) },
                     blocksSeen = { AlertPrefs.get(app).markBlocksSeen(it) },
+                    paired = { AlertPrefs.get(app).startAlertsNow() },
                 )
             }
         }

@@ -95,22 +95,25 @@ fun AlertRow(item: AlertItem, showUser: Boolean = true, onClick: (() -> Unit)? =
 }
 
 /**
- * The newest alerts, for the Family tab. Tapping anywhere opens the full
- * list (the Activity tab).
+ * The newest alerts, for the Family tab, with how many the parent hasn't
+ * seen in the full list. Tapping anywhere opens the full list (the Activity
+ * tab), which marks them read.
  */
 @Composable
-fun AlertsCard(items: List<AlertItem>, onOpen: () -> Unit) {
+fun AlertsCard(items: List<AlertItem>, unread: Int, onOpen: () -> Unit) {
     StickerCard(Modifier.fillMaxWidth(), onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Alerts", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            items.firstOrNull()?.time?.let {
+            Text("Alerts", style = MaterialTheme.typography.titleMedium)
+            if (unread > 0) {
                 Text(
-                    "Latest " + formatRelative(it),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    " ($unread unread)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "See all alerts")
+            Spacer(Modifier.weight(1f))
+            Text("See all", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 6.dp)) {
             items.forEach { AlertRow(it) }

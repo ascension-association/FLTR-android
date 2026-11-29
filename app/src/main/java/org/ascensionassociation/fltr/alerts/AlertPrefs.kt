@@ -34,6 +34,28 @@ class AlertPrefs private constructor(context: Context) {
         prefs.edit { putBoolean(KEY_PROTECTION, on) }
     }
 
+    /** Alerts after this are unread: the parent hasn't opened the full list since. Null until the first look. */
+    var alertsSeenAt by mutableStateOf(
+        prefs.getString(KEY_ALERTS_SEEN, null)?.let { runCatching { Instant.parse(it) }.getOrNull() }
+    )
+        private set
+
+    /** The full list of alerts was viewed with its newest at [newest]: nothing before it is unread. */
+    fun markAlertsSeen(newest: Instant) {
+        val seen = alertsSeenAt
+        if (seen == null || newest.isAfter(seen)) {
+            alertsSeenAt = newest
+            prefs.edit { putString(KEY_ALERTS_SEEN, newest.toString()) }
+        }
+    }
+
+    /** A new pairing: everything the box had so far counts as read. */
+    fun startAlertsNow() {
+        val now = Instant.now()
+        alertsSeenAt = now
+        prefs.edit { putString(KEY_ALERTS_SEEN, now.toString()) }
+    }
+
     /** Blocks after this were neither notified nor seen; null until the first check. */
     var blocksSince: Instant?
         get() = prefs.getString(KEY_BLOCKS_SINCE, null)?.let { runCatching { Instant.parse(it) }.getOrNull() }
@@ -49,6 +71,7 @@ class AlertPrefs private constructor(context: Context) {
         private const val KEY_BLOCKS = "blocks"
         private const val KEY_PROTECTION = "protection"
         private const val KEY_BLOCKS_SINCE = "blocks_since"
+        private const val KEY_ALERTS_SEEN = "alerts_seen"
 
         @Volatile private var instance: AlertPrefs? = null
 

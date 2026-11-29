@@ -62,6 +62,11 @@ import org.ascensionassociation.fltr.ui.family.FamilyScreen
 import org.ascensionassociation.fltr.ui.pair.PairScreen
 import org.ascensionassociation.fltr.ui.sheets.AddPersonSheet
 import org.ascensionassociation.fltr.ui.user.UserScreen
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import org.ascensionassociation.fltr.alerts.AlertPrefs
+import org.ascensionassociation.fltr.ui.family.ProtectionBadge
 
 private enum class Tab(val route: String, val label: String, val title: String, val icon: ImageVector) {
     Family("family", "Family", "Family", Icons.Rounded.FamilyRestroom),
@@ -137,7 +142,18 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
         topBar = {
             if (tab != null) {
                 LargeTopAppBar(
-                    title = { Text(tab.title) },
+                    title = {
+                        // Family: whether the home is protected, beside the title, to leave room for people.
+                        val status = state.status
+                        if (tab == Tab.Family && status != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(tab.title, modifier = Modifier.weight(1f))
+                                ProtectionBadge(status, Modifier.padding(end = 12.dp))
+                            }
+                        } else {
+                            Text(tab.title)
+                        }
+                    },
                     scrollBehavior = scrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
@@ -243,6 +259,12 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 )
             }
             composable(Tab.Activity.route) {
+                // Viewing the full list marks the alerts read.
+                val context = LocalContext.current
+                val newest = remember(state.blocks, state.status?.events) {
+                    org.ascensionassociation.fltr.ui.activity.alertFeed(state.blocks, state.status?.events.orEmpty()).firstOrNull()?.time
+                }
+                LaunchedEffect(newest) { newest?.let { AlertPrefs.get(context).markAlertsSeen(it) } }
                 LaunchedEffect(Unit) { vm.refreshBlocks() }
                 ActivityScreen(
                     state = state,

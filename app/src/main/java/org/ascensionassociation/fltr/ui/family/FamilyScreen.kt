@@ -62,6 +62,10 @@ import org.ascensionassociation.fltr.ui.activity.AlertsCard
 import org.ascensionassociation.fltr.ui.activity.alertFeed
 import org.ascensionassociation.fltr.util.formatDuration
 import org.ascensionassociation.fltr.util.formatRelative
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import org.ascensionassociation.fltr.alerts.AlertPrefs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,9 +82,18 @@ fun FamilyScreen(
     onDecide: (FltrRequest, String) -> Unit = { _, _ -> },
     onOpenAlerts: () -> Unit = {},
 ) {
-    // The newest few, under what needs an answer; "What changed" already shows unseen events.
+    // The newest two, under what needs an answer; "What changed" already shows unseen events.
     val unseen = state.newEvents.map { it.id }.toSet()
-    val alerts = alertFeed(state.blocks, state.status?.events.orEmpty().filter { it.id !in unseen }).take(3)
+    val feed = alertFeed(state.blocks, state.status?.events.orEmpty().filter { it.id !in unseen })
+    val alerts = feed.take(2)
+    val context = LocalContext.current
+    val prefs = remember { AlertPrefs.get(context) }
+    val seenAt = prefs.alertsSeenAt
+    // The first time, everything so far counts as read: only news is unread.
+    LaunchedEffect(seenAt) {
+        if (seenAt == null) prefs.markAlertsSeen(java.time.Instant.now())
+    }
+    val unreadCount = if (seenAt == null) 0 else feed.count { it.time?.isAfter(seenAt) == true }
     PullToRefreshBox(
         isRefreshing = state.refreshing,
         onRefresh = onRefresh,
@@ -94,9 +107,6 @@ fun FamilyScreen(
             state.problem?.let { problem ->
                 item { ProblemBanner(problem, onRetry = onRefresh, onPairAgain = onPairAgain) }
             }
-            state.status?.let { status ->
-                item { ProtectionCard(status) }
-            }
             if (state.pendingRequests.isNotEmpty()) {
                 item { RequestsCard(state.pendingRequests, onDecide) }
             }
@@ -104,7 +114,7 @@ fun FamilyScreen(
                 item { EventsCard(state.newEvents, onDismiss = onDismissEvents) }
             }
             if (alerts.isNotEmpty()) {
-                item { AlertsCard(alerts, onOpen = onOpenAlerts) }
+                item { AlertsCard(alerts, unread = unreadCount, onOpen = onOpenAlerts) }
             }
             if (state.loaded && state.users.isEmpty()) {
                 item {
@@ -214,63 +224,6 @@ private fun EventsCard(events: List<ProtectionEvent>, onDismiss: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Got it") }
-    }
-}
-
-@Composable
-private fun ProtectionCard(status: FltrStatus) {
-    val extra = FltrTheme.colors
-    val reset = parseTime(status.nextReset)
-    val prot = status.protection
-    val unprotected = prot?.unprotected == true
-    val ok = status.failClosed && !unprotected
-    StickerCard(
-        Modifier.fillMaxWidth(),
-        color = if (unprotected) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Icon(
-                    if (ok) Icons.Rounded.Shield else Icons.Rounded.Warning,
-                    contentDescription = null,
-                    tint = if (ok) extra.good else extra.warn,
-                    modifier = Modifier.padding(10.dp),
-                )
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                val onCard = if (unprotected) MaterialTheme.colorScheme.onErrorContainer
-                else MaterialTheme.colorScheme.onSecondaryContainer
-                Text(
-                    if (unprotected) "Your home isn't protected" else "Your home is protected",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = onCard,
-                )
-                // What FLTR manages lives on the Settings tab; here, only say what's wrong.
-                if (unprotected) {
-                    Text(
-                        prot?.message.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = onCard,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        if (reset != null) {
-            Spacer(Modifier.height(12.dp))
-            val left = Duration.between(Instant.now(), reset).seconds.coerceAtLeast(0)
-            Pill(
-                "Daily time resets in ${formatDuration(left)} · ${formatClock(reset)}",
-                container = MaterialTheme.colorScheme.surfaceContainerLowest,
-                content = MaterialTheme.colorScheme.onSurface,
-            )
-        }
     }
 }
 

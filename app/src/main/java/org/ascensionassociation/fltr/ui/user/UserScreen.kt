@@ -73,6 +73,13 @@ import org.ascensionassociation.fltr.util.displayDeviceValue
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatDuration
 import org.ascensionassociation.fltr.util.isIpRange
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import org.ascensionassociation.fltr.data.Bedtime
+import org.ascensionassociation.fltr.data.parseTime
+import org.ascensionassociation.fltr.util.formatClockText
 
 private val EXTRA_CHOICES = listOf(15L, 30L, 60L, 120L)
 
@@ -89,6 +96,7 @@ fun UserScreen(
     onRemoveDevice: (FltrUser, DeviceBody) -> Unit,
     onDelete: (FltrUser) -> Unit,
     onLoadDevices: () -> Unit,
+    onSetBedtime: (FltrUser, Bedtime?) -> Unit = { _, _ -> },
 ) {
     val user = state.user(name)
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -137,6 +145,7 @@ fun UserScreen(
             item { PauseCard(user, onToggle = { onPause(user, !user.paused) }) }
             item { ExtraTimeCard(user, onExtra = { onExtra(user, it) }) }
             item { AllowanceCard(user, onEdit = { editAllowance = true }) }
+            item { BedtimeCard(user, timeZone = state.status?.timezone, onSet = { onSetBedtime(user, it) }) }
             item {
                 DevicesCard(
                     user = user,
@@ -265,6 +274,81 @@ private fun PauseCard(user: FltrUser, onToggle: () -> Unit) {
         }
     }
 }
+
+/**
+ * When the person's devices get no internet at all, every day. Off until
+ * the parent turns it on; it starts at 10 PM to 5 AM. Times are the FLTR
+ * box's, in its time zone, whatever the devices' clocks say.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BedtimeCard(user: FltrUser, timeZone: String?, onSet: (Bedtime?) -> Unit) {
+    val bt = user.bedtime
+    var picking by rememberSaveable { mutableStateOf<String?>(null) } // "from" or "to"
+    StickerCard(
+        Modifier.fillMaxWidth(),
+        color = if (user.bedtimeNow) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Bedtime, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Bedtime", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when {
+                        bt == null -> "No internet at all on their devices at night."
+                        user.bedtimeNow -> "It's bedtime: no internet until " +
+                            (parseTime(user.bedtimeEnds)?.atZone(boxZone(timeZone))?.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
+                                ?: formatClockText(bt.to)) + "."
+                        else -> "No internet from ${formatClockText(bt.from)} to ${formatClockText(bt.to)}, every day."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = bt != null, onCheckedChange = { on -> onSet(if (on) Bedtime.DEFAULT else null) })
+        }
+        if (bt != null) {
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picking = "from" }, modifier = Modifier.weight(1f)) {
+                    Text("From ${formatClockText(bt.from)}")
+                }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picking = "to" }, modifier = Modifier.weight(1f)) {
+                    Text("To ${formatClockText(bt.to)}")
+                }
+            }
+            Text(
+                "Their devices can't use the internet at all then, not just the apps FLTR manages. " +
+                    "It follows FLTR's own clock" + (timeZone?.let { " ($it)" } ?: "") + "; changing a device's clock changes nothing.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+    val which = picking
+    if (bt != null && which != null) {
+        val current = java.time.LocalTime.parse(if (which == "from") bt.from else bt.to)
+        val state = rememberTimePickerState(initialHour = current.hour, initialMinute = current.minute)
+        AlertDialog(
+            onDismissRequest = { picking = null },
+            title = { Text(if (which == "from") "Bedtime starts" else "Bedtime ends") },
+            text = { TimePicker(state = state) },
+            confirmButton = {
+                Button(shape = MaterialTheme.shapes.small, onClick = {
+                    val t = "%02d:%02d".format(state.hour, state.minute)
+                    val next = if (which == "from") bt.copy(from = t) else bt.copy(to = t)
+                    picking = null
+                    if (next.from != next.to) onSet(next)
+                }) { Text("Set") }
+            },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { picking = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+private fun boxZone(name: String?): java.time.ZoneId =
+    name?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() } ?: java.time.ZoneId.systemDefault()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

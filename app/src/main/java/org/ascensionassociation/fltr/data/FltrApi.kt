@@ -77,6 +77,11 @@ class FltrApi(
     suspend fun setPaused(name: String, paused: Boolean): FltrUser =
         call(if (paused) "PUT" else "DELETE", url("users", name, "pause"), null, FltrUser.serializer())
 
+    /** Gives [name] a bedtime, or with null takes it away; returns the user. */
+    suspend fun setBedtime(name: String, bedtime: Bedtime?): FltrUser =
+        if (bedtime == null) call("DELETE", url("users", name, "bedtime"), null, FltrUser.serializer())
+        else call("PUT", url("users", name, "bedtime"), json(Bedtime.serializer(), bedtime), FltrUser.serializer())
+
     suspend fun devices(): List<SeenDevice> = get(url("devices"), ListSerializer(SeenDevice.serializer()))
 
     /** Names a device, or with an empty [name] removes its name. */

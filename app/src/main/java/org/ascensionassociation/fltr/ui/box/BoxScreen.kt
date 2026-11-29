@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
@@ -51,7 +50,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
 import java.time.Instant
 import org.ascensionassociation.fltr.BuildConfig
 import org.ascensionassociation.fltr.data.FltrStatus
@@ -66,7 +64,6 @@ import org.ascensionassociation.fltr.ui.components.Pill
 import org.ascensionassociation.fltr.ui.components.ProblemBanner
 import org.ascensionassociation.fltr.ui.components.SectionTitle
 import org.ascensionassociation.fltr.ui.components.StickerCard
-import org.ascensionassociation.fltr.ui.lock.AppLock
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.formatClock
 import org.ascensionassociation.fltr.util.formatDuration
@@ -127,7 +124,6 @@ fun BoxScreen(
             item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
         }
         item { NotificationsCard() }
-        item { LockCard() }
         item { ConnectionCard(pairing, onForget = { confirmForget = true }) }
         item { AboutCard() }
     }
@@ -459,50 +455,6 @@ private fun Toggle(title: String, detail: String, checked: Boolean, onChange: (B
         }
         Spacer(Modifier.size(8.dp))
         Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
-/** Turns the app lock on or off; either way the parent unlocks first. */
-@Composable
-private fun LockCard() {
-    val context = LocalContext.current
-    val lock = remember { AppLock.get(context) }
-    var note by remember { mutableStateOf<String?>(null) }
-    StickerCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Lock FLTR", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Ask for your fingerprint, or your phone's PIN, to open the app.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = lock.enabled,
-                onCheckedChange = { on ->
-                    val activity = context as? FragmentActivity ?: return@Switch
-                    if (!lock.available(context)) {
-                        note = "Set up a fingerprint or a screen lock in your phone's settings first."
-                        if (!on) lock.turn(false)
-                        return@Switch
-                    }
-                    lock.authenticate(activity, if (on) "Turn on the lock" else "Turn off the lock") { error ->
-                        if (error == null) {
-                            lock.turn(on)
-                            note = null
-                        } else {
-                            note = error.ifEmpty { null }
-                        }
-                    }
-                },
-            )
-        }
-        note?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-        }
     }
 }
 

@@ -150,6 +150,7 @@ object ProtectionAlerts {
             e.fromList -> "$who: ${e.app}" + (e.host?.let { " ($it)" } ?: "")
             e.reason == BlockEntry.REASON_ALLOWANCE -> "$who: out of time for ${e.app}"
             e.reason == BlockEntry.REASON_PAUSED -> "$who: ${e.app} while paused"
+            e.reason == BlockEntry.REASON_BEDTIME -> "$who tried to go online at bedtime"
             else -> "$who: ${e.app} blocked"
         }
     }
@@ -159,6 +160,7 @@ object ProtectionAlerts {
         ProtectionEvent.KIND_WAITING -> "FLTR stopped protecting your home"
         ProtectionEvent.KIND_ROUTER_SIDE -> "Something was plugged into FLTR"
         ProtectionEvent.KIND_REQUEST -> "New request"
+        ProtectionEvent.KIND_NIGHT -> "Online late at night"
         else -> "FLTR's protection changed"
     }
 }

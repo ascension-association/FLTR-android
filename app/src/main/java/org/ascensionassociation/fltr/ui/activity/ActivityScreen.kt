@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Info
@@ -190,6 +191,7 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null
     val extra = FltrTheme.colors
     val (icon, tint, why) = when (entry.reason) {
         BlockEntry.REASON_CHANGE -> Triple(Icons.Rounded.Tune, extra.warn, "Settings changed")
+        BlockEntry.REASON_BEDTIME -> Triple(Icons.Rounded.Bedtime, MaterialTheme.colorScheme.primary, "Tried to go online at bedtime")
         BlockEntry.REASON_ALLOWED ->
             Triple(Icons.Rounded.Info, MaterialTheme.colorScheme.primary, "Allowed by you" + (entry.list?.let { " (on $it)" } ?: ""))
         BlockEntry.REASON_ALLOWANCE -> Triple(Icons.Rounded.HourglassBottom, extra.warn, "Out of time")

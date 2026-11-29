@@ -290,6 +290,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onRemoveDevice = vm::removeDevice,
                     onDelete = { user -> vm.deleteUser(user) { nav.popBackStack() } },
                     onLoadDevices = vm::refreshDevices,
+                    onSetBedtime = vm::setBedtime,
                 )
             }
         }

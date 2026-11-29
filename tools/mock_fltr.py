@@ -57,6 +57,8 @@ events = [
     dict(id=3, time=iso(now() - timedelta(minutes=40)), kind="router_side",
          message="Both of FLTR's ports are in use, but some devices are connected straight to your router (by cable or "
                  "its Wi-Fi). FLTR keeps protecting all of them, including any on its second port."),
+    dict(id=4, time=iso(now() - timedelta(hours=15)), kind="night_activity",
+         message="Bob's iPad was busy online at 2:14 AM (48 MB in a minute). Want to set a bedtime?"),
 ]
 blocks = []
 for i, (u, ip, reason, h) in enumerate([
@@ -97,8 +99,22 @@ def device_name(ip, mac):
 def user_obj(name):
     u = users[name]
     rem = 0 if u["paused"] else max(0, u["allow"] + u["extra"] - u["used"])
+    bt, extra = u.get("bedtime"), {}
+    if bt:
+        # Box time: the mock's timezone setting, as fltr does.
+        from zoneinfo import ZoneInfo
+        loc = ZoneInfo(TIMEZONE["name"])
+        local = now().astimezone(loc)
+        m, f, t = local.hour * 60 + local.minute, *(int(x[:2]) * 60 + int(x[3:]) for x in (bt["from"], bt["to"]))
+        active = (f <= m < t) if f < t else (m >= f or m < t)
+        extra["bedtime"] = bt
+        if active:
+            end = local.replace(hour=t // 60, minute=t % 60, second=0, microsecond=0)
+            if end <= local: end += timedelta(days=1)
+            extra["bedtime_ends"] = end.isoformat()
+        extra["bedtime_now"] = active
     return dict(name=name, allowance_seconds=u["allow"], used_seconds=u["used"], extra_seconds=u["extra"],
-                remaining_seconds=rem, paused=u["paused"], managed=u["managed"],
+                remaining_seconds=rem, paused=u["paused"], managed=u["managed"], **extra,
                 devices=[dict(type=t, value=v, source=s, **({"name": names[f"{t} {v}"]} if f"{t} {v}" in names else {}))
                          for t, v, s in u["devices"]])
 
@@ -238,7 +254,7 @@ class H(BaseHTTPRequestHandler):
             q = parse_qs(u.query); lim = int(q.get("limit", ["100"])[0])
             r = [b for b in blocks if "user" not in q or b.get("user") == q["user"][0]]
             return self.reply(200, r[-lim:])
-        mm = re.fullmatch(r"/api/v1/users/([A-Za-z0-9_.-]+)(/extra|/pause)?", p)
+        mm = re.fullmatch(r"/api/v1/users/([A-Za-z0-9_.-]+)(/extra|/pause|/bedtime)?", p)
         if not mm: return self.reply(404, {"error": "not found"})
         name, sub = mm.groups()
         if sub is None and m == "PUT":
@@ -258,6 +274,18 @@ class H(BaseHTTPRequestHandler):
             if rules: users[name].update(devices=rules, managed=False)
             else: del users[name]
             return self.reply(204)
+        if sub == "/bedtime" and m in ("PUT", "DELETE"):
+            old = users[name].get("bedtime")
+            if m == "PUT":
+                f, t = (body or {}).get("from", ""), (body or {}).get("to", "")
+                if not (re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", f) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t)) or f == t:
+                    return self.reply(400, {"error": "bedtime: want HH:MM to a different HH:MM"})
+                users[name]["bedtime"] = {"from": f, "to": t}
+                if old != users[name]["bedtime"]: change("bedtime", "", f"bedtime for {name} set to {f} to {t}")
+            else:
+                users[name].pop("bedtime", None)
+                if old: change("bedtime", "", f"bedtime for {name} turned off")
+            return self.reply(200, user_obj(name))
         if sub == "/extra" and m == "POST":
             users[name]["extra"] = max(0, users[name]["extra"] + body["seconds"]); return self.reply(200, user_obj(name))
         if sub == "/pause":

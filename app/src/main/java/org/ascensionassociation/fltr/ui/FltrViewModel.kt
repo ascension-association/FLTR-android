@@ -22,6 +22,7 @@ import org.ascensionassociation.fltr.FltrApplication
 import org.ascensionassociation.fltr.alerts.AlertPrefs
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.ApiException
+import org.ascensionassociation.fltr.data.Bedtime
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.BoxFinder
 import org.ascensionassociation.fltr.data.CredentialStore
@@ -42,6 +43,7 @@ import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.markRouter
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.util.displayName
+import org.ascensionassociation.fltr.util.formatClockText
 import org.ascensionassociation.fltr.util.formatDuration
 
 /** Something that stops the app from talking to FLTR, shown in place of (or above) the data. */
@@ -414,6 +416,24 @@ class FltrViewModel(
         _messages.send(
             if (paused) "${displayName(user.name)} is paused until the daily reset"
             else "${displayName(user.name)} can continue"
+        )
+    }
+
+    /** Sets or (with null) removes [user]'s bedtime. */
+    fun setBedtime(user: FltrUser, bedtime: Bedtime?) = launchCall { api ->
+        val updated = try {
+            api.setBedtime(user.name, bedtime)
+        } catch (e: ApiException.NotFound) {
+            if (_home.value.user(user.name) != null) {
+                _messages.send("Update your FLTR box to use bedtimes")
+                return@launchCall
+            }
+            throw e
+        }
+        replaceUser(updated)
+        _messages.send(
+            if (bedtime == null) "${displayName(user.name)} has no bedtime now"
+            else "${displayName(user.name)}'s bedtime is ${formatClockText(bedtime.from)} to ${formatClockText(bedtime.to)}"
         )
     }
 

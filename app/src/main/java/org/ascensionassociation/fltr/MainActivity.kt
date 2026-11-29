@@ -29,6 +29,8 @@ class MainActivity : FragmentActivity() {
 
     private var locked by mutableStateOf(false)
     private var lockError by mutableStateOf<String?>(null)
+    /** The phone has a fingerprint, face, PIN, pattern or password to unlock with. */
+    private var canUnlock by mutableStateOf(true)
     /** Bumped each time the app locks, to ask for the fingerprint once per lock. */
     private var lockCount by mutableStateOf(0)
     private var stoppedAt = 0L
@@ -37,8 +39,8 @@ class MainActivity : FragmentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // After rotation, stay as we were; on a fresh start, lock if it's on.
-        locked = savedInstanceState?.getBoolean(KEY_LOCKED) ?: lock.enabled
+        // After rotation, stay as we were; on a fresh start, always locked.
+        locked = savedInstanceState?.getBoolean(KEY_LOCKED) ?: true
         if (locked) lockCount++
         // Only on a fresh start: after rotation the link was already handled.
         if (savedInstanceState == null) {
@@ -47,9 +49,9 @@ class MainActivity : FragmentActivity() {
         }
         setContent {
             FltrTheme {
-                if (locked && lock.enabled) {
+                if (locked) {
                     LaunchedEffect(lockCount) { unlock() }
-                    LockScreen(lockError, onUnlock = ::unlock)
+                    LockScreen(lockError, canUnlock = canUnlock, onUnlock = ::unlock, onSetUpLock = ::openSecuritySettings)
                 } else {
                     FltrApp(vm)
                 }
@@ -59,10 +61,15 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Hide FLTR's screens from the recent apps list while it's locked.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!lock.enabled)
-        if (lock.enabled && !locked && stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt >= AppLock.GRACE_MILLIS) {
+        // Hide FLTR's screens from the recent apps list.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+        canUnlock = lock.available(this)
+        if (!locked && stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt >= AppLock.GRACE_MILLIS) {
             locked = true
+            lockError = null
+            lockCount++
+        } else if (locked && canUnlock && lockError == NO_LOCK) {
+            // Back from setting up a screen lock: ask right away.
             lockError = null
             lockCount++
         }
@@ -79,10 +86,10 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun unlock() {
-        if (!lock.available(this)) {
-            // The phone's screen lock was removed: there's nothing to unlock with.
-            lock.turn(false)
-            locked = false
+        canUnlock = lock.available(this)
+        if (!canUnlock) {
+            // No screen lock on this phone: FLTR stays locked until it gets one.
+            lockError = NO_LOCK
             return
         }
         lock.authenticate(this, "Unlock FLTR") { error ->
@@ -114,7 +121,14 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /** Opens the phone's settings to set a screen lock. */
+    private fun openSecuritySettings() {
+        runCatching { startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) }
+    }
+
     private companion object {
         const val KEY_LOCKED = "locked"
+        /** lockError while the phone has no screen lock (not shown as an error). */
+        const val NO_LOCK = "no-lock"
     }
 }

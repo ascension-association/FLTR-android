@@ -70,14 +70,15 @@ data class ProtectionEvent(
     /** For [KIND_REQUEST]: the request it's about (GET /requests). */
     @SerialName("request_id") val requestId: String? = null,
 ) {
-    /** Bad news: protection stopped, or was off for a while. Other events are reassurance. */
-    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE
+    /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
+    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT
 
     companion object {
         const val KIND_WAITING = "waiting"
         const val KIND_OFFLINE = "offline"
         const val KIND_ROUTER_SIDE = "router_side"
         const val KIND_REQUEST = "request"
+        const val KIND_NIGHT = "night_activity"
     }
 }
 
@@ -91,6 +92,10 @@ data class FltrUser(
     val paused: Boolean = false,
     val managed: Boolean = false,
     val devices: List<UserDevice> = emptyList(),
+    /** When their devices get no internet at all (box time), if set. Boxes before 0.2.23 don't have it. */
+    val bedtime: Bedtime? = null,
+    @SerialName("bedtime_now") val bedtimeNow: Boolean = false,
+    @SerialName("bedtime_ends") val bedtimeEnds: String? = null,
 ) {
     /** Today's total: the daily allowance plus any extra time granted. */
     val totalSeconds: Long get() = allowanceSeconds + extraSeconds
@@ -103,6 +108,15 @@ data class FltrUser(
     val alwaysBlocked: Boolean get() = allowanceSeconds == 0L && extraSeconds == 0L
 
     val settingsDevices: List<UserDevice> get() = devices.filter { it.editable }
+}
+
+/** A daily time without internet, "HH:MM" to "HH:MM" (box time); [to] before [from] spans midnight. */
+@Serializable
+data class Bedtime(val from: String, val to: String) {
+    companion object {
+        /** What a new bedtime starts as. */
+        val DEFAULT = Bedtime("22:00", "05:00")
+    }
 }
 
 @Serializable
@@ -205,7 +219,8 @@ data class BlockEntry(
      * "TLS.YouTube", or for a domain list, the kind of site.
      */
     val app: String
-        get() = if (fromList) category?.takeIf { it.isNotBlank() } ?: "Blocked site"
+        get() = if (reason == REASON_BEDTIME) "Bedtime"
+        else if (fromList) category?.takeIf { it.isNotBlank() } ?: "Blocked site"
         else classification.substringAfterLast('.').ifEmpty { classification }
 
     companion object {
@@ -215,6 +230,7 @@ data class BlockEntry(
         const val REASON_BLOCKLIST = "blocklist"
         const val REASON_ALLOWED = "allowed"
         const val REASON_CHANGE = "change"
+        const val REASON_BEDTIME = "bedtime"
         /** List categories FLTR keeps blocked whatever is allowed (filter.lockedCategories on the box). */
         val LOCKED_CATEGORIES = setOf("Adult content", "Malware", "Phishing", "Spyware", "Filter bypass", "VPNs & proxies")
     }

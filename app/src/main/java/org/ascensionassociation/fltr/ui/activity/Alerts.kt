@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Warning
@@ -62,6 +63,7 @@ fun EventRow(event: ProtectionEvent) {
                 when {
                     event.warning -> Icons.Rounded.Warning
                     event.kind == ProtectionEvent.KIND_REQUEST -> Icons.Rounded.NotificationsActive
+                    event.kind == ProtectionEvent.KIND_NIGHT -> Icons.Rounded.Bedtime
                     else -> Icons.Rounded.Shield
                 },
                 contentDescription = null,

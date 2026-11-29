@@ -25,7 +25,7 @@ import org.ascensionassociation.fltr.ui.components.Astronaut
 
 /** Shown instead of the app until the parent unlocks it. */
 @Composable
-fun LockScreen(error: String?, onUnlock: () -> Unit) {
+fun LockScreen(error: String?, canUnlock: Boolean, onUnlock: () -> Unit, onSetUpLock: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxSize().padding(32.dp),
@@ -36,20 +36,28 @@ fun LockScreen(error: String?, onUnlock: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text("FLTR is locked", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Unlock with your fingerprint, or your phone's PIN.",
+                if (canUnlock) "Unlock with your fingerprint, or your phone's PIN, pattern or password."
+                else "FLTR needs your phone to have a screen lock (a fingerprint, PIN, pattern or password), " +
+                    "so only you can change your family's settings.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            if (!error.isNullOrEmpty()) {
+            if (canUnlock && !error.isNullOrEmpty() && error != "no-lock") {
                 Spacer(Modifier.height(8.dp))
                 Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             }
             Spacer(Modifier.height(24.dp))
-            Button(shape = MaterialTheme.shapes.small, onClick = onUnlock, modifier = Modifier.height(52.dp)) {
-                Icon(Icons.Rounded.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.size(8.dp))
-                Text("Unlock")
+            if (canUnlock) {
+                Button(shape = MaterialTheme.shapes.small, onClick = onUnlock, modifier = Modifier.height(52.dp)) {
+                    Icon(Icons.Rounded.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text("Unlock")
+                }
+            } else {
+                Button(shape = MaterialTheme.shapes.small, onClick = onSetUpLock, modifier = Modifier.height(52.dp)) {
+                    Text("Set up a screen lock")
+                }
             }
         }
     }

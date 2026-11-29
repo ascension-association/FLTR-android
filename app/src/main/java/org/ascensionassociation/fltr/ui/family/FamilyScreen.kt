@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
@@ -305,6 +306,14 @@ private fun UserCard(user: FltrUser, onClick: () -> Unit, onPause: () -> Unit, o
                             container = MaterialTheme.colorScheme.tertiaryContainer,
                             content = MaterialTheme.colorScheme.onTertiaryContainer,
                             icon = Icons.Rounded.Pause,
+                        )
+                    }
+                    if (user.bedtimeNow) {
+                        Pill(
+                            "Bedtime",
+                            container = MaterialTheme.colorScheme.primaryContainer,
+                            content = MaterialTheme.colorScheme.onPrimaryContainer,
+                            icon = Icons.Rounded.Bedtime,
                         )
                     }
                     Pill(devicesLabel(user.devices.size))

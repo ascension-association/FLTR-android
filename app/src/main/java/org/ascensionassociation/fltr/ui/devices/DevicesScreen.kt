@@ -1,6 +1,9 @@
 package org.ascensionassociation.fltr.ui.devices
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,13 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Router
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -31,7 +30,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,8 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.ascensionassociation.fltr.data.DeviceBody
@@ -59,7 +55,7 @@ import org.ascensionassociation.fltr.ui.components.PersonAvatar
 import org.ascensionassociation.fltr.ui.components.Pill
 import org.ascensionassociation.fltr.ui.components.ProblemBanner
 import org.ascensionassociation.fltr.ui.components.StickerCard
-import org.ascensionassociation.fltr.ui.sheets.cleanDeviceName
+import org.ascensionassociation.fltr.ui.sheets.DeviceNameField
 import org.ascensionassociation.fltr.ui.sheets.toBody
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatRelative
@@ -72,12 +68,12 @@ fun DevicesScreen(
     refreshing: Boolean,
     onRefresh: () -> Unit,
     onPairAgain: () -> Unit,
-    onAssign: (DeviceBody, String) -> Unit,
+    /** Gives the device to a person and saves the name typed for it, in one step. */
+    onAssign: (device: SeenDevice, body: DeviceBody, userName: String, name: String) -> Unit,
     onRename: (SeenDevice, String) -> Unit,
-    onAddPerson: (DeviceBody?) -> Unit,
+    onAddPerson: (body: DeviceBody, name: String?) -> Unit,
 ) {
     var assigning by remember { mutableStateOf<SeenDevice?>(null) }
-    var renaming by remember { mutableStateOf<SeenDevice?>(null) }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -118,61 +114,12 @@ fun DevicesScreen(
         AssignSheet(
             device = device,
             users = state.users,
-            onAssign = { body, name -> assigning = null; onAssign(body, name) },
-            onAddPerson = { body -> assigning = null; onAddPerson(body) },
-            onRename = { assigning = null; renaming = device },
+            onAssign = { body, user, name -> assigning = null; onAssign(device, body, user, name) },
+            onAddPerson = { body, name -> assigning = null; onAddPerson(body, name) },
+            onRename = { name -> assigning = null; onRename(device, name) },
             onDismiss = { assigning = null },
         )
     }
-
-    renaming?.let { device ->
-        RenameDialog(
-            device = device,
-            onSave = { name -> renaming = null; onRename(device, name) },
-            onDismiss = { renaming = null },
-        )
-    }
-}
-
-@Composable
-private fun RenameDialog(device: SeenDevice, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(device.name.orEmpty()) }
-    val canSave = text.isNotBlank() && text.trim() != device.name
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (device.name == null) "Name this device" else "Rename device") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = cleanDeviceName(it) },
-                    label = { Text("Name") },
-                    placeholder = { Text("e.g. Alice's iPad") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (canSave) onSave(text) }),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    (if (device.mac != null) "Saved on FLTR for MAC ${device.mac}" else "Saved on FLTR for IP ${device.ip}") +
-                        ", so every paired phone sees it.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        },
-        confirmButton = {
-            Button(shape = MaterialTheme.shapes.small, onClick = { onSave(text) }, enabled = canSave) { Text("Save") }
-        },
-        dismissButton = {
-            if (device.name != null) {
-                TextButton(shape = MaterialTheme.shapes.small, onClick = { onSave("") }) { Text("Remove name") }
-            } else {
-                TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") }
-            }
-        },
-    )
 }
 
 @Composable
@@ -272,33 +219,52 @@ private fun RouterCard(device: SeenDevice) {
     }
 }
 
+/**
+ * Name the device and choose whose it is, in one step: tapping a person saves
+ * both. "Save name" covers devices that aren't anyone's (a TV, a printer).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AssignSheet(
     device: SeenDevice,
     users: List<FltrUser>,
-    onAssign: (DeviceBody, String) -> Unit,
-    onAddPerson: (DeviceBody) -> Unit,
-    onRename: () -> Unit,
+    onAssign: (body: DeviceBody, userName: String, name: String) -> Unit,
+    onAddPerson: (body: DeviceBody, name: String?) -> Unit,
+    onRename: (name: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var byMac by remember { mutableStateOf(device.mac != null) }
+    var name by rememberSaveable { mutableStateOf(device.name.orEmpty()) }
+    val renamed = name.trim() != device.name.orEmpty()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp)
+                .imePadding()
+        ) {
             Text("Whose device is this?", style = MaterialTheme.typography.titleLarge)
+            Text(
+                listOfNotNull(device.clientLabel, device.ip, device.mac).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(12.dp))
+            DeviceNameField(name, onChange = { name = it }, label = "Device name")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    device.title ?: device.ip,
-                    style = MaterialTheme.typography.bodyMedium,
+                    "Saved on FLTR, so every paired phone sees it.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(shape = MaterialTheme.shapes.small, onClick = onRename) {
-                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text(if (device.name == null) "Name it" else "Rename")
+                if (renamed) {
+                    TextButton(shape = MaterialTheme.shapes.small, onClick = { onRename(name) }) {
+                        Text(if (name.isBlank()) "Remove name" else "Save name only")
+                    }
                 }
             }
             if (device.mac != null) {
@@ -318,22 +284,38 @@ private fun AssignSheet(
                 )
             }
             Spacer(Modifier.height(16.dp))
+            if (users.isNotEmpty()) {
+                Text(
+                    if (renamed && name.isNotBlank()) "Tap a person to save the name and give it to them" else "Tap a person to give it to them",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Spacer(Modifier.height(6.dp))
+            }
             users.forEach { user ->
+                val current = device.user == user.name
                 ListItem(
                     headlineContent = { Text(displayName(user.name)) },
                     leadingContent = { PersonAvatar(user.name, size = 36.dp) },
-                    trailingContent = { if (device.user == user.name) Pill("Current") },
+                    trailingContent = { if (current) Pill("Current") },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier
                         .padding(vertical = 2.dp)
                         .then(
-                            if (device.user == user.name) Modifier
-                            else Modifier.clickable { onAssign(device.toBody(preferMac = byMac), user.name) }
+                            when {
+                                // Already theirs: tapping only saves a changed name.
+                                current && renamed -> Modifier.clickable { onRename(name) }
+                                current -> Modifier
+                                else -> Modifier.clickable { onAssign(device.toBody(preferMac = byMac), user.name, name) }
+                            }
                         ),
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Button(shape = MaterialTheme.shapes.small, onClick = { onAddPerson(device.toBody(preferMac = byMac)) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Button(
+                shape = MaterialTheme.shapes.small,
+                onClick = { onAddPerson(device.toBody(preferMac = byMac), name.trim().takeIf { renamed && it.isNotEmpty() }) },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
                 Icon(Icons.Rounded.PersonAdd, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
                 Text("Someone new")

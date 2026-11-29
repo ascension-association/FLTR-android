@@ -390,17 +390,25 @@ class FltrViewModel(
      */
     fun renameDevice(device: SeenDevice, name: String) = launchCall { api ->
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) {
-            device.mac?.let { api.setName("mac", it, "") }
-            api.setName("ip", device.ip, "")
-        } else if (device.mac != null) {
-            api.setName("mac", device.mac, trimmed)
-        } else {
-            api.setName("ip", device.ip, trimmed)
-        }
+        setSeenName(api, device, trimmed)
         reloadUsers(api)
         refreshDevicesNow(api)
         _messages.send(if (trimmed.isEmpty()) "Removed the device's name" else "Renamed to $trimmed")
+    }
+
+    /**
+     * Saves a seen device's name on FLTR: by MAC when known (it survives IP
+     * changes), else by IP. An empty name clears it under both addresses.
+     */
+    private suspend fun setSeenName(api: FltrApi, device: SeenDevice, name: String) {
+        if (name.isEmpty()) {
+            device.mac?.let { api.setName("mac", it, "") }
+            api.setName("ip", device.ip, "")
+        } else if (device.mac != null) {
+            api.setName("mac", device.mac, name)
+        } else {
+            api.setName("ip", device.ip, name)
+        }
     }
 
     /**
@@ -418,18 +426,25 @@ class FltrViewModel(
         _home.update { it.copy(devices = devices) }
     }
 
-    fun assignDevice(device: DeviceBody, userName: String) {
+    /**
+     * Gives a seen device to [userName] (recognized by [body]) and, in the same
+     * step, saves [name] for it when that differs from the name FLTR has.
+     */
+    fun assignDevice(device: SeenDevice, body: DeviceBody, userName: String, name: String) = launchCall { api ->
+        val trimmed = name.trim()
         val user = _home.value.user(userName)
+        detachFromOtherUsers(api, userName, listOf(body))
         if (user != null) {
-            addDevices(user, listOf(device))
+            val current = user.settingsDevices.map { it.toBody() }
+            if (current.none { it.matches(body) }) api.putUser(userName, bodyWithDevices(user, current + body))
         } else {
-            launchCall { api ->
-                detachFromOtherUsers(api, userName, listOf(device))
-                api.putUser(userName, PutUserBody(devices = listOf(device)))
-                reloadUsers(api)
-                _messages.send("Added the device to ${displayName(userName)}")
-            }
+            api.putUser(userName, PutUserBody(devices = listOf(body)))
         }
+        val renamed = trimmed != device.name.orEmpty()
+        if (renamed) setSeenName(api, device, trimmed)
+        reloadUsers(api)
+        if (renamed) refreshDevicesNow(api)
+        _messages.send("Added ${trimmed.ifEmpty { "the device" }} to ${displayName(userName)}")
     }
 
     fun deleteUser(user: FltrUser, onDone: () -> Unit) = launchCall { api ->

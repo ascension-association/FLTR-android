@@ -111,6 +111,8 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
     val tab = Tab.entries.firstOrNull { it.route == route }
     var addPerson by rememberSaveable { mutableStateOf(false) }
     var addPersonDevice by remember { mutableStateOf<DeviceBody?>(null) }
+    // A name typed for that device before choosing "Someone new".
+    var addPersonDeviceName by remember { mutableStateOf<String?>(null) }
 
     // Poll while the app is on screen; stop in the background.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -217,7 +219,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onPairAgain = vm::forgetBox,
                     onAssign = vm::assignDevice,
                     onRename = vm::renameDevice,
-                    onAddPerson = { device -> addPersonDevice = device; addPerson = true },
+                    onAddPerson = { device, name -> addPersonDevice = device; addPersonDeviceName = name; addPerson = true },
                 )
             }
             composable(Tab.Activity.route) {
@@ -269,13 +271,15 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 existingNames = state.users.map { it.name.lowercase() }.toSet(),
                 seen = state.devices,
                 initialDevices = listOfNotNull(addPersonDevice),
+                initialDeviceNames = addPersonDevice?.let { d -> addPersonDeviceName?.let { mapOf(d to it) } }.orEmpty(),
                 onCreate = { name, allowance, devices, deviceNames ->
                     vm.createUser(name, allowance, devices, deviceNames) {
                         addPerson = false
                         addPersonDevice = null
+                        addPersonDeviceName = null
                     }
                 },
-                onDismiss = { addPerson = false; addPersonDevice = null },
+                onDismiss = { addPerson = false; addPersonDevice = null; addPersonDeviceName = null },
             )
         }
     }

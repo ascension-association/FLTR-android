@@ -37,6 +37,12 @@ class DeviceNamesTest {
     }
 
     @Test
+    fun aSeenDeviceAddedByIpKeepsItsUnchangedName() {
+        val byIp = ipad.toBody(preferMac = false)
+        assertEquals(emptyMap<DeviceBody, String>(), namesToSave(seen, listOf(byIp), mapOf(byIp to "Alice's iPad")))
+    }
+
+    @Test
     fun typedNamesAreCleaned() {
         assertEquals("ab", cleanDeviceName("a\nb"))
         assertEquals(MAX_DEVICE_NAME, cleanDeviceName("x".repeat(100)).length)

@@ -142,16 +142,22 @@ fun cleanDeviceName(text: String): String = text.filterNot(Char::isISOControl).t
 fun namesToSave(seen: List<SeenDevice>, selected: List<DeviceBody>, names: Map<DeviceBody, String>): Map<DeviceBody, String> =
     selected.mapNotNull { body ->
         val name = names[body]?.trim().orEmpty()
-        val current = seen.firstOrNull { it.toBody() == body }?.name
+        // Either address: a device can be added by IP even when FLTR knows its MAC.
+        val current = seen.firstOrNull { it.toBody() == body || it.toBody(preferMac = false) == body }?.name
         if (name.isEmpty() || name == current) null else body to name
     }.toMap()
 
 @Composable
-private fun DeviceNameField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+fun DeviceNameField(
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Device name (optional)",
+) {
     OutlinedTextField(
         value = value,
         onValueChange = { onChange(cleanDeviceName(it)) },
-        label = { Text("Device name (optional)") },
+        label = { Text(label) },
         placeholder = { Text("e.g. Alice's iPad") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
@@ -321,13 +327,17 @@ fun AddPersonSheet(
     onCreate: (name: String, allowanceSeconds: Long, devices: List<DeviceBody>, deviceNames: Map<DeviceBody, String>) -> Unit,
     onDismiss: () -> Unit,
     initialDevices: List<DeviceBody> = emptyList(),
+    /** Names already typed for [initialDevices]; otherwise their names on FLTR. */
+    initialDeviceNames: Map<DeviceBody, String> = emptyMap(),
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var allowance by rememberSaveable { mutableStateOf(60 * 60L) }
     val selected = remember { mutableStateListOf<DeviceBody>().apply { addAll(initialDevices) } }
     val deviceNames = remember {
         mutableStateMapOf<DeviceBody, String>().apply {
-            initialDevices.forEach { body -> seen.firstOrNull { it.toBody() == body }?.name?.let { put(body, it) } }
+            initialDevices.forEach { body ->
+                (initialDeviceNames[body] ?: seen.firstOrNull { it.toBody(body.type == "mac") == body }?.name)?.let { put(body, it) }
+            }
         }
     }
     val nameError = when {

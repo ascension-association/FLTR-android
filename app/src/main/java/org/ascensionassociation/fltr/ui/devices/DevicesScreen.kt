@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -74,6 +73,7 @@ fun DevicesScreen(
     onAddPerson: (body: DeviceBody, name: String?) -> Unit,
 ) {
     var assigning by remember { mutableStateOf<SeenDevice?>(null) }
+    val devices = state.devices.filterNot { it.router }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -96,7 +96,7 @@ fun DevicesScreen(
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
-            if (state.devices.isEmpty()) {
+            if (devices.isEmpty()) {
                 item {
                     Illustrated(
                         title = "No devices yet",
@@ -104,8 +104,9 @@ fun DevicesScreen(
                     )
                 }
             }
-            items(state.devices, key = { it.ip + (it.mac ?: "") }) { device ->
-                if (device.router) RouterCard(device) else DeviceCard(device, onClick = { assigning = device })
+            // The router isn't anyone's device and has nothing to set: left out.
+            items(devices, key = { it.ip + (it.mac ?: "") }) { device ->
+                DeviceCard(device, onClick = { assigning = device })
             }
         }
     }
@@ -177,52 +178,6 @@ private fun DeviceCard(device: SeenDevice, onClick: () -> Unit) {
     }
 }
 
-/** The router: listed so nothing looks missing, but there's nothing to manage on it. */
-@Composable
-private fun RouterCard(device: SeenDevice) {
-    StickerCard(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                modifier = Modifier.size(44.dp),
-            ) {
-                Icon(
-                    Icons.Rounded.Router,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(10.dp),
-                )
-            }
-            Spacer(Modifier.size(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    device.name?.takeIf { it.isNotBlank() } ?: "Your router",
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    listOfNotNull(device.ip, device.mac).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "Connects your home to the internet. It isn't anyone's device, so there's nothing to set here.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.size(8.dp))
-            Pill("Router")
-        }
-    }
-}
-
-/**
- * Name the device and choose whose it is, in one step: tapping a person saves
- * both. "Save name" covers devices that aren't anyone's (a TV, a printer).
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AssignSheet(

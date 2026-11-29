@@ -118,7 +118,9 @@ fun BoxScreen(
             }
         }
         state.status?.let { status ->
-            item { StatusCard(status, onChange = { onLoadProtocols(); choosing = true }) }
+            // The router isn't listed with the devices; its address is here for reference.
+            val router = state.devices.firstOrNull { it.router }?.ip
+            item { StatusCard(status, router, onChange = { onLoadProtocols(); choosing = true }) }
         }
         state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
         state.status?.takeIf { it.timezone != null }?.let { status ->
@@ -164,7 +166,7 @@ fun BoxScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatusCard(status: FltrStatus, onChange: () -> Unit) {
+private fun StatusCard(status: FltrStatus, router: String?, onChange: () -> Unit) {
     val extra = FltrTheme.colors
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Protection", style = MaterialTheme.typography.titleMedium)
@@ -199,6 +201,7 @@ private fun StatusCard(status: FltrStatus, onChange: () -> Unit) {
             else "Traffic passes unfiltered (fail-open)",
             warn = !status.failClosed,
         )
+        router?.let { Fact("Your router", it) }
         Fact("Running for", formatDuration(status.uptimeSeconds))
         parseTime(status.nextReset)?.let { Fact("Daily time resets", formatClock(it)) }
         Fact(
@@ -275,8 +278,8 @@ private fun AllowedSitesCard(
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Allowed sites", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Never blocked by FLTR's site lists, on any device. Adult content always stays blocked, " +
-                "and this doesn't change the time FLTR manages.",
+            "Never blocked by FLTR's site lists, on any device. Adult content, malware, phishing, spyware, " +
+                "VPNs and filter bypasses always stay blocked, and this doesn't change the time FLTR manages.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

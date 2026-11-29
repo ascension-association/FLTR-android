@@ -194,8 +194,8 @@ data class BlockEntry(
     /** A domain list has [host]: blocked, or let through because a parent allowed it. */
     val fromList: Boolean get() = reason == REASON_BLOCKLIST || reason == REASON_ALLOWED
 
-    /** Adult content: FLTR never lets a parent allow it, so the app doesn't offer to. */
-    val canAllow: Boolean get() = reason == REASON_BLOCKLIST && category != CATEGORY_ADULT
+    /** Locked categories (adult content, malware, VPNs ...): FLTR never lets a parent allow them, so the app doesn't offer to. */
+    val canAllow: Boolean get() = reason == REASON_BLOCKLIST && category !in LOCKED_CATEGORIES
 
     /** Not a block: a list has [host], but a parent allowed it, so it went through. */
     val allowed: Boolean get() = reason == REASON_ALLOWED
@@ -215,8 +215,8 @@ data class BlockEntry(
         const val REASON_BLOCKLIST = "blocklist"
         const val REASON_ALLOWED = "allowed"
         const val REASON_CHANGE = "change"
-        /** The list category FLTR keeps blocked whatever is allowed. */
-        const val CATEGORY_ADULT = "Adult content"
+        /** List categories FLTR keeps blocked whatever is allowed (filter.lockedCategories on the box). */
+        val LOCKED_CATEGORIES = setOf("Adult content", "Malware", "Phishing", "Spyware", "Filter bypass", "VPNs & proxies")
     }
 }
 

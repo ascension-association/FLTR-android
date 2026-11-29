@@ -254,6 +254,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 )
             }
             composable(Tab.Box.route) {
+                LaunchedEffect(Unit) { vm.refreshDevices() } // for the router's address
                 BoxScreen(
                     state = state,
                     pairing = pairing,

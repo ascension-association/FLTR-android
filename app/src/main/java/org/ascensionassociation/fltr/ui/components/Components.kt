@@ -52,7 +52,7 @@ fun Astronaut(modifier: Modifier = Modifier) {
 }
 
 /**
- * A "Layers" card: one surface step above the page, with a soft shadow in
+ * A "Night Desk" card: one surface step above the page, with a soft shadow in
  * light mode and no outline.
  */
 @Composable

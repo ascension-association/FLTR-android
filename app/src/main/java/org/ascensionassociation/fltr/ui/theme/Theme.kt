@@ -25,82 +25,83 @@ import org.ascensionassociation.fltr.R
 
 // ---- Brand ------------------------------------------------------------------
 // The astronaut artwork keeps its own colours. What sits behind it (launcher
-// icon, splash screen, pairing illustration) uses the Layers slate-blue tint,
+// icon, splash screen, pairing illustration) uses the Night Desk lavender tint,
 // in both modes, so the artwork's plum outlines stay readable.
 
 object Brand {
-    val Backdrop = Color(0xFFDFE6F2)   // keep in sync with @color/brand_backdrop
+    val Backdrop = Color(0xFFE7E1FC)   // keep in sync with @color/brand_backdrop
 }
 
-// ---- Theme 07, "Layers" ----------------------------------------------------
-// Three clearly stepped surfaces (page, card, raised control), quiet secondary
-// text, slate blue for everyday actions and orange only for things that need
-// attention. Green means time left, red means paused or out of time.
+// ---- Theme 04, "Night Desk" ------------------------------------------------
+// A hued dark base (deep indigo, not neutral grey) with violet accents that
+// glow against it, paired with a near-white lavender light mode so both feel
+// like the same product. Violet for everyday actions, green means time left,
+// amber means running low, red means paused or out of time.
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF2E4E86),
+    primary = Color(0xFF5B3FE0),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDFE6F2),
-    onPrimaryContainer = Color(0xFF14284A),
-    secondary = Color(0xFF11804F),
+    primaryContainer = Color(0xFFE7E1FC),
+    onPrimaryContainer = Color(0xFF1E0F6B),
+    secondary = Color(0xFF0F7F5A),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDCF0E5),
-    onSecondaryContainer = Color(0xFF00391F),
-    tertiary = Color(0xFFC4322E),
+    secondaryContainer = Color(0xFFDAF0E6),
+    onSecondaryContainer = Color(0xFF00382A),
+    tertiary = Color(0xFFC22E49),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFBE3E1),
-    onTertiaryContainer = Color(0xFF5C0E0C),
-    error = Color(0xFFC4322E),
+    tertiaryContainer = Color(0xFFFBE2E7),
+    onTertiaryContainer = Color(0xFF5A0A1D),
+    error = Color(0xFFC22E49),
     onError = Color.White,
-    errorContainer = Color(0xFFFBE3E1),
-    onErrorContainer = Color(0xFF5C0E0C),
-    background = Color(0xFFEEF1F5),
-    onBackground = Color(0xFF161A21),
-    surface = Color(0xFFEEF1F5),
-    onSurface = Color(0xFF161A21),
-    surfaceVariant = Color(0xFFE5E9F0),
-    onSurfaceVariant = Color(0xFF576070),
+    errorContainer = Color(0xFFFBE2E7),
+    onErrorContainer = Color(0xFF5A0A1D),
+    background = Color(0xFFF5F4FC),
+    onBackground = Color(0xFF17163A),
+    surface = Color(0xFFF5F4FC),
+    onSurface = Color(0xFF17163A),
+    surfaceVariant = Color(0xFFEEEDFA),
+    onSurfaceVariant = Color(0xFF5B5A7E),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF8F9FB),
-    surfaceContainer = Color(0xFFE9EDF2),
-    surfaceContainerHigh = Color(0xFFE5E9F0),
-    surfaceContainerHighest = Color(0xFFDDE2EA),
-    outline = Color(0xFF7D8696),
-    outlineVariant = Color(0xFFDDE1E8),
+    surfaceContainerLow = Color(0xFFFAF9FE),
+    surfaceContainer = Color(0xFFF0EFFA),
+    surfaceContainerHigh = Color(0xFFEEEDFA),
+    surfaceContainerHighest = Color(0xFFE4E2F4),
+    outline = Color(0xFF7D7BA0),
+    outlineVariant = Color(0xFFE2E0F3),
 )
 
 // Dark: lighter means closer, so cards (surfaceContainerLowest, which the app
 // uses for cards) sit one step above the page and raised controls above that.
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFA3BBEA),
-    onPrimary = Color(0xFF10203D),
-    primaryContainer = Color(0xFF2A3850),
-    onPrimaryContainer = Color(0xFFDCE6F8),
-    secondary = Color(0xFF63D19C),
-    onSecondary = Color(0xFF00391F),
-    secondaryContainer = Color(0xFF17402E),
-    onSecondaryContainer = Color(0xFFC8F0DA),
-    tertiary = Color(0xFFFF8C86),
-    onTertiary = Color(0xFF5C0E0C),
-    tertiaryContainer = Color(0xFF4F2224),
-    onTertiaryContainer = Color(0xFFFFDAD7),
-    error = Color(0xFFFF8C86),
-    onError = Color(0xFF5C0E0C),
-    errorContainer = Color(0xFF4F2224),
-    onErrorContainer = Color(0xFFFFDAD7),
-    background = Color(0xFF111418),
-    onBackground = Color(0xFFECEFF3),
-    surface = Color(0xFF111418),
-    onSurface = Color(0xFFECEFF3),
-    surfaceVariant = Color(0xFF262B34),
-    onSurfaceVariant = Color(0xFF98A1AE),
-    surfaceContainerLowest = Color(0xFF1A1E24),
-    surfaceContainerLow = Color(0xFF161A1F),
-    surfaceContainer = Color(0xFF1E232A),
-    surfaceContainerHigh = Color(0xFF262B34),
-    surfaceContainerHighest = Color(0xFF2E343E),
-    outline = Color(0xFF6B7482),
-    outlineVariant = Color(0xFF2B313B),
+    primary = Color(0xFF9483FF),
+    onPrimary = Color(0xFF120E33),
+    primaryContainer = Color(0xFF2C2A66),
+    onPrimaryContainer = Color(0xFFE3DEFF),
+    secondary = Color(0xFF55D6A4),
+    onSecondary = Color(0xFF00382A),
+    secondaryContainer = Color(0xFF1B3F46),
+    onSecondaryContainer = Color(0xFFC6F2DF),
+    tertiary = Color(0xFFFF8095),
+    onTertiary = Color(0xFF5A0A1D),
+    tertiaryContainer = Color(0xFF4E2140),
+    onTertiaryContainer = Color(0xFFFFD9DF),
+    error = Color(0xFFFF8095),
+    onError = Color(0xFF5A0A1D),
+    errorContainer = Color(0xFF4E2140),
+    onErrorContainer = Color(0xFFFFD9DF),
+    background = Color(0xFF0E0F2A),
+    onBackground = Color(0xFFECEBFA),
+    surface = Color(0xFF0E0F2A),
+    onSurface = Color(0xFFECEBFA),
+    surfaceVariant = Color(0xFF22254D),
+    onSurfaceVariant = Color(0xFFA3A4C8),
+    surfaceContainerLowest = Color(0xFF181A3A),
+    surfaceContainerLow = Color(0xFF13152F),
+    surfaceContainer = Color(0xFF1C1E42),
+    surfaceContainerHigh = Color(0xFF22254D),
+    surfaceContainerHighest = Color(0xFF2A2D58),
+    outline = Color(0xFF6C6E9A),
+    outlineVariant = Color(0xFF262955),
 )
 
 /** Colours outside Material's roles: status accents, card depth and avatars. */
@@ -118,32 +119,32 @@ data class FltrColors(
 )
 
 private val LightExtra = FltrColors(
-    good = Color(0xFF11804F),
-    goodContainer = Color(0xFFDCF0E5),
-    warn = Color(0xFFB54A0C),
-    warnContainer = Color(0xFFFCE6D8),
-    onWarnContainer = Color(0xFF4A1C00),
+    good = Color(0xFF0F7F5A),
+    goodContainer = Color(0xFFDAF0E6),
+    warn = Color(0xFF935600),
+    warnContainer = Color(0xFFFBEBD3),
+    onWarnContainer = Color(0xFF3D2400),
     cardShadow = 2.dp,
     avatars = listOf(
-        Color(0xFF2E4E86) to Color.White,
-        Color(0xFFB54A0C) to Color.White,
-        Color(0xFF0F7C70) to Color.White,
-        Color(0xFF7347B8) to Color.White,
+        Color(0xFF3F63E0) to Color.White,
+        Color(0xFF8A45E0) to Color.White,
+        Color(0xFF11877C) to Color.White,
+        Color(0xFFC23C86) to Color.White,
     ),
 )
 
 private val DarkExtra = FltrColors(
-    good = Color(0xFF63D19C),
-    goodContainer = Color(0xFF17402E),
-    warn = Color(0xFFFF9B63),
-    warnContainer = Color(0xFF4F2A14),
-    onWarnContainer = Color(0xFFFFDCC8),
+    good = Color(0xFF55D6A4),
+    goodContainer = Color(0xFF1B3F46),
+    warn = Color(0xFFF4B860),
+    warnContainer = Color(0xFF48381F),
+    onWarnContainer = Color(0xFFFFE3BD),
     cardShadow = 0.dp,
     avatars = listOf(
-        Color(0xFFA3BBEA) to Color(0xFF111111),
-        Color(0xFFFF9B63) to Color(0xFF111111),
-        Color(0xFF5ECFC0) to Color(0xFF111111),
-        Color(0xFFB89AF0) to Color(0xFF111111),
+        Color(0xFF7C96FF) to Color(0xFF111111),
+        Color(0xFFB98AFF) to Color(0xFF111111),
+        Color(0xFF5CD3C7) to Color(0xFF111111),
+        Color(0xFFF08BC0) to Color(0xFF111111),
     ),
 )
 
@@ -184,12 +185,12 @@ private val FltrTypography = Typography(
     labelSmall = Base.labelSmall.n(FontWeight.Bold),
 )
 
-// Layers: 14dp cards, 10dp controls.
+// Night Desk: 18dp cards, 12dp controls.
 private val FltrShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(18.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 

@@ -44,12 +44,13 @@ previous person's app settings first. While the app is open it polls status and 
   (`branding/fltr-astronaut.svg`). `tools/svg2vector.py` turns it into the in-app illustration,
   the adaptive launcher icon and the Android 13+ themed (monochrome) icon. After changing the
   SVG, run `python3 tools/svg2vector.py`. Never edit the generated drawables by hand.
-* **Palette:** the "Layers" theme, in light and dark. Three stepped surfaces (page, card, raised
-  control), slate blue `#2E4E86` for everyday actions, green for time left, orange `#B54A0C` only
-  for things that need attention (low time, requests), and red for paused or out of time. Cards
-  have no outline: a soft shadow in light mode, a lighter surface in dark mode. Corners are 14dp
-  on cards and 10dp on buttons. The astronaut keeps its own colours and sits on a slate-blue
-  tint `#DFE6F2` in the launcher icon, the splash screen and the pairing screen.
+* **Palette:** the "Night Desk" theme, in light and dark. Dark mode sits on deep indigo
+  `#0E0F2A` rather than neutral grey; light mode is a near-white lavender `#F5F4FC`. Violet
+  `#5B3FE0` (`#9483FF` at night) for everyday actions, green for time left, amber for running low
+  and requests, and red for paused or out of time. Cards have no outline: a soft violet-tinted
+  shadow in light mode, a lighter surface in dark mode. Corners are 18dp on cards and 12dp on
+  buttons. The astronaut keeps its own colours and sits on a lavender tint `#E7E1FC` in the
+  launcher icon, the splash screen and the pairing screen.
 * **Type:** [Nunito](https://fonts.google.com/specimen/Nunito) (variable font, bundled; SIL OFL,
   see `branding/Nunito-OFL.txt`).
 * **UX references:** per-person cards with quick pause and bonus time (Gryphon Connect), people

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window colours match the "Layers" theme (ui/theme/Theme.kt). -->
-    <color name="canvas">#FFEEF1F5</color>
-    <color name="canvas_night">#FF111418</color>
+    <!-- Window colours match the "Night Desk" theme (ui/theme/Theme.kt). -->
+    <color name="canvas">#FFF5F4FC</color>
+    <color name="canvas_night">#FF0E0F2A</color>
     <!-- Behind the astronaut artwork: launcher icon and light splash screen. Brand.Backdrop in Compose. -->
-    <color name="brand_backdrop">#FFDFE6F2</color>
+    <color name="brand_backdrop">#FFE7E1FC</color>
     <color name="ic_launcher_background">@color/brand_backdrop</color>
 </resources>

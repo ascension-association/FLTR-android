@@ -1,5 +1,6 @@
 package org.ascensionassociation.fltr.ui.activity
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,18 +16,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +46,7 @@ import java.time.ZoneId
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.HomeState
+import org.ascensionassociation.fltr.ui.box.friendlyCategories
 import org.ascensionassociation.fltr.ui.components.Illustrated
 import org.ascensionassociation.fltr.ui.components.ProblemBanner
 import org.ascensionassociation.fltr.ui.components.SectionTitle
@@ -55,12 +64,16 @@ fun ActivityScreen(
     refreshing: Boolean,
     onRefresh: () -> Unit,
     onPairAgain: () -> Unit,
+    onAllowSite: (domain: String) -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var allowing by remember { mutableStateOf<BlockEntry?>(null) }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val shown = state.blocks.filter { filter == null || it.user == filter }
-    val byDay = shown.groupBy { parseTime(it.time)?.atZone(zone)?.toLocalDate() ?: today }
+    // Protection events aren't anyone's, so they show only for everyone.
+    val feed = alertFeed(shown, if (filter == null) state.status?.events.orEmpty() else emptyList())
+    val byDay = feed.groupBy { it.time?.atZone(zone)?.toLocalDate() ?: today }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -89,11 +102,20 @@ fun ActivityScreen(
                     }
                 }
             }
-            if (shown.isEmpty()) {
+            if (feed.isEmpty()) {
                 item {
                     Illustrated(
                         title = "All quiet",
-                        body = "When FLTR blocks something, you'll see it here: what, when, and why.",
+                        body = "When FLTR blocks something or its protection changes, you'll see it here: what, when, and why.",
+                    )
+                }
+            }
+            if (shown.any { it.canAllow }) {
+                item {
+                    Text(
+                        "Tap a blocked site to allow it on every device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -101,19 +123,75 @@ fun ActivityScreen(
                 item(key = "day-$day") { SectionTitle(formatDay(day, today)) }
                 item(key = "list-$day") {
                     StickerCard(Modifier.fillMaxWidth()) {
-                        entries.forEach { BlockRow(it, showUser = filter == null) }
+                        entries.forEach { item ->
+                            val e = (item as? AlertItem.Block)?.entry
+                            AlertRow(item, showUser = filter == null, onClick = if (e?.canAllow == true) ({ allowing = e }) else null)
+                        }
                     }
                 }
             }
         }
     }
+
+    allowing?.let { e ->
+        AllowSiteDialog(e, onAllow = { d -> allowing = null; onAllowSite(d) }, onDismiss = { allowing = null })
+    }
 }
 
-/** One blocked connection: who, what, why and when. */
+/**
+ * Asks before allowing a site a domain list blocked, on every device. Offers
+ * the name looked up and, when the list matched a parent domain, that too.
+ */
 @Composable
-fun BlockRow(entry: BlockEntry, showUser: Boolean) {
+private fun AllowSiteDialog(entry: BlockEntry, onAllow: (String) -> Unit, onDismiss: () -> Unit) {
+    val host = entry.host.orEmpty()
+    val listed = entry.entry?.takeIf { it.isNotBlank() && it != host }
+    var choice by remember { mutableStateOf(host) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+        title = { Text("Allow this site?") },
+        text = {
+            Column {
+                Text(
+                    "It will no longer be blocked on any device in your home" +
+                        (entry.list?.let { ", although it's on the $it list" } ?: "") + ". You can block it again from the FLTR tab.",
+                )
+                if (listed != null) {
+                    Spacer(Modifier.size(8.dp))
+                    listOf(host to "Just $host", listed to "All of $listed").forEach { (d, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { choice = d },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = choice == d, onClick = { choice = d })
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.size(8.dp))
+                    Text(host, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(shape = MaterialTheme.shapes.small, onClick = { onAllow(choice) }, enabled = choice.isNotBlank()) { Text("Allow") }
+        },
+        dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/**
+ * One blocked connection: who, what, why and when. A lookup a parent allowed
+ * shows as information, not a block. [onClick] offers to allow the site.
+ */
+@Composable
+fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null) {
     val extra = FltrTheme.colors
     val (icon, tint, why) = when (entry.reason) {
+        BlockEntry.REASON_CHANGE -> Triple(Icons.Rounded.Tune, extra.warn, "Settings changed")
+        BlockEntry.REASON_ALLOWED ->
+            Triple(Icons.Rounded.Info, MaterialTheme.colorScheme.primary, "Allowed by you" + (entry.list?.let { " (on $it)" } ?: ""))
         BlockEntry.REASON_ALLOWANCE -> Triple(Icons.Rounded.HourglassBottom, extra.warn, "Out of time")
         BlockEntry.REASON_PAUSED -> Triple(Icons.Rounded.PauseCircle, MaterialTheme.colorScheme.tertiary, "Paused")
         BlockEntry.REASON_BLOCKLIST ->
@@ -121,25 +199,33 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean) {
         else -> Triple(Icons.Rounded.Block, MaterialTheme.colorScheme.tertiary, "Always blocked")
     }
     val who = entry.user?.let(::displayName) ?: entry.clientLabel ?: entry.client
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = "Allow this site", onClick = onClick) else Modifier)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.14f), modifier = Modifier.size(36.dp)) {
             Icon(icon, contentDescription = why, tint = tint, modifier = Modifier.padding(7.dp))
         }
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                if (showUser) "$who · ${entry.app}" else entry.app,
+                if (entry.isChange) "Settings changed"
+                else (if (showUser) "$who · ${entry.app}" else entry.app) + if (entry.allowed) " · allowed" else "",
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                (if (entry.fromList) listOfNotNull(entry.host, why)
+                (if (entry.isChange) listOfNotNull(entry.detail?.let(::friendlyCategories)?.replaceFirstChar { it.uppercase() }, "from ${entry.client}")
+                else if (entry.fromList) listOfNotNull(entry.host, why)
                 else listOfNotNull(why, entry.host, entry.clientLabel.takeIf { showUser && entry.user != null }))
                     .joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = if (entry.isChange) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }

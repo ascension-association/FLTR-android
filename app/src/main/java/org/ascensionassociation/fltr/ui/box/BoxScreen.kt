@@ -1,7 +1,9 @@
 package org.ascensionassociation.fltr.ui.box
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,30 +18,46 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import java.time.Instant
 import org.ascensionassociation.fltr.BuildConfig
 import org.ascensionassociation.fltr.data.FltrStatus
 import org.ascensionassociation.fltr.data.Pairing
 import org.ascensionassociation.fltr.data.Protection
+import org.ascensionassociation.fltr.alerts.AlertPrefs
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.HomeState
@@ -48,6 +66,7 @@ import org.ascensionassociation.fltr.ui.components.Pill
 import org.ascensionassociation.fltr.ui.components.ProblemBanner
 import org.ascensionassociation.fltr.ui.components.SectionTitle
 import org.ascensionassociation.fltr.ui.components.StickerCard
+import org.ascensionassociation.fltr.ui.lock.AppLock
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.formatClock
 import org.ascensionassociation.fltr.util.formatDuration
@@ -61,8 +80,16 @@ fun BoxScreen(
     onRefresh: () -> Unit,
     onPairAgain: () -> Unit,
     onForget: () -> Unit,
+    onLoadProtocols: () -> Unit,
+    onSaveProtocols: (list: List<String>?, onDone: () -> Unit) -> Unit,
+    onLoadAllowlist: () -> Unit,
+    onAllowSite: (domain: String, onDone: () -> Unit) -> Unit,
+    onUnallowSite: (domain: String) -> Unit,
+    onSetTimeZone: (name: String) -> Unit,
 ) {
+    LaunchedEffect(Unit) { onLoadAllowlist() }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         Modifier.fillMaxSize().padding(contentPadding),
         contentPadding = PaddingValues(16.dp),
@@ -90,9 +117,26 @@ fun BoxScreen(
                 }
             }
         }
-        state.status?.let { status -> item { StatusCard(status) } }
+        state.status?.let { status ->
+            item { StatusCard(status, onChange = { onLoadProtocols(); choosing = true }) }
+        }
+        state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
+        state.status?.takeIf { it.timezone != null }?.let { status ->
+            item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
+        }
+        item { NotificationsCard() }
+        item { LockCard() }
         item { ConnectionCard(pairing, onForget = { confirmForget = true }) }
         item { AboutCard() }
+    }
+
+    if (choosing) {
+        ManagedAppsSheet(
+            protocols = state.protocols,
+            unsupported = state.protocolsUnsupported,
+            onSave = { list -> onSaveProtocols(list) { choosing = false } },
+            onDismiss = { choosing = false },
+        )
     }
 
     if (confirmForget) {
@@ -120,7 +164,7 @@ fun BoxScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatusCard(status: FltrStatus) {
+private fun StatusCard(status: FltrStatus, onChange: () -> Unit) {
     val extra = FltrTheme.colors
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Protection", style = MaterialTheme.typography.titleMedium)
@@ -165,23 +209,23 @@ private fun StatusCard(status: FltrStatus) {
                 .ifEmpty { "None" },
         )
         Spacer(Modifier.height(10.dp))
-        Text("Managed apps", style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("What FLTR manages", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            TextButton(shape = MaterialTheme.shapes.small, onClick = onChange) {
+                Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(6.dp))
+                Text("Change")
+            }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             status.protocols.forEach {
                 Pill(
-                    it.removePrefix("category:"),
+                    entryLabel(it),
                     container = extra.goodContainer,
                     content = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
             }
         }
-        Text(
-            "Set with -protocols in FLTR_ARGS on the box.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
         if (status.events.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
             Text("Recent changes", style = MaterialTheme.typography.titleSmall)
@@ -215,6 +259,248 @@ private fun Fact(label: String, value: String, warn: Boolean = false) {
         )
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+/**
+ * Sites allowed on every device although a domain list blocks them: add one
+ * by name, or take one back. (Sites can also be allowed from the Activity tab.)
+ */
+@Composable
+private fun AllowedSitesCard(
+    domains: List<String>,
+    onAllow: (domain: String, onDone: () -> Unit) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf("") }
+    StickerCard(Modifier.fillMaxWidth()) {
+        Text("Allowed sites", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Never blocked by FLTR's site lists, on any device. Adult content always stays blocked, " +
+                "and this doesn't change the time FLTR manages.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        if (domains.isEmpty()) {
+            Text("None yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        domains.forEach { d ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(10.dp))
+                Text(d, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                IconButton(onClick = { onRemove(d) }) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Block $d again")
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.trim().take(253) },
+                placeholder = { Text("e.g. school.example.com") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                shape = MaterialTheme.shapes.small,
+                onClick = { onAllow(text) { text = "" } },
+                enabled = text.contains('.'),
+            ) { Text("Allow") }
+        }
+    }
+}
+
+/**
+ * The box's clock and timezone. FLTR keeps time by its own clock (set over
+ * the internet) in this timezone, whatever devices say theirs is.
+ */
+@Composable
+private fun TimeCard(status: FltrStatus, fetched: Instant?, onSetTimeZone: (String) -> Unit) {
+    val zone = status.timezone.orEmpty()
+    val boxZone = runCatching { java.time.ZoneId.of(zone) }.getOrNull()
+    val phoneZone = java.time.ZoneId.systemDefault()
+    val boxNow = parseTime(status.time)
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Time", style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(6.dp))
+        if (boxNow != null && boxZone != null) {
+            Fact(
+                "FLTR's time",
+                java.time.format.DateTimeFormatter.ofPattern("h:mm a, EEE MMM d").format(boxNow.atZone(boxZone)),
+            )
+        }
+        Fact(
+            "Time zone",
+            if (status.timezoneSource == FltrStatus.TZ_DEFAULT) "Not set (UTC)" else zone,
+            warn = status.timezoneSource == FltrStatus.TZ_DEFAULT,
+        )
+        Text(
+            "Daily time, bedtimes and resets follow FLTR's own clock in this time zone. " +
+                "Changing a device's clock or time zone changes nothing.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        // FLTR sets its clock over the internet; a big difference means it can't.
+        if (boxNow != null && fetched != null) {
+            val off = java.time.Duration.between(boxNow, fetched).abs()
+            if (off > java.time.Duration.ofMinutes(2)) {
+                Text(
+                    "FLTR's clock is ${formatDuration(off.seconds)} off from this phone's. It sets its clock over the " +
+                        "internet, so check that it can reach the internet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FltrTheme.colors.warn,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            if (phoneZone.id != zone) {
+                Button(shape = MaterialTheme.shapes.small, onClick = { onSetTimeZone(phoneZone.id) }) {
+                    Text("Use this phone's (${phoneZone.id})", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
+            TextButton(shape = MaterialTheme.shapes.small, onClick = { choosing = true }) { Text("Choose…") }
+        }
+    }
+    if (choosing) {
+        TimeZoneDialog(current = zone, onPick = { choosing = false; onSetTimeZone(it) }, onDismiss = { choosing = false })
+    }
+}
+
+/** Picks a timezone by name, e.g. "denver" finds America/Denver. */
+@Composable
+private fun TimeZoneDialog(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val all = remember { java.time.ZoneId.getAvailableZoneIds().filter { '/' in it && !it.startsWith("Etc/") }.sorted() }
+    val shown = remember(query) {
+        val q = query.trim().replace(' ', '_')
+        if (q.isEmpty()) all else all.filter { it.contains(q, ignoreCase = true) }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("FLTR's time zone") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search, e.g. Denver") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyColumn(Modifier.height(320.dp).padding(top = 8.dp)) {
+                    items(shown.size) { i ->
+                        val z = shown[i]
+                        Text(
+                            z.replace('_', ' '),
+                            style = if (z == current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                            color = if (z == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth().clickable { onPick(z) }.padding(vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** Which notifications FLTR sends, for a parent who'd rather not be interrupted. */
+@Composable
+private fun NotificationsCard() {
+    val context = LocalContext.current
+    val prefs = remember { AlertPrefs.get(context) }
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Notifications", style = MaterialTheme.typography.titleMedium)
+        }
+        Text(
+            "FLTR checks about every 15 minutes while your phone is on your home Wi-Fi.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Toggle("Blocks and settings changes", "When FLTR blocks something, or someone changes what it blocks", prefs.blocks, prefs::turnBlocks)
+        Toggle("Protection and requests", "When protection stops or changes, or someone asks you for something", prefs.protection, prefs::turnProtection)
+        if (!ProtectionAlerts.allowed(context)) {
+            Text(
+                "Notifications are off for FLTR in your phone's settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Toggle(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.size(8.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** Turns the app lock on or off; either way the parent unlocks first. */
+@Composable
+private fun LockCard() {
+    val context = LocalContext.current
+    val lock = remember { AppLock.get(context) }
+    var note by remember { mutableStateOf<String?>(null) }
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Lock FLTR", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Ask for your fingerprint, or your phone's PIN, to open the app.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = lock.enabled,
+                onCheckedChange = { on ->
+                    val activity = context as? FragmentActivity ?: return@Switch
+                    if (!lock.available(context)) {
+                        note = "Set up a fingerprint or a screen lock in your phone's settings first."
+                        if (!on) lock.turn(false)
+                        return@Switch
+                    }
+                    lock.authenticate(activity, if (on) "Turn on the lock" else "Turn off the lock") { error ->
+                        if (error == null) {
+                            lock.turn(on)
+                            note = null
+                        } else {
+                            note = error.ifEmpty { null }
+                        }
+                    }
+                },
+            )
+        }
+        note?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
 }
 
 @Composable

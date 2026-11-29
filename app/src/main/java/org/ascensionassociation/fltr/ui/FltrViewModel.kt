@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ascensionassociation.fltr.FltrApplication
+import org.ascensionassociation.fltr.alerts.AlertPrefs
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.ApiException
 import org.ascensionassociation.fltr.data.BlockEntry
@@ -35,9 +36,11 @@ import org.ascensionassociation.fltr.data.HomeNetwork
 import org.ascensionassociation.fltr.data.InvalidPairingException
 import org.ascensionassociation.fltr.data.Pairing
 import org.ascensionassociation.fltr.data.ProtectionEvent
+import org.ascensionassociation.fltr.data.ProtocolList
 import org.ascensionassociation.fltr.data.PutUserBody
 import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.markRouter
+import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatDuration
 
@@ -64,6 +67,12 @@ data class HomeState(
     val newEvents: List<ProtectionEvent> = emptyList(),
     /** Requests from FLTR's page, newest first; empty from boxes without it. */
     val requests: List<FltrRequest> = emptyList(),
+    /** What FLTR manages and could; null until asked for (see loadProtocols). */
+    val protocols: ProtocolList? = null,
+    /** The box is too old to change what it manages from the app. */
+    val protocolsUnsupported: Boolean = false,
+    /** Sites allowed for every device; null until loaded, or from a box without them. */
+    val allowlist: List<String>? = null,
 ) {
     val pendingRequests: List<FltrRequest> get() = requests.filter { it.pending }
 
@@ -95,7 +104,17 @@ class FltrViewModel(
     /** Turns the background protection check on (paired) or off. */
     private val backgroundAlerts: (Boolean) -> Unit = {},
     private val finder: BoxFinder = BoxFinder(),
+    /** The parent saw the blocks up to this time: no notification for them later. */
+    private val blocksSeen: (Instant) -> Unit = {},
 ) : ViewModel() {
+
+    private val _openActivity = MutableStateFlow(false)
+    /** A notification asked to show the Activity tab; FltrApp goes there, then calls [activityOpened]. */
+    val openActivity: StateFlow<Boolean> = _openActivity.asStateFlow()
+
+    fun showActivity() { _openActivity.value = true }
+
+    fun activityOpened() { _openActivity.value = false }
 
     private val _pairing = MutableStateFlow(credentials.load())
     val pairing: StateFlow<Pairing?> = _pairing.asStateFlow()
@@ -218,7 +237,11 @@ class FltrViewModel(
         }
     }
 
+    /** Just paired: give the box this phone's timezone, unless a parent already chose one. */
+    private var adoptPhoneZone = false
+
     private fun savePairing(pairing: Pairing) {
+        adoptPhoneZone = true
         credentials.save(pairing)
         events?.clear()
         backgroundAlerts(true)
@@ -279,16 +302,88 @@ class FltrViewModel(
         _home.update { it.copy(devices = devices) }
     }
 
+    fun loadProtocols() = launchCall { api ->
+        try {
+            val list = api.protocols()
+            _home.update { it.copy(protocols = list, protocolsUnsupported = false) }
+        } catch (e: ApiException.NotFound) {
+            _home.update { it.copy(protocolsUnsupported = true) }
+        }
+    }
+
+    /** Replaces what FLTR manages; null goes back to the box's default. */
+    fun saveProtocols(list: List<String>?, onDone: () -> Unit) = launchCall { api ->
+        val saved = api.setProtocols(list)
+        val status = api.status()
+        _home.update { it.copy(protocols = saved, status = status) }
+        onDone()
+        _messages.send(if (list == null) "FLTR manages its default apps again" else "Saved what FLTR manages")
+    }
+
+    /**
+     * The box's timezone follows this phone's when the box has none (UTC by
+     * default) or was just paired, unless a parent chose one in the app.
+     */
+    private suspend fun adoptPhoneTimeZone(api: FltrApi, status: FltrStatus): FltrStatus {
+        val source = status.timezoneSource ?: return status // a box from before timezones
+        val justPaired = adoptPhoneZone
+        adoptPhoneZone = false
+        if (source == FltrStatus.TZ_APP || !(justPaired || source == FltrStatus.TZ_DEFAULT)) return status
+        val phone = java.time.ZoneId.systemDefault().id
+        if (phone == status.timezone && source != FltrStatus.TZ_DEFAULT) return status
+        return try {
+            api.setTimeZone(phone).also { _messages.send("Set FLTR's time zone to this phone's ($phone)") }
+        } catch (e: ApiException) {
+            status
+        }
+    }
+
+    /** Sets the box's timezone; "" goes back to the box's own. */
+    fun setTimeZone(name: String) = launchCall { api ->
+        val status = api.setTimeZone(name)
+        _home.update { it.copy(status = status) }
+        _messages.send(if (name.isEmpty()) "FLTR uses its own time zone again" else "FLTR's time zone is now $name")
+    }
+
+    fun loadAllowlist() = launchCall { api ->
+        try {
+            val list = api.allowlist().domains
+            _home.update { it.copy(allowlist = list) }
+        } catch (e: ApiException.NotFound) {
+            _home.update { it.copy(allowlist = null) } // a box from before allowed sites
+        }
+    }
+
+    /** Allows [domain] on every device, although a domain list blocks it. */
+    fun allowSite(domain: String, onDone: () -> Unit = {}) = launchCall { api ->
+        val list = try {
+            api.allowSite(domain).domains
+        } catch (e: ApiException.NotFound) {
+            _messages.send("Update your FLTR box to allow sites from the app")
+            return@launchCall
+        }
+        _home.update { it.copy(allowlist = list) }
+        onDone()
+        _messages.send("Allowed ${domain.trim().lowercase()} on every device")
+    }
+
+    fun unallowSite(domain: String) = launchCall { api ->
+        val list = api.unallowSite(domain).domains
+        _home.update { it.copy(allowlist = list) }
+        _messages.send("$domain is blocked again")
+    }
+
     fun refreshBlocks() = launchCall { api ->
         val blocks = api.blocks(limit = 500).asReversed()
         _home.update { it.copy(blocks = blocks) }
+        blocks.firstOrNull()?.let { parseTime(it.time) }?.let(blocksSeen)
     }
 
     private suspend fun refresh(showSpinner: Boolean) {
         val api = api ?: return
         if (showSpinner) _home.update { it.copy(refreshing = true) }
         try {
-            val status = api.status()
+            val status = adoptPhoneTimeZone(api, api.status())
             val users = api.users()
             // Requests have their own card, so they aren't shown again as events.
             val unseen = events?.unseen(status.events).orEmpty().filter { it.kind != ProtectionEvent.KIND_REQUEST }
@@ -537,9 +632,11 @@ class FltrViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as FltrApplication
-                FltrViewModel(app.credentials, app.homeNetwork, app.events, backgroundAlerts = { on ->
-                    if (on) ProtectionAlerts.schedule(app) else ProtectionAlerts.cancel(app)
-                })
+                FltrViewModel(
+                    app.credentials, app.homeNetwork, app.events,
+                    backgroundAlerts = { on -> if (on) ProtectionAlerts.schedule(app) else ProtectionAlerts.cancel(app) },
+                    blocksSeen = { AlertPrefs.get(app).markBlocksSeen(it) },
+                )
             }
         }
     }

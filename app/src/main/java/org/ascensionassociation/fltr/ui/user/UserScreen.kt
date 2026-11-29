@@ -145,7 +145,7 @@ fun UserScreen(
                     onRemove = { onRemoveDevice(user, it) },
                 )
             }
-            item { RecentBlocks(state.blocks.filter { it.user == user.name }.take(8)) }
+            item { RecentBlocks(state.blocks.filter { it.user == user.name && !it.allowed && !it.isChange }.take(8)) }
         }
 
         if (editAllowance) {

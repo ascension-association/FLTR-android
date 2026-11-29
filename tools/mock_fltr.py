@@ -72,9 +72,11 @@ for i, (u, ip, reason, h) in enumerate([
 for u, ip, host, lst, cat, h in [
     ("alice", "192.168.1.10", "www.bet365.com", "HaGeZi Gambling", "Gambling", 0.8),
     (None, "192.168.1.31", "www.pornhub.com", "OISD NSFW", "Adult content", 3.2),
-    ("bob", "192.168.1.11", "nordvpn.com", "HaGeZi VPN & Proxy Bypass", "VPNs & proxies", 5)]:
+    ("bob", "192.168.1.11", "nordvpn.com", "HaGeZi VPN & Proxy Bypass", "VPNs & proxies", 5),
+    ("alice", "192.168.1.10", "games.school.example", "HaGeZi Gambling", "Gambling", 1.5)]:
     e = dict(time=iso(now() - timedelta(hours=h)), proto="dns", client=ip, client_port=0, server="", server_port=53,
-             **{"class": "DNS"}, host=host, reason="blocklist", list=lst, category=cat, entry=host.removeprefix("www."))
+             **{"class": "DNS"}, host=host, reason="allowed" if host.endswith("school.example") else "blocklist",
+             list=lst, category=cat, entry=host.removeprefix("www."))
     if u: e["user"] = u
     blocks.append(e)
 blocks.sort(key=lambda e: e["time"])
@@ -111,6 +113,38 @@ def norm(t, v):
     v = v.strip().lower()
     return v if t == "mac" or "/" in v else v + "/32"
 
+DEFAULT_PROTOCOLS = ["YouTube", "YouTubeUpload", "YouTubeKids"]
+TIMEZONE = {"name": "UTC", "source": "default"}  # PUT /timezone
+allowlist = ["school.example"]  # GET/PUT/DELETE /allowlist
+protocols = None  # set by PUT /protocols; None means DEFAULT_PROTOCOLS
+CATEGORIES = {
+    "Media": ["Netflix", "Twitch", "YouTube", "YouTubeUpload"], "Children": ["YouTubeKids"],
+    "SocialNetwork": ["Facebook", "FbookReelStory", "Instagram", "Reddit", "Snapchat", "TikTok"],
+    "Game": ["Fortnite", "Minecraft", "Roblox", "Steam"], "Chat": ["Discord", "WhatsApp"],
+    "VPN": ["NordVPN", "OpenVPN", "WireGuard"], "Network": ["DNS", "NTP"], "Web": ["HTTP", "TLS"],
+}
+
+def status_obj():
+    reset = (now() + timedelta(days=1)).replace(hour=6, minute=0, second=0)
+    return dict(mode="queue", fail_closed=True, protocols=protocols or DEFAULT_PROTOCOLS,
+        started=iso(STARTED), time=iso(now()), uptime_seconds=int((now() - STARTED).total_seconds()),
+        next_reset=reset.astimezone(timezone(timedelta(hours=-7))).isoformat(), rules={"ip": 1, "mac": 3, "ja4": 0},
+        users=len(users), timezone=TIMEZONE["name"], timezone_source=TIMEZONE["source"],
+        protection=dict(state=PROT, since=iso(STARTED), devices_active=4, message={
+            "steering": "FLTR is protecting the devices on your home network.",
+            "waiting": "FLTR isn't protecting your home network. Check that its cable goes to your router.",
+        }.get(PROT, "")),
+        events=sorted(events, key=lambda e: -e["id"]))
+
+def change(kind, host, detail):
+    """Records a settings change in the block log, as fltr does (reason "change")."""
+    blocks.append(dict(time=iso(now()), proto="app", client="10.0.2.16", client_port=0, server="", server_port=0,
+                       **{"class": "Settings"}, host=host, reason="change", change=kind, detail=detail))
+
+def protocols_obj():
+    return dict(protocols=protocols or DEFAULT_PROTOCOLS, default=DEFAULT_PROTOCOLS, custom=protocols is not None,
+                categories=[dict(name=k, protocols=v) for k, v in sorted(CATEGORIES.items(), key=lambda kv: kv[0].lower())])
+
 class H(BaseHTTPRequestHandler):
     def reply(self, code, obj=None):
         body = b"" if obj is None else json.dumps(obj).encode()
@@ -119,22 +153,55 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 
     def handle_any(self):
+        global protocols
         if self.headers.get("Authorization") != f"Bearer {TOKEN}":
             return self.reply(401, {"error": "unauthorized"})
         u = urlparse(self.path); p = u.path; m = self.command
         n = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(n) or b"null") if n else None
         if p == "/api/v1/status" and m == "GET":
-            reset = (now() + timedelta(days=1)).replace(hour=6, minute=0, second=0)
-            return self.reply(200, dict(mode="queue", fail_closed=True, protocols=["YouTube", "YouTubeUpload", "YouTubeKids"],
-                started=iso(STARTED), time=iso(now()), uptime_seconds=int((now() - STARTED).total_seconds()),
-                next_reset=reset.astimezone(timezone(timedelta(hours=-7))).isoformat(), rules={"ip": 1, "mac": 3, "ja4": 0},
-                users=len(users),
-                protection=dict(state=PROT, since=iso(STARTED), devices_active=4, message={
-                    "steering": "FLTR is protecting the devices on your home network.",
-                    "waiting": "FLTR isn't protecting your home network. Check that its cable goes to your router.",
-                }.get(PROT, "")),
-                events=sorted(events, key=lambda e: -e["id"])))
+            return self.reply(200, status_obj())
+        if p == "/api/v1/timezone" and m == "PUT":
+            from zoneinfo import ZoneInfo
+            tz = ((body or {}).get("timezone") or "").strip()
+            try:
+                if tz: ZoneInfo(tz)
+            except Exception:
+                return self.reply(400, {"error": f"timezone: unknown {tz!r}"})
+            old = TIMEZONE["name"] if TIMEZONE["source"] == "app" else "the box's own"
+            TIMEZONE.update(name=tz or "UTC", source="app" if tz else "default")
+            change("timezone", "", f"timezone changed from {old} to {tz or 'the box' + chr(39) + 's own'}")
+            return self.reply(200, status_obj())
+        if p == "/api/v1/allowlist" and m == "GET":
+            return self.reply(200, dict(domains=allowlist))
+        if p.startswith("/api/v1/allowlist/") and m in ("PUT", "DELETE"):
+            from urllib.parse import unquote
+            d = unquote(p.rsplit("/", 1)[1]).strip().lower().split("://")[-1].split("/")[0].removeprefix("*.").rstrip(".")
+            if "." not in d or re.fullmatch(r"[0-9.]+", d): return self.reply(400, {"error": f"domain: {d!r} isn't a domain name"})
+            if (m == "PUT") != (d in allowlist):
+                change("allowlist_add" if m == "PUT" else "allowlist_remove", d,
+                       ("allowed " if m == "PUT" else "stopped allowing ") + d + " on every device")
+            if m == "PUT" and d not in allowlist: allowlist.append(d); allowlist.sort()
+            if m == "DELETE" and d in allowlist: allowlist.remove(d)
+            return self.reply(200, dict(domains=allowlist))
+        if p == "/api/v1/protocols" and m == "GET":
+            return self.reply(200, protocols_obj())
+        if p == "/api/v1/protocols" and m == "PUT":
+            lst = (body or {}).get("protocols")
+            if lst is not None:
+                known = {x.lower() for v in CATEGORIES.values() for x in v} | {"category:" + k.lower() for k in CATEGORIES}
+                lst = list(dict.fromkeys(x.strip() for x in lst if x.strip()))
+                if not lst: return self.reply(400, {"error": "protocols: choose at least one"})
+                bad = [x for x in lst if x.lower() not in known]
+                if bad: return self.reply(400, {"error": f"unknown nDPI protocol {bad[0]!r}"})
+            old, new = protocols or DEFAULT_PROTOCOLS, lst or DEFAULT_PROTOCOLS
+            add = [x for x in new if x.lower() not in {y.lower() for y in old}]
+            rem = [x for x in old if x.lower() not in {y.lower() for y in new}]
+            if add or rem:
+                change("protocols", "", "; ".join((["back to the box's default"] if lst is None else []) +
+                    (["now manages " + ", ".join(add)] if add else []) + (["no longer manages " + ", ".join(rem)] if rem else [])))
+            protocols = lst
+            return self.reply(200, protocols_obj())
         if p == "/api/v1/users" and m == "GET":
             return self.reply(200, [user_obj(k) for k in sorted(users)])
         if p == "/api/v1/devices" and m == "GET":

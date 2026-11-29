@@ -57,6 +57,8 @@ import org.ascensionassociation.fltr.ui.components.TimeRing
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatClock
+import org.ascensionassociation.fltr.ui.activity.AlertsCard
+import org.ascensionassociation.fltr.ui.activity.alertFeed
 import org.ascensionassociation.fltr.util.formatDuration
 import org.ascensionassociation.fltr.util.formatRelative
 
@@ -73,7 +75,11 @@ fun FamilyScreen(
     onExtra: (FltrUser, Long) -> Unit,
     onDismissEvents: () -> Unit = {},
     onDecide: (FltrRequest, String) -> Unit = { _, _ -> },
+    onOpenAlerts: () -> Unit = {},
 ) {
+    // The newest few, under what needs an answer; "What changed" already shows unseen events.
+    val unseen = state.newEvents.map { it.id }.toSet()
+    val alerts = alertFeed(state.blocks, state.status?.events.orEmpty().filter { it.id !in unseen }).take(3)
     PullToRefreshBox(
         isRefreshing = state.refreshing,
         onRefresh = onRefresh,
@@ -95,6 +101,9 @@ fun FamilyScreen(
             }
             if (state.newEvents.isNotEmpty()) {
                 item { EventsCard(state.newEvents, onDismiss = onDismissEvents) }
+            }
+            if (alerts.isNotEmpty()) {
+                item { AlertsCard(alerts, onOpen = onOpenAlerts) }
             }
             if (state.loaded && state.users.isEmpty()) {
                 item {
@@ -240,14 +249,16 @@ private fun ProtectionCard(status: FltrStatus) {
                     style = MaterialTheme.typography.titleMedium,
                     color = onCard,
                 )
-                Text(
-                    if (unprotected) prot?.message.orEmpty()
-                    else "Managing " + status.protocols.joinToString(", ").ifEmpty { "nothing yet" },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = onCard,
-                    maxLines = if (unprotected) 4 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // What FLTR manages lives on the FLTR tab; here, only say what's wrong.
+                if (unprotected) {
+                    Text(
+                        prot?.message.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = onCard,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         if (reset != null) {

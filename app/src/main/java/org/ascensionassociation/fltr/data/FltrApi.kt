@@ -103,6 +103,26 @@ class FltrApi(
         throw ApiException.AlreadyDecided()
     }
 
+    /** Sets the box's timezone (an IANA name; "" for the box's own); returns the new status. */
+    suspend fun setTimeZone(name: String): FltrStatus =
+        call("PUT", url("timezone"), json(TimeZoneBody.serializer(), TimeZoneBody(name)), FltrStatus.serializer())
+
+    /** What FLTR manages, and every protocol it could. Boxes from before 0.2.23 answer 404. */
+    suspend fun protocols(): ProtocolList = get(url("protocols"), ProtocolList.serializer())
+
+    /** Replaces what FLTR manages; null goes back to the box's default. */
+    suspend fun setProtocols(list: List<String>?): ProtocolList =
+        call("PUT", url("protocols"), json(ProtocolsBody.serializer(), ProtocolsBody(list)), ProtocolList.serializer())
+
+    /** Sites allowed for every device. Boxes from before 0.2.23 answer 404. */
+    suspend fun allowlist(): Allowlist = get(url("allowlist"), Allowlist.serializer())
+
+    /** Allows [domain] (and its subdomains) for every device; returns the new list. */
+    suspend fun allowSite(domain: String): Allowlist = call("PUT", url("allowlist", domain), null, Allowlist.serializer())
+
+    /** Takes back a site allowed for every device; returns the new list. */
+    suspend fun unallowSite(domain: String): Allowlist = call("DELETE", url("allowlist", domain), null, Allowlist.serializer())
+
     private fun url(vararg segments: String): HttpUrl =
         base.newBuilder().addPathSegments("api/v1").apply { segments.forEach { addPathSegment(it) } }.build()
 

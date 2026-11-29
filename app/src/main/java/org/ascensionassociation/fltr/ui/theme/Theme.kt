@@ -25,11 +25,11 @@ import org.ascensionassociation.fltr.R
 
 // ---- Brand ------------------------------------------------------------------
 // The astronaut artwork keeps its own colours. What sits behind it (launcher
-// icon, splash screen, pairing illustration) uses the Soft Relief violet tint,
+// icon, splash screen, pairing illustration) uses a cool blue-grey tint,
 // in both modes, so the artwork's plum outlines stay readable.
 
 object Brand {
-    val Backdrop = Color(0xFFDCD5F7)   // keep in sync with @color/brand_backdrop
+    val Backdrop = Color(0xFFDDE3EE)   // keep in sync with @color/brand_backdrop
 }
 
 // ---- Theme 03, "Soft Relief" -----------------------------------------------

@@ -50,8 +50,8 @@ previous person's app settings first. While the app is open it polls status and 
   shadows go, and a faint top highlight plus one step of elevation separate the cards. Violet
   `#6440D6` (`#B19CFF` at night) for everyday actions, a violet-to-pink ring for time left,
   apricot `#A9500A` for running low and requests, and red for paused or out of time. Corners are
-  22dp on cards and 14dp on buttons. The astronaut keeps its own colours and sits on a violet tint
-  `#DCD5F7` in the launcher icon, the splash screen and the pairing screen.
+  22dp on cards and 14dp on buttons. The astronaut keeps its own colours and sits on a cool blue-grey
+  tint `#DDE3EE` in the launcher icon, the splash screen and the pairing screen.
 * **Type:** [Nunito](https://fonts.google.com/specimen/Nunito) (variable font, bundled; SIL OFL,
   see `branding/Nunito-OFL.txt`).
 * **UX references:** per-person cards with quick pause and bonus time (Gryphon Connect), people

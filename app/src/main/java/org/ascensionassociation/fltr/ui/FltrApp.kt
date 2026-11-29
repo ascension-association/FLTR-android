@@ -194,8 +194,21 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
             return@Scaffold
         }
 
+        val openActivity by vm.openActivity.collectAsStateWithLifecycle()
+        LaunchedEffect(openActivity) {
+            if (openActivity) {
+                nav.navigate(Tab.Activity.route) {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+                vm.activityOpened()
+            }
+        }
+
         NavHost(nav, startDestination = Tab.Family.route) {
             composable(Tab.Family.route) {
+                LaunchedEffect(Unit) { vm.refreshBlocks() }
                 FamilyScreen(
                     state = state,
                     contentPadding = padding,
@@ -207,6 +220,13 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onExtra = vm::addExtra,
                     onDismissEvents = vm::dismissEvents,
                     onDecide = vm::decide,
+                    onOpenAlerts = {
+                        nav.navigate(Tab.Activity.route) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                 )
             }
             composable(Tab.Devices.route) {
@@ -230,6 +250,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     refreshing = state.refreshing,
                     onRefresh = refreshLists,
                     onPairAgain = vm::forgetBox,
+                    onAllowSite = { vm.allowSite(it) },
                 )
             }
             composable(Tab.Box.route) {
@@ -240,6 +261,12 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onRefresh = vm::refreshNow,
                     onPairAgain = vm::forgetBox,
                     onForget = vm::forgetBox,
+                    onLoadProtocols = vm::loadProtocols,
+                    onSaveProtocols = { list, onDone -> vm.saveProtocols(list, onDone) },
+                    onLoadAllowlist = vm::loadAllowlist,
+                    onAllowSite = { d, onDone -> vm.allowSite(d, onDone) },
+                    onUnallowSite = vm::unallowSite,
+                    onSetTimeZone = vm::setTimeZone,
                 )
             }
             composable(

@@ -26,17 +26,28 @@ import org.ascensionassociation.fltr.MainActivity
 import org.ascensionassociation.fltr.R
 import org.ascensionassociation.fltr.data.ApiException
 import org.ascensionassociation.fltr.data.FltrApi
+import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.ProtectionEvent
+import org.ascensionassociation.fltr.data.parseTime
+import org.ascensionassociation.fltr.ui.box.friendlyCategories
+import org.ascensionassociation.fltr.util.displayName
+import java.time.Instant
 
 /**
- * Tells the parent when FLTR's protection changes while the app is closed:
- * a job checks GET /status about every 15 minutes while the phone is on
- * Wi-Fi (FLTR only answers on the home network) and posts a notification
- * for each new event.
+ * Tells the parent what happened while the app is closed: a job checks FLTR
+ * about every 15 minutes while the phone is on Wi-Fi (FLTR only answers on
+ * the home network, and can't push), and posts a notification for each new
+ * protection event, and one summing up new blocks and settings changes.
+ * Either kind can be turned off (AlertPrefs).
  */
 object ProtectionAlerts {
     private const val JOB_ID = 4269
     private const val CHANNEL = "protection"
+    private const val BLOCKS_CHANNEL = "blocks"
+    private const val BLOCKS_ID = 4270
+
+    /** Extra on the notification's intent: open the Activity tab. */
+    const val EXTRA_OPEN_ACTIVITY = "open_activity"
     private const val PERIOD_MILLIS = 15 * 60 * 1000L
 
     /** Starts the periodic check; scheduling it again just replaces it. */
@@ -61,7 +72,7 @@ object ProtectionAlerts {
             PackageManager.PERMISSION_GRANTED
 
     fun notify(context: Context, events: List<ProtectionEvent>) {
-        if (events.isEmpty() || !allowed(context)) return
+        if (events.isEmpty() || !allowed(context) || !AlertPrefs.get(context).protection) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Protection changes", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -92,6 +103,57 @@ object ProtectionAlerts {
         }
     }
 
+    /** One notification summing up new blocks and settings changes, oldest first in [entries]. */
+    fun notifyBlocks(context: Context, entries: List<BlockEntry>) {
+        if (entries.isEmpty() || !allowed(context) || !AlertPrefs.get(context).blocks) return
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(
+            NotificationChannel(BLOCKS_CHANNEL, "Blocks and changes", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "When FLTR blocks something, or someone changes what it blocks"
+            }
+        )
+        val open = PendingIntent.getActivity(
+            context, 1,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_OPEN_ACTIVITY, true),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val lines = entries.asReversed().map(::blockLine)
+        val changes = entries.count { it.isChange }
+        val title = when {
+            entries.size == 1 -> lines[0]
+            changes == entries.size -> "${entries.size} settings changes"
+            changes > 0 -> "${entries.size - changes} blocks and $changes settings changes"
+            else -> "${entries.size} new blocks"
+        }
+        val n = NotificationCompat.Builder(context, BLOCKS_CHANNEL)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(title)
+            .setContentText(if (entries.size == 1) entries[0].host ?: "" else lines.first())
+            .setStyle(NotificationCompat.InboxStyle().also { s -> lines.take(6).forEach { s.addLine(it) } })
+            .setNumber(entries.size)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(BLOCKS_ID, n)
+        } catch (_: SecurityException) {
+            // permission withdrawn meanwhile
+        }
+    }
+
+    private fun blockLine(e: BlockEntry): String {
+        val who = e.user?.let(::displayName) ?: e.clientLabel ?: e.client
+        return when {
+            e.isChange -> "Settings changed: " + (e.detail?.let(::friendlyCategories) ?: "")
+            e.fromList -> "$who: ${e.app}" + (e.host?.let { " ($it)" } ?: "")
+            e.reason == BlockEntry.REASON_ALLOWANCE -> "$who: out of time for ${e.app}"
+            e.reason == BlockEntry.REASON_PAUSED -> "$who: ${e.app} while paused"
+            else -> "$who: ${e.app} blocked"
+        }
+    }
+
     fun title(e: ProtectionEvent): String = when (e.kind) {
         ProtectionEvent.KIND_OFFLINE -> "FLTR was off"
         ProtectionEvent.KIND_WAITING -> "FLTR stopped protecting your home"
@@ -112,8 +174,21 @@ class ProtectionCheckService : JobService() {
         if (pairing == null || !app.homeNetwork.onLocalNetwork()) return false
         running = scope.launch {
             try {
-                val status = FltrApi(pairing).status()
+                val api = FltrApi(pairing)
+                val status = api.status()
                 ProtectionAlerts.notify(app, app.events.takeUnnotified(status.events))
+                val prefs = AlertPrefs.get(app)
+                if (prefs.blocks) {
+                    val since = prefs.blocksSince
+                    if (since == null) {
+                        prefs.blocksSince = Instant.now() // start from now: old blocks aren't news
+                    } else {
+                        // Oldest first; lookups a parent allowed are kept for the record, not news.
+                        val new = api.blocks(since = since, limit = 100).filter { !it.allowed }
+                        new.mapNotNull { parseTime(it.time) }.maxOrNull()?.let { prefs.blocksSince = it }
+                        ProtectionAlerts.notifyBlocks(app, new)
+                    }
+                }
             } catch (_: ApiException) {
                 // Not home, or the box is down: try again next time.
             } finally {

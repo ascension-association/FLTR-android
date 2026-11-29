@@ -24,7 +24,20 @@ data class FltrStatus(
     val protection: Protection? = null,
     /** Newest first. */
     val events: List<ProtectionEvent> = emptyList(),
-)
+    /** The box's timezone (IANA name); missing from boxes before 0.2.23. */
+    val timezone: String? = null,
+    /** Where [timezone] came from: [TZ_APP], "box" (FLTR_ARGS) or [TZ_DEFAULT] (nothing set: UTC). */
+    @SerialName("timezone_source") val timezoneSource: String? = null,
+) {
+    companion object {
+        const val TZ_APP = "app"
+        const val TZ_DEFAULT = "default"
+    }
+}
+
+/** PUT /timezone. */
+@Serializable
+data class TimeZoneBody(val timezone: String)
 
 /** What FLTR's network protection covers now (docs/API.md, GET /status). */
 @Serializable
@@ -170,8 +183,22 @@ data class BlockEntry(
     val category: String? = null,
     /** For [REASON_BLOCKLIST]: the listed domain that matched ([host] or a parent). */
     val entry: String? = null,
+    /** For [REASON_CHANGE]: what kind of setting a parent changed, e.g. "allowlist_add". */
+    val change: String? = null,
+    /** For [REASON_CHANGE]: how, in words, e.g. "allowed school.example on every device". */
+    val detail: String? = null,
 ) {
-    val fromList: Boolean get() = reason == REASON_BLOCKLIST
+    /** Not a block: a parent changed what FLTR blocks, from the phone at [client]. */
+    val isChange: Boolean get() = reason == REASON_CHANGE
+
+    /** A domain list has [host]: blocked, or let through because a parent allowed it. */
+    val fromList: Boolean get() = reason == REASON_BLOCKLIST || reason == REASON_ALLOWED
+
+    /** Adult content: FLTR never lets a parent allow it, so the app doesn't offer to. */
+    val canAllow: Boolean get() = reason == REASON_BLOCKLIST && category != CATEGORY_ADULT
+
+    /** Not a block: a list has [host], but a parent allowed it, so it went through. */
+    val allowed: Boolean get() = reason == REASON_ALLOWED
 
     /**
      * What was blocked: the protocol nDPI saw, e.g. "YouTube" from
@@ -186,6 +213,10 @@ data class BlockEntry(
         const val REASON_ALLOWANCE = "allowance_exhausted"
         const val REASON_PAUSED = "paused"
         const val REASON_BLOCKLIST = "blocklist"
+        const val REASON_ALLOWED = "allowed"
+        const val REASON_CHANGE = "change"
+        /** The list category FLTR keeps blocked whatever is allowed. */
+        const val CATEGORY_ADULT = "Adult content"
     }
 }
 
@@ -255,3 +286,26 @@ data class ErrorBody(val error: String = "")
 
 fun parseTime(value: String?): Instant? =
     value?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
+
+/** What FLTR meters and blocks, and what it could (docs/API.md, GET /protocols). */
+@Serializable
+data class ProtocolList(
+    /** In effect: nDPI protocol names, or "category:NAME". */
+    val protocols: List<String> = emptyList(),
+    /** The box's own list (-protocols), used until the app sets one. */
+    val default: List<String> = emptyList(),
+    /** True when [protocols] was set by an app. */
+    val custom: Boolean = false,
+    val categories: List<ProtocolCategory> = emptyList(),
+)
+
+@Serializable
+data class ProtocolCategory(val name: String, val protocols: List<String> = emptyList())
+
+/** PUT /protocols; a null list goes back to the box's default. */
+@Serializable
+data class ProtocolsBody(val protocols: List<String>?)
+
+/** Sites allowed for every device although a domain list blocks them (GET /allowlist). */
+@Serializable
+data class Allowlist(val domains: List<String> = emptyList())

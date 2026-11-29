@@ -222,13 +222,14 @@ fun Illustrated(
         if (primary != null) {
             Spacer(Modifier.height(24.dp))
             Button(shape = MaterialTheme.shapes.small, onClick = primary.second, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text(primary.first)
+                // As large as the message above it: the default label style looked undersized here.
+                Text(primary.first, style = MaterialTheme.typography.titleMedium)
             }
         }
         if (secondary != null) {
             Spacer(Modifier.height(8.dp))
             OutlinedButton(shape = MaterialTheme.shapes.small, onClick = secondary.second, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text(secondary.first)
+                Text(secondary.first, style = MaterialTheme.typography.titleMedium)
             }
         }
     }

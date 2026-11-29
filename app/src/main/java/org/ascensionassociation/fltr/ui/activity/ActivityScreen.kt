@@ -155,7 +155,7 @@ private fun AllowSiteDialog(entry: BlockEntry, onAllow: (String) -> Unit, onDism
             Column {
                 Text(
                     "It will no longer be blocked on any device in your home" +
-                        (entry.list?.let { ", although it's on the $it list" } ?: "") + ". You can block it again from the FLTR tab.",
+                        (entry.list?.let { ", although it's on the $it list" } ?: "") + ". You can block it again from the Settings tab.",
                 )
                 if (listed != null) {
                     Spacer(Modifier.size(8.dp))

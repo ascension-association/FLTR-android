@@ -67,7 +67,7 @@ private enum class Tab(val route: String, val label: String, val title: String, 
     Family("family", "Family", "Family", Icons.Rounded.FamilyRestroom),
     Devices("devices", "Devices", "Devices", Icons.Rounded.Devices),
     Activity("activity", "Activity", "Activity", Icons.Rounded.History),
-    Box("box", "FLTR", "FLTR box", Icons.Rounded.Settings),
+    Box("box", "Settings", "Settings", Icons.Rounded.Settings),
 }
 
 @Composable

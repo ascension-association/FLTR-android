@@ -15,7 +15,7 @@ import androidx.fragment.app.FragmentActivity
 /**
  * Locks the app behind the phone's own unlock: fingerprint (or face) first,
  * with the phone's PIN, pattern or password as the fallback. Off by default;
- * the parent turns it on from the FLTR tab.
+ * the parent turns it on from the Settings tab.
  */
 class AppLock private constructor(context: Context) {
 

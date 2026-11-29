@@ -249,7 +249,7 @@ private fun ProtectionCard(status: FltrStatus) {
                     style = MaterialTheme.typography.titleMedium,
                     color = onCard,
                 )
-                // What FLTR manages lives on the FLTR tab; here, only say what's wrong.
+                // What FLTR manages lives on the Settings tab; here, only say what's wrong.
                 if (unprotected) {
                     Text(
                         prot?.message.orEmpty(),

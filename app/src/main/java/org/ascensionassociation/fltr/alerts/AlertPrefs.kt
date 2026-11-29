@@ -9,7 +9,7 @@ import java.time.Instant
 
 /**
  * Which notifications the parent wants, and how far the block notifications
- * have got. Both kinds are on until the parent turns them off on the FLTR tab.
+ * have got. Both kinds are on until the parent turns them off on the Settings tab.
  */
 class AlertPrefs private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)

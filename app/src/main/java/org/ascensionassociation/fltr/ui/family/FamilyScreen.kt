@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import org.ascensionassociation.fltr.alerts.AlertPrefs
+import androidx.compose.material.icons.rounded.PersonAdd
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,7 +102,7 @@ fun FamilyScreen(
     ) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             state.problem?.let { problem ->
@@ -132,6 +133,20 @@ fun FamilyScreen(
                     onPause = { onPause(user, !user.paused) },
                     onExtra = { onExtra(user, 15 * 60L) },
                 )
+            }
+            // At the end of the list rather than floating, so it never covers a card.
+            if (state.users.isNotEmpty()) {
+                item {
+                    OutlinedButton(
+                        shape = MaterialTheme.shapes.small,
+                        onClick = onAddPerson,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) {
+                        Icon(Icons.Rounded.PersonAdd, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add person", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
             }
         }
     }

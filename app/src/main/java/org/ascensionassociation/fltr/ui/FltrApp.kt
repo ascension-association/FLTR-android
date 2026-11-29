@@ -13,10 +13,8 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -183,17 +181,6 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                         )
                     }
                 }
-            }
-        },
-        floatingActionButton = {
-            if (tab == Tab.Family && state.users.isNotEmpty()) {
-                ExtendedFloatingActionButton(
-                    onClick = { vm.refreshDevices(); addPerson = true },
-                    icon = { Icon(Icons.Rounded.PersonAdd, contentDescription = null) },
-                    text = { Text("Add person") },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                )
             }
         },
     ) { padding ->

@@ -46,6 +46,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,7 +102,7 @@ fun DevicesScreen(
             }
             item {
                 Text(
-                    "Devices FLTR has seen since it last started. Tap one to name it or choose who it belongs to.",
+                    "Devices FLTR has seen in the last 30 days. Tap one to name it or choose who it belongs to.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 4.dp),
@@ -166,19 +169,22 @@ private fun DeviceCard(device: SeenDevice, session: SignInSession?, onClick: () 
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val detail = listOfNotNull(
-                    device.host,
-                    parseTime(device.lastSeen)?.let { formatRelative(it) },
-                ).joinToString(" · ")
-                if (detail.isNotEmpty()) {
-                    Text(
-                        detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                val active = device.isActive
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = if (active) FltrTheme.colors.good else MaterialTheme.colorScheme.onSurfaceVariant)) {
+                            append(
+                                if (active) "● Active now"
+                                else parseTime(device.lastSeen)?.let { "Last seen ${formatRelative(it)}" } ?: "Not active",
+                            )
+                        }
+                        device.host?.let { append(" · $it") }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Spacer(Modifier.size(8.dp))
             when {

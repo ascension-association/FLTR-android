@@ -193,6 +193,8 @@ data class SeenDevice(
      * to be given to a person.
      */
     val router: Boolean = false,
+    /** Seen in the last 15 minutes; null from appliances before 0.2.29 (see [isActive]). */
+    val active: Boolean? = null,
     /** Waiting to sign in on FLTR's page: no internet until then (sign-in, see [SignInSession]). */
     val held: Boolean = false,
     /** The sign-in it belongs to ([SignInSession.id]), if any. */
@@ -203,6 +205,10 @@ data class SeenDevice(
      */
     @SerialName("private_mac") val privateMac: Boolean = false,
 ) {
+    /** Active now: FLTR saw its traffic in the last 15 minutes. */
+    val isActive: Boolean
+        get() = active ?: parseTime(lastSeen)?.let { java.time.Duration.between(it, java.time.Instant.now()).toMinutes() < 15 } ?: false
+
     /** What to call it: its given name, else the software FLTR recognized. */
     val title: String? get() = name?.takeIf { it.isNotBlank() } ?: clientLabel
 }

@@ -206,7 +206,7 @@ private fun SeenDeviceRow(device: SeenDevice, checked: Boolean, onToggle: () -> 
         modifier = Modifier.fillMaxWidth(),
         headlineContent = { Text(device.title()) },
         supportingContent = {
-            val seen = parseTime(device.lastSeen)?.let { " · seen ${formatRelative(it)}" }.orEmpty()
+            val seen = if (device.isActive) " · active now" else parseTime(device.lastSeen)?.let { " · seen ${formatRelative(it)}" }.orEmpty()
             val owner = device.user?.let { " · belongs to ${displayName(it)}" }.orEmpty()
             Text(listOfNotNull(device.ip, device.mac).joinToString(" · ") + seen + owner)
         },

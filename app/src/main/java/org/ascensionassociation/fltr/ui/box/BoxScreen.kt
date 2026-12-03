@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
@@ -53,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import java.time.Instant
 import org.ascensionassociation.fltr.BuildConfig
 import org.ascensionassociation.fltr.data.FltrStatus
+import org.ascensionassociation.fltr.data.Ipv6Offer
+import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.Pairing
 import org.ascensionassociation.fltr.data.Protection
 import org.ascensionassociation.fltr.alerts.AlertPrefs
@@ -66,6 +69,7 @@ import org.ascensionassociation.fltr.ui.components.SectionTitle
 import org.ascensionassociation.fltr.ui.components.StickerCard
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.formatClock
+import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatDuration
 import org.ascensionassociation.fltr.util.formatRelative
 
@@ -83,6 +87,7 @@ fun BoxScreen(
     onAllowSite: (domain: String, onDone: () -> Unit) -> Unit,
     onUnallowSite: (domain: String) -> Unit,
     onSetTimeZone: (name: String) -> Unit,
+    onSetSignIn: (Boolean) -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onLoadAllowlist() }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
@@ -117,8 +122,10 @@ fun BoxScreen(
         state.status?.let { status ->
             // The router isn't listed with the devices; its address is here for reference.
             val router = state.devices.firstOrNull { it.router }?.ip
+            status.protection?.ipv6?.let { offer -> item { Ipv6Card(offer, state.devices, router) } }
             item { StatusCard(status, router, onChange = { onLoadProtocols(); choosing = true }) }
         }
+        state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
         state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
         state.status?.takeIf { it.timezone != null }?.let { status ->
             item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
@@ -238,6 +245,87 @@ private fun StatusCard(status: FltrStatus, router: String?, onChange: () -> Unit
                 Text(e.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/**
+ * Sign-in for new devices: phones, tablets and laptops with a private Wi-Fi
+ * address that aren't anyone's wait at FLTR's page until someone signs in
+ * with a PIN, or a parent lets them in as a guest.
+ */
+@Composable
+private fun SignInCard(on: Boolean, anyPin: Boolean, onSet: (Boolean) -> Unit) {
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.AutoMirrored.Rounded.Login, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Sign-in for new devices", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Switch(checked = on, onCheckedChange = onSet)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "A phone, tablet or laptop that uses a private Wi-Fi address and isn't anyone's yet gets no internet until it signs in " +
+                "at my.fltr.us: someone picks their name and types their PIN, or asks you to let them in as a guest. " +
+                "Consoles, TVs and smart home devices are never asked, and neither is this phone.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (on && !anyPin) {
+            Text(
+                "Nobody has a PIN yet, so only Guest is offered. Set one on each person's page.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = FltrTheme.colors.warn,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The router offers IPv6, which goes around FLTR: who's using it, and how to
+ * turn it off. It shows until the router stops offering it.
+ */
+@Composable
+private fun Ipv6Card(offer: Ipv6Offer, devices: List<SeenDevice>, routerIp: String?) {
+    val warn = FltrTheme.colors.warn
+    StickerCard(Modifier.fillMaxWidth(), color = warn.copy(alpha = 0.12f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Warning, contentDescription = null, tint = warn)
+            Spacer(Modifier.size(12.dp))
+            Text("IPv6 gets around FLTR", style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Your router offers IPv6" + (parseTime(offer.since)?.let { " (since ${formatRelative(it)})" } ?: "") +
+                ". FLTR only filters IPv4, so devices can use IPv6 to reach the internet without FLTR's protection.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (offer.devices.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text("Using IPv6 in the last day", style = MaterialTheme.typography.titleSmall)
+            offer.devices.forEach { d ->
+                val seen = devices.firstOrNull { it.mac.equals(d.mac, ignoreCase = true) }
+                val name = seen?.title ?: seen?.ip?.let { "Device at $it" } ?: d.mac
+                val owner = seen?.user?.let { " · ${displayName(it)}" }.orEmpty()
+                val last = parseTime(d.lastSeen)?.let { " · ${formatRelative(it)}" }.orEmpty()
+                Text("• $name$owner$last", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("To fix it", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Open your router's settings" + (routerIp?.let { " (usually http://$it)" } ?: "") +
+                ", find IPv6 (often under Internet, WAN or Advanced), and turn it off. " +
+                "FLTR notices within about half an hour and lets you know.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            "FLTR hears IPv6 announcements on your network, not the traffic itself, so some devices may be missing from the list.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 }
 

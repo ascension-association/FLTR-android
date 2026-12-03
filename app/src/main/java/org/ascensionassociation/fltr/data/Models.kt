@@ -46,6 +46,8 @@ data class Protection(
     val since: String? = null,
     val message: String = "",
     @SerialName("devices_active") val devicesActive: Int = 0,
+    /** Set while the router offers IPv6, a way around FLTR. Boxes before the IPv6 watch don't have it. */
+    val ipv6: Ipv6Offer? = null,
 ) {
     /** True when FLTR isn't protecting the home network right now. */
     val unprotected: Boolean get() = state == STATE_WAITING || state == STATE_OFF
@@ -57,6 +59,28 @@ data class Protection(
         const val STATE_OFF = "off"
     }
 }
+
+/**
+ * The home router offers IPv6: devices can reach the internet over it,
+ * around FLTR. FLTR hears it on the network; it doesn't see the traffic.
+ */
+@Serializable
+data class Ipv6Offer(
+    val since: String? = null,
+    @SerialName("last_advert") val lastAdvert: String? = null,
+    val router: String? = null,
+    val prefixes: List<String> = emptyList(),
+    val dhcpv6: Boolean = false,
+    /** Seen with an IPv6 address that reaches the internet in the last day, most recent first. */
+    val devices: List<Ipv6Device> = emptyList(),
+)
+
+@Serializable
+data class Ipv6Device(
+    val mac: String,
+    val addresses: List<String> = emptyList(),
+    @SerialName("last_seen") val lastSeen: String? = null,
+)
 
 /** A change to FLTR's protection the parent should hear about. */
 @Serializable
@@ -71,7 +95,7 @@ data class ProtectionEvent(
     @SerialName("request_id") val requestId: String? = null,
 ) {
     /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
-    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT
+    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED
 
     companion object {
         const val KIND_WAITING = "waiting"
@@ -79,6 +103,13 @@ data class ProtectionEvent(
         const val KIND_ROUTER_SIDE = "router_side"
         const val KIND_REQUEST = "request"
         const val KIND_NIGHT = "night_activity"
+        /** The router offers IPv6 ([Protection.ipv6]), and [KIND_IPV6_OFF] when it stopped. */
+        const val KIND_IPV6 = "ipv6"
+        const val KIND_IPV6_OFF = "ipv6_off"
+        /** Someone signed in a new device as a person on FLTR's page. */
+        const val KIND_SIGNIN = "signin"
+        /** Too many wrong PINs for a person: signing in as them is locked for a while. */
+        const val KIND_PIN_LOCKED = "pin_locked"
     }
 }
 
@@ -96,6 +127,8 @@ data class FltrUser(
     val bedtime: Bedtime? = null,
     @SerialName("bedtime_now") val bedtimeNow: Boolean = false,
     @SerialName("bedtime_ends") val bedtimeEnds: String? = null,
+    /** Has a sign-in PIN, so they can sign in a new device on FLTR's page. */
+    @SerialName("has_pin") val hasPin: Boolean = false,
 ) {
     /** Today's total: the daily allowance plus any extra time granted. */
     val totalSeconds: Long get() = allowanceSeconds + extraSeconds
@@ -135,6 +168,8 @@ data class UserDevice(
     companion object {
         const val SOURCE_SETTINGS = "settings"
         const val SOURCE_RULES = "rules"
+        /** Signed in on FLTR's page with the person's PIN, until the daily reset. */
+        const val SOURCE_SIGNIN = "signin"
     }
 }
 
@@ -156,6 +191,15 @@ data class SeenDevice(
      * to be given to a person.
      */
     val router: Boolean = false,
+    /** Waiting to sign in on FLTR's page: no internet until then (sign-in, see [SignInSession]). */
+    val held: Boolean = false,
+    /** The sign-in it belongs to ([SignInSession.id]), if any. */
+    val session: String? = null,
+    /**
+     * Its MAC address is a random ("private") one. It may stay the same on
+     * this network or change on every connection; FLTR can't tell which.
+     */
+    @SerialName("private_mac") val privateMac: Boolean = false,
 ) {
     /** What to call it: its given name, else the software FLTR recognized. */
     val title: String? get() = name?.takeIf { it.isNotBlank() } ?: clientLabel
@@ -253,6 +297,8 @@ data class FltrRequest(
     val category: String? = null,
     val blocked: Int = 0,
     val minutes: Int = 0,
+    /** For [KIND_GUEST]: the name the guest typed. */
+    val guest: String? = null,
     val message: String? = null,
     val decided: String? = null,
     val decision: String? = null,
@@ -264,6 +310,8 @@ data class FltrRequest(
     companion object {
         const val KIND_SITE = "site"
         const val KIND_TIME = "time"
+        /** A device waiting to sign in asks to come online as a guest. */
+        const val KIND_GUEST = "guest"
         const val STATUS_PENDING = "pending"
         const val STATUS_ALLOWED = "allowed"
         const val STATUS_DENIED = "denied"
@@ -294,8 +342,42 @@ data class ExtraBody(val seconds: Long)
 @Serializable
 data class NameBody(val type: String, val value: String, val name: String)
 
+/** POST /requests/{id}; [until] is when a let-in guest's stay ends (null: midnight). */
 @Serializable
-data class DecisionBody(val decision: String)
+data class DecisionBody(val decision: String, val until: String? = null)
+
+/** GET/PUT /signin. */
+@Serializable
+data class SignInSetting(val enabled: Boolean = false)
+
+@Serializable
+data class PinBody(val pin: String)
+
+@Serializable
+data class UntilBody(val until: String)
+
+/** A sign-in on FLTR's page (GET /sessions). */
+@Serializable
+data class SignInSession(
+    val id: String,
+    val kind: String = "",
+    val user: String? = null,
+    val guest: String? = null,
+    val start: String? = null,
+    val end: String? = null,
+    /** For a guest: the latest [end] may be set to. */
+    val latest: String? = null,
+    val devices: List<SessionDevice> = emptyList(),
+) {
+    companion object {
+        const val KIND_PERSON = "person"
+        const val KIND_GUEST = "guest"
+        const val KIND_PARENT = "parent"
+    }
+}
+
+@Serializable
+data class SessionDevice(val mac: String, val ip: String? = null, val name: String? = null)
 
 @Serializable
 data class ErrorBody(val error: String = "")

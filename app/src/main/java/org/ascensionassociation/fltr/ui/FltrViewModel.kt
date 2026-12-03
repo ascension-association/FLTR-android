@@ -40,11 +40,14 @@ import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.ProtocolList
 import org.ascensionassociation.fltr.data.PutUserBody
 import org.ascensionassociation.fltr.data.SeenDevice
+import org.ascensionassociation.fltr.data.SignInSession
+import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.data.markRouter
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatClockText
 import org.ascensionassociation.fltr.util.formatDuration
+import org.ascensionassociation.fltr.util.formatUntil
 
 /** Something that stops the app from talking to FLTR, shown in place of (or above) the data. */
 sealed interface Problem {
@@ -75,7 +78,13 @@ data class HomeState(
     val protocolsUnsupported: Boolean = false,
     /** Sites allowed for every device; null until loaded, or from a box without them. */
     val allowlist: List<String>? = null,
+    /** Whether new devices with a random address must sign in; null from a box without sign-in. */
+    val signIn: Boolean? = null,
+    /** Sign-ins on FLTR's page in effect, newest first. */
+    val sessions: List<SignInSession> = emptyList(),
 ) {
+    fun session(id: String?): SignInSession? = id?.let { sid -> sessions.firstOrNull { it.id == sid } }
+
     val pendingRequests: List<FltrRequest> get() = requests.filter { it.pending }
 
     fun user(name: String): FltrUser? = users.firstOrNull { it.name == name }
@@ -279,19 +288,62 @@ class FltrViewModel(
         viewModelScope.launch { refresh(showSpinner = true) }
     }
 
-    /** Answers a request from FLTR's page. */
-    fun decide(request: FltrRequest, decision: String) = launchCall { api ->
-        val done = api.decide(request.id, decision)
+    /** Answers a request from FLTR's page; [until] ends a let-in guest's stay (null: midnight). */
+    fun decide(request: FltrRequest, decision: String, until: Instant? = null) = launchCall { api ->
+        val done = api.decide(request.id, decision, until)
         _home.update { state -> state.copy(requests = state.requests.map { if (it.id == done.id) done else it }) }
         if (done.kind == FltrRequest.KIND_TIME && done.status == FltrRequest.STATUS_ALLOWED) reloadUsers(api)
-        val who = request.user?.let(::displayName) ?: request.name ?: request.ip
+        if (done.kind == FltrRequest.KIND_GUEST) reloadSessions(api)
+        val who = if (request.kind == FltrRequest.KIND_GUEST) request.guest ?: "the guest"
+        else request.user?.let(::displayName) ?: request.name ?: request.ip
         _messages.send(
             when {
                 decision == FltrRequest.DECISION_DENY -> "Said no to $who"
                 done.isSite -> "Unblocked ${done.domain ?: done.host} for $who"
+                done.kind == FltrRequest.KIND_GUEST ->
+                    "Let $who in until ${parseTime(done.until)?.let(::formatUntil) ?: "midnight"}"
                 else -> "Gave $who ${done.minutes} more minutes"
             }
         )
+    }
+
+    /** Turns sign-in for new devices on or off. */
+    fun setSignIn(enabled: Boolean) = launchCall { api ->
+        val now = api.setSignIn(enabled).enabled
+        _home.update { it.copy(signIn = now) }
+        _messages.send(if (now) "New devices now sign in on FLTR's page" else "New devices no longer need to sign in")
+    }
+
+    /** Sets [user]'s sign-in PIN, or with null removes it. */
+    fun setPin(user: FltrUser, pin: String?) = launchCall { api ->
+        replaceUser(api.setPin(user.name, pin))
+        _messages.send(if (pin == null) "Removed ${displayName(user.name)}'s PIN" else "Saved ${displayName(user.name)}'s PIN")
+    }
+
+    /** A guest can stay until [until] instead. */
+    fun extendSession(session: SignInSession, until: Instant) = launchCall { api ->
+        api.setSessionEnd(session.id, until)
+        reloadSessions(api)
+        _messages.send("${session.guest ?: "The guest"} can stay until ${formatUntil(until)}")
+    }
+
+    /** Signs a device out: it must sign in again. */
+    fun signOut(session: SignInSession) = launchCall { api ->
+        api.signOut(session.id)
+        reloadSessions(api)
+        reloadUsers(api)
+        refreshDevicesNow(api)
+        val who = session.guest ?: session.user?.let(::displayName) ?: "The device"
+        _messages.send("Signed out $who")
+    }
+
+    private suspend fun reloadSessions(api: FltrApi) {
+        val sessions = try {
+            api.sessions()
+        } catch (e: ApiException.NotFound) {
+            emptyList()
+        }
+        _home.update { it.copy(sessions = sessions) }
     }
 
     /** The parent read the new protection events: stop showing them. */
@@ -308,6 +360,7 @@ class FltrViewModel(
     fun refreshDevices() = launchCall { api ->
         val devices = loadDevices(api)
         _home.update { it.copy(devices = devices) }
+        if (_home.value.signIn != null) reloadSessions(api)
     }
 
     fun loadProtocols() = launchCall { api ->
@@ -400,12 +453,18 @@ class FltrViewModel(
             } catch (e: ApiException.NotFound) {
                 emptyList() // a box from before FLTR's page
             }
+            val signIn = try {
+                api.signIn().enabled
+            } catch (e: ApiException.NotFound) {
+                null // a box without sign-in
+            }
+            val sessions = if (signIn == null) emptyList() else api.sessions()
             // On screen counts as told: no notification for these later.
             events?.takeUnnotified(status.events)
             _home.update {
                 it.copy(
                     status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
-                    newEvents = unseen, requests = requests,
+                    newEvents = unseen, requests = requests, signIn = signIn, sessions = sessions,
                 )
             }
         } catch (e: ApiException) {

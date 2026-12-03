@@ -104,6 +104,67 @@ class FltrApiTest {
     }
 
     @Test
+    fun decodesTheIpv6Offer() = runTest {
+        server.enqueue(
+            json(
+                """{"mode":"queue","protection":{"state":"steering","devices_active":5,
+                "ipv6":{"since":"2026-12-02T18:00:00Z","last_advert":"2026-12-02T19:20:00Z","router":"aa:bb:cc:00:00:01",
+                "prefixes":["2001:db8:1:2::/64"],"devices":[{"mac":"02:11:22:33:44:55","addresses":["2001:db8:1:2::1234"],"last_seen":"2026-12-02T19:18:40Z"}]}},
+                "events":[{"id":9,"kind":"ipv6","message":"Your router offers IPv6"},{"id":8,"kind":"ipv6_off","message":"Stopped"}]}"""
+            )
+        )
+        val st = api().status()
+        val offer = st.protection!!.ipv6!!
+        assertEquals(listOf("2001:db8:1:2::/64"), offer.prefixes)
+        assertEquals("02:11:22:33:44:55", offer.devices.single().mac)
+        assertFalse(st.protection!!.unprotected)
+        assertTrue(st.events[0].warning)
+        assertFalse(st.events[1].warning)
+
+        server.enqueue(json("""{"mode":"queue","protection":{"state":"steering"}}"""))
+        assertNull(api().status().protection!!.ipv6)
+    }
+
+    @Test
+    fun signInCalls() = runTest {
+        server.enqueue(json("""{"enabled":true}"""))
+        assertTrue(api().setSignIn(true).enabled)
+        var request = server.takeRequest()
+        assertEquals("PUT", request.method)
+        assertEquals("/api/v1/signin", request.url.encodedPath)
+        assertEquals("""{"enabled":true}""", request.body?.utf8())
+
+        server.enqueue(json("""{"name":"kid","has_pin":true,"devices":[{"type":"mac","value":"02:aa:00:00:00:30","source":"signin"}]}"""))
+        val kid = api().setPin("kid", "1234")
+        assertTrue(kid.hasPin)
+        assertEquals(UserDevice.SOURCE_SIGNIN, kid.devices.single().source)
+        assertFalse(kid.devices.single().editable)
+        request = server.takeRequest()
+        assertEquals("/api/v1/users/kid/pin", request.url.encodedPath)
+        assertEquals("""{"pin":"1234"}""", request.body?.utf8())
+
+        server.enqueue(
+            json(
+                """[{"id":"s1","kind":"guest","guest":"Sam","start":"2026-10-12T18:00:00Z","end":"2026-10-13T06:00:00Z",
+                "latest":"2026-10-19T18:00:00Z","devices":[{"mac":"06:aa:00:00:00:32","ip":"192.168.1.32"}]}]"""
+            )
+        )
+        val sessions = api().sessions()
+        assertEquals("Sam", sessions.single().guest)
+        server.takeRequest()
+
+        server.enqueue(json("""{"id":"r1","kind":"guest","status":"allowed","ip":"192.168.1.32","guest":"Sam","until":"2026-10-14T06:00:00Z"}"""))
+        val done = api().decide("r1", FltrRequest.DECISION_ALLOW, java.time.Instant.parse("2026-10-14T06:00:00Z"))
+        assertEquals("Sam", done.guest)
+        request = server.takeRequest()
+        assertEquals("""{"decision":"allow","until":"2026-10-14T06:00:00Z"}""", request.body?.utf8())
+
+        server.enqueue(json("""{"id":"r2","kind":"site","status":"denied","ip":"192.168.1.10"}"""))
+        api().decide("r2", FltrRequest.DECISION_DENY)
+        assertEquals("""{"decision":"deny"}""", server.takeRequest().body?.utf8())
+    }
+
+    @Test
     fun decodesBlocklistEntries() = runTest {
         server.enqueue(
             json(

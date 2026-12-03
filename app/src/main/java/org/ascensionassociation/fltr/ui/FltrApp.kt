@@ -242,6 +242,8 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onPairAgain = vm::forgetBox,
                     onAssign = vm::assignDevice,
                     onRename = vm::renameDevice,
+                    onSignOut = vm::signOut,
+                    onExtend = vm::extendSession,
                     onAddPerson = { device, name -> addPersonDevice = device; addPersonDeviceName = name; addPerson = true },
                 )
             }
@@ -277,6 +279,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onAllowSite = { d, onDone -> vm.allowSite(d, onDone) },
                     onUnallowSite = vm::unallowSite,
                     onSetTimeZone = vm::setTimeZone,
+                    onSetSignIn = vm::setSignIn,
                 )
             }
             composable(
@@ -300,6 +303,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onDelete = { user -> vm.deleteUser(user) { nav.popBackStack() } },
                     onLoadDevices = vm::refreshDevices,
                     onSetBedtime = vm::setBedtime,
+                    onSetPin = vm::setPin,
                 )
             }
         }

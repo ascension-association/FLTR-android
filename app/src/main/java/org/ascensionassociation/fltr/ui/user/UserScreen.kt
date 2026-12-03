@@ -1,5 +1,10 @@
 package org.ascensionassociation.fltr.ui.user
 
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.rounded.Password
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -97,6 +102,7 @@ fun UserScreen(
     onDelete: (FltrUser) -> Unit,
     onLoadDevices: () -> Unit,
     onSetBedtime: (FltrUser, Bedtime?) -> Unit = { _, _ -> },
+    onSetPin: (FltrUser, String?) -> Unit = { _, _ -> },
 ) {
     val user = state.user(name)
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -146,6 +152,8 @@ fun UserScreen(
             item { ExtraTimeCard(user, onExtra = { onExtra(user, it) }) }
             item { AllowanceCard(user, onEdit = { editAllowance = true }) }
             item { BedtimeCard(user, timeZone = state.status?.timezone, onSet = { onSetBedtime(user, it) }) }
+            // Only on boxes with sign-in.
+            if (state.signIn != null) item { PinCard(user, signInOn = state.signIn, onSet = { onSetPin(user, it) }) }
             item {
                 DevicesCard(
                     user = user,
@@ -347,6 +355,73 @@ private fun BedtimeCard(user: FltrUser, timeZone: String?, onSet: (Bedtime?) -> 
     }
 }
 
+/**
+ * The PIN [user] signs in a new device with on FLTR's page, when sign-in
+ * for new devices is on. FLTR keeps only a hash, so it can't be shown.
+ */
+@Composable
+private fun PinCard(user: FltrUser, signInOn: Boolean, onSet: (String?) -> Unit) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Password, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Sign-in PIN", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when {
+                        !user.hasPin -> "No PIN: ${displayName(user.name)} can't sign in a new device at my.fltr.us."
+                        signInOn -> "${displayName(user.name)} signs in a new phone, tablet or laptop at my.fltr.us with it."
+                        else -> "Set. It's used when sign-in for new devices is on (Box tab)."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { editing = true }, modifier = Modifier.weight(1f)) {
+                Text(if (user.hasPin) "Change PIN" else "Set a PIN")
+            }
+            if (user.hasPin) {
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onSet(null) }, modifier = Modifier.weight(1f)) { Text("Remove") }
+            }
+        }
+    }
+    if (editing) {
+        var pin by rememberSaveable { mutableStateOf("") }
+        var again by rememberSaveable { mutableStateOf("") }
+        val valid = pin.length in 4..6 && pin.all { it.isDigit() }
+        val error = when {
+            pin.isNotEmpty() && !valid -> "4 to 6 digits"
+            again.isNotEmpty() && again != pin -> "The PINs don't match"
+            else -> null
+        }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text(if (user.hasPin) "New PIN for ${displayName(user.name)}" else "PIN for ${displayName(user.name)}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val digits = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                    OutlinedTextField(
+                        value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6) }, label = { Text("PIN") },
+                        singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = digits,
+                    )
+                    OutlinedTextField(
+                        value = again, onValueChange = { again = it.filter(Char::isDigit).take(6) }, label = { Text("Again") },
+                        singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = digits,
+                        isError = error != null, supportingText = { Text(error ?: "Tell ${displayName(user.name)}; FLTR can't show it later.") },
+                    )
+                }
+            },
+            confirmButton = {
+                Button(shape = MaterialTheme.shapes.small, enabled = valid && again == pin, onClick = { editing = false; onSet(pin) }) { Text("Save") }
+            },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { editing = false }) { Text("Cancel") } },
+        )
+    }
+}
+
 private fun boxZone(name: String?): java.time.ZoneId =
     name?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() } ?: java.time.ZoneId.systemDefault()
 
@@ -428,6 +503,7 @@ private fun DeviceRow(device: UserDevice, seen: List<SeenDevice>, onRemove: (Dev
         (s.mac != null && body.matches(DeviceBody("mac", s.mac))) || body.matches(DeviceBody("ip", s.ip))
     }
     val range = isIpRange(device.type, device.value)
+    val signedIn = device.source == UserDevice.SOURCE_SIGNIN
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(
             if (range) Icons.Rounded.Hub else Icons.Rounded.Devices,
@@ -441,8 +517,11 @@ private fun DeviceRow(device: UserDevice, seen: List<SeenDevice>, onRemove: (Dev
                 style = MaterialTheme.typography.bodyLarge,
             )
             Text(
-                "${device.type.uppercase()} ${displayDeviceValue(device.type, device.value)}" +
-                    if (device.editable) "" else " · from rules.txt",
+                "${device.type.uppercase()} ${displayDeviceValue(device.type, device.value)}" + when {
+                    device.editable -> ""
+                    signedIn -> " · signed in at my.fltr.us until the daily reset"
+                    else -> " · from rules.txt"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -451,7 +530,7 @@ private fun DeviceRow(device: UserDevice, seen: List<SeenDevice>, onRemove: (Dev
             IconButton(onClick = { onRemove(body) }) {
                 Icon(Icons.Rounded.Close, contentDescription = "Remove ${device.value}")
             }
-        } else {
+        } else if (!signedIn) {
             Icon(
                 Icons.Rounded.Lock,
                 contentDescription = "Set in rules.txt; change it there",

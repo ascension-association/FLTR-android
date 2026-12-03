@@ -70,3 +70,14 @@ fun isIpRange(type: String, value: String): Boolean =
 fun formatClockText(hhmm: String): String = runCatching {
     java.time.LocalTime.parse(hhmm).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
 }.getOrDefault(hhmm)
+
+/** When a stay ends: "midnight", a time today ("9:00 PM"), or a day and time ("Sat 9:00 PM"). */
+fun formatUntil(t: Instant, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+    val at = t.atZone(zone)
+    val today = now.atZone(zone).toLocalDate()
+    return when {
+        at.toLocalTime() == java.time.LocalTime.MIDNIGHT && at.toLocalDate() == today.plusDays(1) -> "midnight"
+        at.toLocalDate() == today -> formatClock(t, zone)
+        else -> at.format(java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a"))
+    }
+}

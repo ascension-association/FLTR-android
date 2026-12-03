@@ -31,7 +31,9 @@ import org.ascensionassociation.fltr.ui.theme.FltrTheme
 @Composable
 fun ProtectionBadge(status: FltrStatus, modifier: Modifier = Modifier) {
     val unprotected = status.protection?.unprotected == true
-    val ok = status.failClosed && !unprotected
+    // The router offering IPv6 is a way around FLTR: still protected, with a warning.
+    val ipv6 = status.protection?.ipv6
+    val ok = status.failClosed && !unprotected && ipv6 == null
     var open by rememberSaveable { mutableStateOf(false) }
     val container = if (unprotected) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
     val content = if (unprotected) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
@@ -54,9 +56,11 @@ fun ProtectionBadge(status: FltrStatus, modifier: Modifier = Modifier) {
             title = { Text(if (unprotected) "Your home isn't protected" else "Your home is protected") },
             text = {
                 Text(
-                    status.protection?.message?.takeIf { it.isNotBlank() }
-                        ?: if (status.failClosed) "FLTR is protecting the devices on your home network."
-                        else "FLTR is running, but if it stops, traffic passes unfiltered (fail-open)."
+                    (
+                        status.protection?.message?.takeIf { it.isNotBlank() }
+                            ?: if (status.failClosed) "FLTR is protecting the devices on your home network."
+                            else "FLTR is running, but if it stops, traffic passes unfiltered (fail-open)."
+                        ) + if (ipv6 != null) "\n\nBut your router offers IPv6, which doesn't go through FLTR. See the Box tab." else ""
                 )
             },
             confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { open = false }) { Text("OK") } },

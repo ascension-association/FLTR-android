@@ -1,5 +1,13 @@
 package org.ascensionassociation.fltr.ui.family
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -80,15 +88,18 @@ fun FamilyScreen(
     onPause: (FltrUser, Boolean) -> Unit,
     onExtra: (FltrUser, Long) -> Unit,
     onDismissEvents: () -> Unit = {},
-    onDecide: (FltrRequest, String) -> Unit = { _, _ -> },
+    onDecide: (FltrRequest, String, Instant?) -> Unit = { _, _, _ -> },
     onOpenAlerts: () -> Unit = {},
 ) {
     // The newest two, under what needs an answer; "What changed" already shows unseen events.
     val unseen = state.newEvents.map { it.id }.toSet()
     val feed = alertFeed(state.blocks, state.status?.events.orEmpty().filter { it.id !in unseen })
-    val alerts = feed.take(2)
     val context = LocalContext.current
     val prefs = remember { AlertPrefs.get(context) }
+    // Swiped-away ones stay off here (not off the Activity tab), and older ones don't move up in their place.
+    val clearedBefore = prefs.homeClearedBefore
+    val cleared = prefs.homeCleared.toSet()
+    val alerts = feed.filter { a -> a.stableKey !in cleared && (clearedBefore == null || a.time?.isBefore(clearedBefore) == false) }.take(2)
     val seenAt = prefs.alertsSeenAt
     // The first time, everything so far counts as read: only news is unread.
     LaunchedEffect(seenAt) {
@@ -115,7 +126,12 @@ fun FamilyScreen(
                 item { EventsCard(state.newEvents, onDismiss = onDismissEvents) }
             }
             if (alerts.isNotEmpty()) {
-                item { AlertsCard(alerts, unread = unreadCount, onOpen = onOpenAlerts) }
+                item { AlertsCard(
+                        alerts,
+                        unread = unreadCount,
+                        onOpen = onOpenAlerts,
+                        onClear = { prefs.clearFromHome(it.stableKey, alerts.mapNotNull { a -> a.time }.minOrNull()) },
+                    ) }
             }
             if (state.loaded && state.users.isEmpty()) {
                 item {
@@ -155,7 +171,12 @@ fun FamilyScreen(
 /** Requests from FLTR's page waiting for an answer. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, String) -> Unit) {
+private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, String, Instant?) -> Unit) {
+    val decide = { r: FltrRequest, d: String -> onDecide(r, d, null) }
+    var lettingIn by remember { mutableStateOf<FltrRequest?>(null) }
+    lettingIn?.let { r ->
+        LetGuestInDialog(r, onLetIn = { until -> lettingIn = null; onDecide(r, FltrRequest.DECISION_ALLOW, until) }, onDismiss = { lettingIn = null })
+    }
     StickerCard(Modifier.fillMaxWidth(), color = FltrTheme.colors.warnContainer) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = FltrTheme.colors.onWarnContainer)
@@ -169,8 +190,13 @@ private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, St
         requests.forEach { r ->
             Spacer(Modifier.height(12.dp))
             val who = r.user?.let(::displayName) ?: r.name ?: r.ip
+            val guest = r.kind == FltrRequest.KIND_GUEST
             Text(
-                if (r.isSite) "$who asks to unblock ${r.host ?: r.domain}" else "$who asks for ${r.minutes} more minutes",
+                when {
+                    guest -> "${r.guest ?: "Someone"} wants to go online as a guest"
+                    r.isSite -> "$who asks to unblock ${r.host ?: r.domain}"
+                    else -> "$who asks for ${r.minutes} more minutes"
+                },
                 style = MaterialTheme.typography.titleSmall,
                 color = FltrTheme.colors.onWarnContainer,
             )
@@ -180,7 +206,7 @@ private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, St
                     r.list?.let { add("on $it") }
                     if (r.blocked > 1) add("blocked ${r.blocked} times today")
                 }
-                if (r.user != null) r.name?.let { add(it) }
+                if (r.user != null || guest) r.name?.takeIf { it != "No name yet" }?.let { add(it) }
                 parseTime(r.time)?.let { add(formatRelative(it)) }
             }.joinToString(" · ")
             if (detail.isNotEmpty()) {
@@ -198,17 +224,66 @@ private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, St
             }
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (r.isSite) {
-                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_HOUR) }) { Text("1 hour") }
-                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_TODAY) }) { Text("Today") }
-                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { onDecide(r, FltrRequest.DECISION_ALLOW_ALWAYS) }) { Text("Always") }
+                if (guest) {
+                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { lettingIn = r }) { Text("Let in…") }
+                } else if (r.isSite) {
+                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { decide(r, FltrRequest.DECISION_ALLOW_HOUR) }) { Text("1 hour") }
+                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { decide(r, FltrRequest.DECISION_ALLOW_TODAY) }) { Text("Today") }
+                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { decide(r, FltrRequest.DECISION_ALLOW_ALWAYS) }) { Text("Always") }
                 } else if (r.user != null) {
-                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { onDecide(r, FltrRequest.DECISION_ALLOW) }) { Text("Give ${r.minutes} min") }
+                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { decide(r, FltrRequest.DECISION_ALLOW) }) { Text("Give ${r.minutes} min") }
                 }
-                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onDecide(r, FltrRequest.DECISION_DENY) }) { Text("No") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { decide(r, FltrRequest.DECISION_DENY) }) { Text(if (guest) "Not now" else "No") }
             }
         }
     }
+}
+
+/**
+ * How long a guest can stay: until midnight unless the parent picks longer,
+ * at most a week (FLTR's limit).
+ */
+@Composable
+private fun LetGuestInDialog(request: FltrRequest, onLetIn: (Instant?) -> Unit, onDismiss: () -> Unit) {
+    val choices = remember { guestStays() }
+    var picked by rememberSaveable { mutableStateOf(0) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Let ${request.guest ?: "the guest"} in") },
+        text = {
+            Column {
+                Text(
+                    "Only adult content, malware, scams and ways around FLTR stay blocked for a guest. No screen time limits apply.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                choices.forEachIndexed { i, (label, _) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { picked = i }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = picked == i, onClick = { picked = i })
+                        Text(label)
+                    }
+                }
+            }
+        },
+        confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = { onLetIn(choices[picked].second) }) { Text("Let in") } },
+        dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** The stays offered for a guest, with when each ends; null is midnight (FLTR's default, by its clock). */
+private fun guestStays(now: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): List<Pair<String, Instant?>> {
+    val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+    return listOf(
+        "Until midnight" to null,
+        "Until tomorrow night" to midnight.plusDays(1).toInstant(),
+        "For 3 days" to midnight.plusDays(2).toInstant(),
+        // FLTR allows up to 7 days from now; a minute less leaves room for the clock.
+        "For a week" to now.plusDays(7).minusMinutes(1).toInstant(),
+    )
 }
 
 /** What changed with FLTR's protection since the parent last looked. */

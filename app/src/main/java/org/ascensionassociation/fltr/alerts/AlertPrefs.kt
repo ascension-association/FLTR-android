@@ -56,6 +56,32 @@ class AlertPrefs private constructor(context: Context) {
         prefs.edit { putString(KEY_ALERTS_SEEN, now.toString()) }
     }
 
+    /** Nothing older than this shows on the Family tab's alerts: the parent cleared what was there. */
+    var homeClearedBefore by mutableStateOf(
+        prefs.getString(KEY_HOME_CLEARED_BEFORE, null)?.let { runCatching { Instant.parse(it) }.getOrNull() }
+    )
+        private set
+
+    /** Alerts the parent swiped off the Family tab, by stable key, oldest first. */
+    var homeCleared by mutableStateOf(prefs.getString(KEY_HOME_CLEARED, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty())
+        private set
+
+    /**
+     * The parent swiped [key] off the Family tab while it showed alerts back
+     * to [oldestShown]: older ones don't move up in its place.
+     */
+    fun clearFromHome(key: String, oldestShown: Instant?) {
+        val floor = listOfNotNull(homeClearedBefore, oldestShown).maxOrNull()
+        // Only the last few matter: older ones are below the floor by now.
+        val keys = (homeCleared - key + key).takeLast(MAX_CLEARED)
+        homeClearedBefore = floor
+        homeCleared = keys
+        prefs.edit {
+            if (floor != null) putString(KEY_HOME_CLEARED_BEFORE, floor.toString())
+            putString(KEY_HOME_CLEARED, keys.joinToString("\n"))
+        }
+    }
+
     /** Blocks after this were neither notified nor seen; null until the first check. */
     var blocksSince: Instant?
         get() = prefs.getString(KEY_BLOCKS_SINCE, null)?.let { runCatching { Instant.parse(it) }.getOrNull() }
@@ -72,6 +98,9 @@ class AlertPrefs private constructor(context: Context) {
         private const val KEY_PROTECTION = "protection"
         private const val KEY_BLOCKS_SINCE = "blocks_since"
         private const val KEY_ALERTS_SEEN = "alerts_seen"
+        private const val KEY_HOME_CLEARED_BEFORE = "home_cleared_before"
+        private const val KEY_HOME_CLEARED = "home_cleared"
+        private const val MAX_CLEARED = 20
 
         @Volatile private var instance: AlertPrefs? = null
 

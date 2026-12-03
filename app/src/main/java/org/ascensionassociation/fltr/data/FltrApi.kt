@@ -101,11 +101,33 @@ class FltrApi(
     /** Requests from FLTR's page, newest first. Boxes older than 0.2.11 answer 404. */
     suspend fun requests(): List<FltrRequest> = get(url("requests"), ListSerializer(FltrRequest.serializer()))
 
-    /** Answers a request with one of the FltrRequest.DECISION_ values. */
-    suspend fun decide(id: String, decision: String): FltrRequest = try {
-        call("POST", url("requests", id), json(DecisionBody.serializer(), DecisionBody(decision)), FltrRequest.serializer())
+    /** Answers a request with one of the FltrRequest.DECISION_ values; [until] ends a let-in guest's stay. */
+    suspend fun decide(id: String, decision: String, until: Instant? = null): FltrRequest = try {
+        call("POST", url("requests", id), json(DecisionBody.serializer(), DecisionBody(decision, until?.toString())), FltrRequest.serializer())
     } catch (e: ApiException.AlreadyPaired) { // 409
         throw ApiException.AlreadyDecided()
+    }
+
+    /** Whether new devices with a random address must sign in. Boxes without sign-in answer 404. */
+    suspend fun signIn(): SignInSetting = get(url("signin"), SignInSetting.serializer())
+
+    suspend fun setSignIn(enabled: Boolean): SignInSetting =
+        call("PUT", url("signin"), json(SignInSetting.serializer(), SignInSetting(enabled)), SignInSetting.serializer())
+
+    /** Sets [name]'s sign-in PIN (4 to 6 digits), or with null removes it; returns the user. */
+    suspend fun setPin(name: String, pin: String?): FltrUser =
+        if (pin == null) call("DELETE", url("users", name, "pin"), null, FltrUser.serializer())
+        else call("PUT", url("users", name, "pin"), json(PinBody.serializer(), PinBody(pin)), FltrUser.serializer())
+
+    suspend fun sessions(): List<SignInSession> = get(url("sessions"), ListSerializer(SignInSession.serializer()))
+
+    /** Changes a guest's end. */
+    suspend fun setSessionEnd(id: String, until: Instant): SignInSession =
+        call("PUT", url("sessions", id), json(UntilBody.serializer(), UntilBody(until.toString())), SignInSession.serializer())
+
+    /** Signs a device out: it must sign in again. */
+    suspend fun signOut(id: String) {
+        execute("DELETE", url("sessions", id), null)
     }
 
     /** Sets the box's timezone (an IANA name; "" for the box's own); returns the new status. */

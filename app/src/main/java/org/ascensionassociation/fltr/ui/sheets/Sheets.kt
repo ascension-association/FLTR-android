@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,12 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +52,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToLong
+import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.data.DeviceBody
 import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.parseTime
@@ -165,6 +169,33 @@ fun DeviceNameField(
     )
 }
 
+/**
+ * For a device with a private (random) MAC address, recognized by it: it's
+ * forgotten as soon as it picks a new one, so say how to keep one for this
+ * network. Per-network private addresses are fine; per-connection ones aren't.
+ */
+@Composable
+fun PrivateAddressNote(modifier: Modifier = Modifier) {
+    val warn = FltrTheme.colors.warn
+    Surface(shape = MaterialTheme.shapes.small, color = warn.copy(alpha = 0.12f), modifier = modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp)) {
+            Icon(Icons.Rounded.Warning, contentDescription = null, tint = warn, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.size(10.dp))
+            Column {
+                Text("It uses a private Wi-Fi address", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "If it makes up a new one each time it connects, FLTR will forget it. " +
+                        "On the device, have it keep one address for this Wi-Fi: " +
+                        "on Android, \"Use per-network randomized MAC\"; on iPhone or iPad, \"Fixed\"; " +
+                        "on Windows, random addresses \"On\", not \"Change daily\".",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 /** MAC is steadier than IP on most home networks, unless the phone randomizes it. */
 fun SeenDevice.toBody(preferMac: Boolean = true): DeviceBody =
     if (preferMac && mac != null) DeviceBody("mac", mac) else DeviceBody("ip", ip)
@@ -230,6 +261,9 @@ fun DeviceChooser(
                             onChange = { names[body] = it },
                             modifier = Modifier.padding(start = 16.dp, end = 4.dp, bottom = 8.dp),
                         )
+                        if (device.privateMac && body.type == "mac") {
+                            PrivateAddressNote(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 8.dp))
+                        }
                     }
                 }
             }

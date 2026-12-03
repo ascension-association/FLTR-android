@@ -16,8 +16,13 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,14 +42,19 @@ sealed interface AlertItem {
     val time: Instant?
     val key: String
 
+    /** Names this alert across refreshes, unlike [key], for remembering it was cleared. */
+    val stableKey: String
+
     data class Block(val entry: BlockEntry, val index: Int) : AlertItem {
         override val time get() = parseTime(entry.time)
         override val key get() = "b$index-${entry.time}"
+        override val stableKey get() = with(entry) { "b$time|$reason|$client|$clientPort|$server|$serverPort|$host|$detail".hashCode().toString() }
     }
 
     data class Event(val event: ProtectionEvent) : AlertItem {
         override val time get() = parseTime(event.time)
         override val key get() = "e${event.id}"
+        override val stableKey get() = key
     }
 }
 
@@ -97,10 +107,10 @@ fun AlertRow(item: AlertItem, showUser: Boolean = true, onClick: (() -> Unit)? =
 /**
  * The newest alerts, for the Family tab, with how many the parent hasn't
  * seen in the full list. Tapping anywhere opens the full list (the Activity
- * tab), which marks them read.
+ * tab), which marks them read; swiping one either way clears it from here.
  */
 @Composable
-fun AlertsCard(items: List<AlertItem>, unread: Int, onOpen: () -> Unit) {
+fun AlertsCard(items: List<AlertItem>, unread: Int, onOpen: () -> Unit, onClear: (AlertItem) -> Unit) {
     StickerCard(Modifier.fillMaxWidth(), onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Alerts", style = MaterialTheme.typography.titleMedium)
@@ -116,7 +126,16 @@ fun AlertsCard(items: List<AlertItem>, unread: Int, onOpen: () -> Unit) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 6.dp)) {
-            items.forEach { AlertRow(it) }
+            items.forEach { item -> key(item.stableKey) { SwipeToClear(onClear = { onClear(item) }) { AlertRow(item) } } }
         }
     }
+}
+
+/** [content], which slides away when swiped left or right and then calls [onClear]. */
+@Composable
+private fun SwipeToClear(onClear: () -> Unit, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState()
+    val cleared = state.currentValue != SwipeToDismissBoxValue.Settled
+    LaunchedEffect(cleared) { if (cleared) onClear() }
+    SwipeToDismissBox(state = state, backgroundContent = {}) { content() }
 }

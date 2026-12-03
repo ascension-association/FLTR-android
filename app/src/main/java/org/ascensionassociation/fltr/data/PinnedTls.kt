@@ -43,7 +43,7 @@ object PinnedTls {
 }
 
 /** Thrown when the server presents a key other than the paired one. */
-class PinMismatchException : CertificateException("The server's certificate doesn't match the paired FLTR box.")
+class PinMismatchException : CertificateException("The server's certificate doesn't match the paired FLTR appliance.")
 
 class PinnedTrustManager(private val pin: String) : X509TrustManager {
 

@@ -5,7 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import java.net.Inet4Address
 
-/** Tells "you're on mobile data" apart from "the box isn't answering". */
+/** Tells "you're on mobile data" apart from "the appliance isn't answering". */
 class HomeNetwork(context: Context) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
 

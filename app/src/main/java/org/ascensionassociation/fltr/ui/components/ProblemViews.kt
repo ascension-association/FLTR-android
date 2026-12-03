@@ -22,7 +22,7 @@ import org.ascensionassociation.fltr.ui.Problem
 private fun Problem.title(): String = when (this) {
     is Problem.OffHomeNetwork -> if (onLocalNetwork) "Can't reach FLTR" else "Connect to your home Wi-Fi"
     Problem.Unpaired -> "This phone was unpaired"
-    Problem.WrongBox -> "That's not your FLTR box"
+    Problem.WrongBox -> "That's not your FLTR appliance"
     is Problem.RateLimited -> "Too many tries"
     is Problem.Other -> "Something went wrong"
 }
@@ -30,10 +30,10 @@ private fun Problem.title(): String = when (this) {
 private fun Problem.body(): String = when (this) {
     is Problem.OffHomeNetwork ->
         if (onLocalNetwork) "FLTR only answers on your home network. Check that this phone is on your home Wi-Fi " +
-            "(not a guest network) and that the FLTR box is plugged in."
+            "(not a guest network) and that the FLTR appliance is plugged in."
         else "For safety, FLTR can only be managed from your home network. Join your home Wi-Fi and we'll reconnect."
     Problem.Unpaired -> "Someone reset FLTR's pairing. Show a new code with “ramekin restart fltr”, then scan it."
-    Problem.WrongBox -> "A different device now answers at your FLTR box's address, so we stopped to keep your " +
+    Problem.WrongBox -> "A different device now answers at your FLTR appliance's address, so we stopped to keep your " +
         "settings safe. If you reinstalled FLTR, pair again."
     is Problem.RateLimited -> "FLTR is pausing logins from this phone" +
         (seconds?.let { " for $it seconds" } ?: "") + ". Try again shortly."

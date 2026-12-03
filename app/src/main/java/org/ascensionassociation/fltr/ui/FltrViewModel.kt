@@ -176,7 +176,7 @@ class FltrViewModel(
                 open != null -> PairState.Found(open)
                 boxes.isNotEmpty() -> PairState.Failed(ALREADY_PAIRED, null, false, canSearchAgain = true)
                 else -> PairState.Failed(
-                    "Couldn't find an FLTR box on this Wi-Fi. Check that it's on and connected to the same " +
+                    "Couldn't find an FLTR appliance on this Wi-Fi. Check that it's on and connected to the same " +
                         "network as this phone, or scan the QR code from its log.",
                     null, false, canSearchAgain = true,
                 )
@@ -420,7 +420,7 @@ class FltrViewModel(
         val list = try {
             api.allowSite(domain).domains
         } catch (e: ApiException.NotFound) {
-            _messages.send("Update your FLTR box to allow sites from the app")
+            _messages.send("Update your FLTR appliance to allow sites from the app")
             return@launchCall
         }
         _home.update { it.copy(allowlist = list) }
@@ -490,7 +490,7 @@ class FltrViewModel(
             api.setBedtime(user.name, bedtime)
         } catch (e: ApiException.NotFound) {
             if (_home.value.user(user.name) != null) {
-                _messages.send("Update your FLTR box to use bedtimes")
+                _messages.send("Update your FLTR appliance to use bedtimes")
                 return@launchCall
             }
             throw e
@@ -710,7 +710,7 @@ class FltrViewModel(
     companion object {
         private const val POLL_MILLIS = 30_000L
         private const val ALREADY_PAIRED =
-            "Your FLTR box is already paired with another phone, so this one needs the QR code from " +
+            "Your FLTR appliance is already paired with another phone, so this one needs the QR code from " +
                 "“ramekin logs fltr”. If you didn't pair another phone, someone else on your Wi-Fi may have: " +
                 "unpair every app with FLTR's -unpair setting, then search again."
 

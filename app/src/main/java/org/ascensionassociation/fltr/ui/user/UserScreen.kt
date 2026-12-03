@@ -136,7 +136,7 @@ fun UserScreen(
         if (user == null) {
             Illustrated(
                 title = "Not found",
-                body = "${displayName(name)} isn't on your FLTR box any more.",
+                body = "${displayName(name)} isn't on your FLTR appliance any more.",
                 primary = "Back" to onBack,
                 modifier = Modifier.padding(padding),
             )
@@ -372,7 +372,7 @@ private fun PinCard(user: FltrUser, signInOn: Boolean, onSet: (String?) -> Unit)
                     when {
                         !user.hasPin -> "No PIN: ${displayName(user.name)} can't sign in a new device at my.fltr.us."
                         signInOn -> "${displayName(user.name)} signs in a new phone, tablet or laptop at my.fltr.us with it."
-                        else -> "Set. It's used when sign-in for new devices is on (Box tab)."
+                        else -> "Set. It's used when sign-in for new devices is on (Settings tab)."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

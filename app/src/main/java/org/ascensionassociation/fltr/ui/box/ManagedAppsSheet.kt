@@ -62,7 +62,7 @@ fun ManagedAppsSheet(
             )
             when {
                 unsupported -> Text(
-                    "Your FLTR box is too old to change this from the app. Update FLTR, or set -protocols in FLTR_ARGS on the box.",
+                    "Your FLTR appliance is too old to change this from the app. Update FLTR, or set -protocols in FLTR_ARGS on the appliance.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 protocols == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -139,7 +139,7 @@ private fun Chooser(protocols: ProtocolList, onSave: (List<String>?) -> Unit) {
             if (selection.kept.isNotEmpty()) {
                 item {
                     Text(
-                        "Also managed, set on the box: " + selection.kept.joinToString(", ") { entryLabel(it) },
+                        "Also managed, set on the appliance: " + selection.kept.joinToString(", ") { entryLabel(it) },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),

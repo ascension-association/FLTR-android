@@ -60,7 +60,7 @@ fun ProtectionBadge(status: FltrStatus, modifier: Modifier = Modifier) {
                         status.protection?.message?.takeIf { it.isNotBlank() }
                             ?: if (status.failClosed) "FLTR is protecting the devices on your home network."
                             else "FLTR is running, but if it stops, traffic passes unfiltered (fail-open)."
-                        ) + if (ipv6 != null) "\n\nBut your router offers IPv6, which doesn't go through FLTR. See the Box tab." else ""
+                        ) + if (ipv6 != null) "\n\nBut your router offers IPv6, which doesn't go through FLTR. See the Settings tab." else ""
                 )
             },
             confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { open = false }) { Text("OK") } },

@@ -96,7 +96,7 @@ fun PairScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Healthy screen time for the whole family. Let's connect this phone to your FLTR box.",
+                "Healthy screen time for the whole family. Let's connect this phone to your FLTR appliance.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -106,7 +106,7 @@ fun PairScreen(
 
             StickerCard(Modifier.fillMaxWidth().widthIn(max = 480.dp)) {
                 Step(1, "Join your home Wi-Fi", "FLTR can only be managed from inside your home.")
-                Step(2, "Find your box", "The first phone to pair with a new FLTR box does it with one tap.")
+                Step(2, "Find your appliance", "The first phone to pair with a new FLTR appliance does it with one tap.")
                 Step(
                     3,
                     "Pairing another phone?",
@@ -118,7 +118,7 @@ fun PairScreen(
             Button(shape = MaterialTheme.shapes.small, onClick = onFind, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
                 Icon(Icons.Rounded.Search, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
-                Text("Find my FLTR box")
+                Text("Find my FLTR appliance")
             }
             Spacer(Modifier.height(12.dp))
             OutlinedButton(shape = MaterialTheme.shapes.small, onClick = scan, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
@@ -147,7 +147,7 @@ fun PairScreen(
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     CircularProgressIndicator(Modifier.size(28.dp))
-                    Text("Saying hello to your FLTR box.")
+                    Text("Saying hello to your FLTR appliance.")
                 }
             },
         )
@@ -164,12 +164,12 @@ fun PairScreen(
         )
         is PairState.Found -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Pair with this FLTR box?") },
+            title = { Text("Pair with this FLTR appliance?") },
             text = {
                 val name = state.box.name.takeIf { it.isNotBlank() }?.let { "“$it” " }.orEmpty()
                 Text(
-                    "Found FLTR box $name at ${state.box.displayHost}. No phone has paired with it yet, " +
-                        "so this one will manage it. Only continue if this is your box."
+                    "Found FLTR appliance $name at ${state.box.displayHost}. No phone has paired with it yet, " +
+                        "so this one will manage it. Only continue if this is your appliance."
                 )
             },
             confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = { onClaim(state.box) }) { Text("Pair") } },
@@ -177,11 +177,11 @@ fun PairScreen(
         )
         is PairState.Confirm -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Pair with this FLTR box?") },
+            title = { Text("Pair with this FLTR appliance?") },
             text = {
                 Text(
-                    "A link asked to pair this phone with the FLTR box at ${state.pairing.displayHost}. " +
-                        "Only continue if you just scanned your own box's code."
+                    "A link asked to pair this phone with the FLTR appliance at ${state.pairing.displayHost}. " +
+                        "Only continue if you just scanned your own appliance's code."
                 )
             },
             confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = { onConfirm(state.pairing) }) { Text("Pair") } },

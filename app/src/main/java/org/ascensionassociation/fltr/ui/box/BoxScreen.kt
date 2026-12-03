@@ -104,7 +104,7 @@ fun BoxScreen(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Astronaut(Modifier.widthIn(max = 160.dp).fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                Text("Your FLTR box", style = MaterialTheme.typography.headlineSmall)
+                Text("Your FLTR appliance", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     pairing.displayHost,
                     style = MaterialTheme.typography.bodyMedium,
@@ -151,8 +151,8 @@ fun BoxScreen(
             title = { Text("Are you sure?") },
             text = {
                 Text(
-                    "Forget this FLTR box? This phone stops managing FLTR until you scan its pairing code again. FLTR keeps all of its " +
-                        "settings. To unpair every phone, set FLTR_ARGS=-unpair=<today's date> on the box."
+                    "Forget this FLTR appliance? This phone stops managing FLTR until you scan its pairing code again. FLTR keeps all of its " +
+                        "settings. To unpair every phone, set FLTR_ARGS=-unpair=<today's date> on the appliance."
                 )
             },
             confirmButton = {
@@ -204,6 +204,7 @@ private fun StatusCard(status: FltrStatus, router: String?, onChange: () -> Unit
             else "Traffic passes unfiltered (fail-open)",
             warn = !status.failClosed,
         )
+        Fact("Version", status.version?.let { "FLTR $it" } ?: "Before 0.2.25: update FLTR")
         router?.let { Fact("Your router", it) }
         Fact("Running for", formatDuration(status.uptimeSeconds))
         parseTime(status.nextReset)?.let { Fact("Daily time resets", formatClock(it)) }
@@ -569,7 +570,7 @@ private fun ConnectionCard(pairing: Pairing, onForget: () -> Unit) {
         ) {
             Icon(Icons.Rounded.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
-            Text("Forget this box")
+            Text("Forget this appliance")
         }
     }
 }

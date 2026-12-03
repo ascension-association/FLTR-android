@@ -55,6 +55,7 @@ class FltrApiTest {
         )
         val status = api().status()
         assertEquals("queue", status.mode)
+        assertEquals(null, status.version) // a box from before 0.2.25
         assertEquals(listOf("YouTube"), status.protocols)
         assertEquals("2026-10-13T06:00:00Z", parseTime(status.nextReset).toString())
 

@@ -19,13 +19,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
 /** Why a call to FLTR failed, in terms the UI can act on. */
 sealed class ApiException(message: String, cause: Throwable? = null) : Exception(message, cause) {
     /** No connection at all: off the home network, or the box is down. */
-    class Unreachable(cause: Throwable?) : ApiException("Can't reach your FLTR box.", cause)
+    class Unreachable(cause: Throwable?) : ApiException("Can't reach your FLTR appliance.", cause)
 
     /** 403, or a connection FLTR closed before TLS: not on the home network. */
     class NotHome(cause: Throwable? = null) : ApiException("FLTR only answers on your home network.", cause)
 
     /** The server's key doesn't match the pin: some other device has this address. */
-    class WrongBox(cause: Throwable?) : ApiException("The device at this address isn't your FLTR box.", cause)
+    class WrongBox(cause: Throwable?) : ApiException("The device at this address isn't your FLTR appliance.", cause)
 
     /** 401: the token was replaced with -unpair. */
     class Unauthorized : ApiException("This phone is no longer paired with FLTR.")
@@ -37,7 +37,7 @@ sealed class ApiException(message: String, cause: Throwable? = null) : Exception
     )
 
     /** 409 from POST /pair: another app paired first, so only the QR code works now. */
-    class AlreadyPaired : ApiException("Your FLTR box is already paired with another phone.")
+    class AlreadyPaired : ApiException("Your FLTR appliance is already paired with another phone.")
 
     /** 409 from POST /requests/{id}: someone already answered it. */
     class AlreadyDecided : ApiException("That request was already answered, maybe on another phone.")

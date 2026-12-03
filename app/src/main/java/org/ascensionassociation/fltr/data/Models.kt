@@ -11,6 +11,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class FltrStatus(
+    /** The appliance's fltr release, e.g. "0.2.25"; null before 0.2.25. */
+    val version: String? = null,
     val mode: String = "",
     @SerialName("fail_closed") val failClosed: Boolean = true,
     val protocols: List<String> = emptyList(),

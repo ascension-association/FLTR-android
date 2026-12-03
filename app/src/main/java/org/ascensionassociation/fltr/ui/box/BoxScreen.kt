@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
@@ -36,6 +37,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +66,7 @@ import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.Pairing
 import org.ascensionassociation.fltr.data.Protection
 import org.ascensionassociation.fltr.alerts.AlertPrefs
+import org.ascensionassociation.fltr.ui.theme.ThemePrefs
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.HomeState
@@ -150,6 +155,7 @@ fun BoxScreen(
                 item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
             }
             item { NotificationsCard() }
+            item { AppearanceCard() }
             item { ConnectionCard(pairing, onForget = { confirmForget = true }) }
             item { AboutCard() }
         }
@@ -547,6 +553,36 @@ private fun NotificationsCard() {
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 6.dp),
             )
+        }
+    }
+}
+
+/** Light or dark, or System to follow the phone's setting. */
+@Composable
+private fun AppearanceCard() {
+    val context = LocalContext.current
+    val prefs = remember { ThemePrefs.get(context) }
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Appearance", style = MaterialTheme.typography.titleMedium)
+        }
+        Text(
+            "System follows your phone's setting, and is dark if your phone doesn't have one.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+        )
+        val choices = listOf(null to "System", false to "Light", true to "Dark")
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            choices.forEachIndexed { i, (dark, label) ->
+                SegmentedButton(
+                    selected = prefs.dark == dark,
+                    onClick = { prefs.choose(context, dark) },
+                    shape = SegmentedButtonDefaults.itemShape(i, choices.size),
+                ) { Text(label) }
+            }
         }
     }
 }

@@ -1,9 +1,11 @@
 package org.ascensionassociation.fltr
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -20,6 +22,7 @@ import org.ascensionassociation.fltr.ui.FltrViewModel
 import org.ascensionassociation.fltr.ui.lock.AppLock
 import org.ascensionassociation.fltr.ui.lock.LockScreen
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
+import org.ascensionassociation.fltr.ui.theme.isDarkTheme
 
 // A FragmentActivity, which the fingerprint prompt needs.
 class MainActivity : FragmentActivity() {
@@ -48,7 +51,14 @@ class MainActivity : FragmentActivity() {
             handleOpenActivity(intent)
         }
         setContent {
-            FltrTheme {
+            val dark = isDarkTheme()
+            // Status and navigation bar icons to match the app's theme, not just the phone's.
+            LaunchedEffect(dark) {
+                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+                else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            FltrTheme(darkTheme = dark) {
                 if (locked) {
                     LaunchedEffect(lockCount) { unlock() }
                     LockScreen(lockError, canUnlock = canUnlock, onUnlock = ::unlock, onSetUpLock = ::openSecuritySettings)

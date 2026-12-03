@@ -1,6 +1,5 @@
 package org.ascensionassociation.fltr.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -213,13 +212,21 @@ private val FltrShapes = Shapes(
 )
 
 @Composable
-fun FltrTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun FltrTheme(darkTheme: Boolean = isDarkTheme(), content: @Composable () -> Unit) {
     val scheme: ColorScheme = if (darkTheme) DarkColors else LightColors
     androidx.compose.runtime.CompositionLocalProvider(
         LocalFltrColors provides if (darkTheme) DarkExtra else LightExtra,
     ) {
         MaterialTheme(colorScheme = scheme, typography = FltrTypography, shapes = FltrShapes, content = content)
     }
+}
+
+/** Dark or light: the parent's choice (ThemePrefs), else the phone's, else dark. */
+@Composable
+fun isDarkTheme(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = androidx.compose.runtime.remember { ThemePrefs.get(context) }
+    return prefs.dark ?: ThemePrefs.systemDark(androidx.compose.ui.platform.LocalConfiguration.current.uiMode)
 }
 
 object FltrTheme {

@@ -25,6 +25,8 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -73,6 +75,7 @@ import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatDuration
 import org.ascensionassociation.fltr.util.formatRelative
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoxScreen(
     state: HomeState,
@@ -92,47 +95,54 @@ fun BoxScreen(
     LaunchedEffect(Unit) { onLoadAllowlist() }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
-    LazyColumn(
-        Modifier.fillMaxSize().padding(contentPadding),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    // Pull down to load the appliance's status again (e.g. its version after an update).
+    PullToRefreshBox(
+        isRefreshing = state.refreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize().padding(contentPadding),
     ) {
-        state.problem?.let { problem ->
-            item { ProblemBanner(problem, onRetry = onRefresh, onPairAgain = onPairAgain) }
-        }
-        item {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Astronaut(Modifier.widthIn(max = 160.dp).fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Text("Your FLTR appliance", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    pairing.displayHost,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                state.lastUpdated?.let {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            state.problem?.let { problem ->
+                item { ProblemBanner(problem, onRetry = onRefresh, onPairAgain = onPairAgain) }
+            }
+            item {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Astronaut(Modifier.widthIn(max = 160.dp).fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Text("Your FLTR appliance", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "Updated ${formatRelative(it, Instant.now())}",
-                        style = MaterialTheme.typography.labelMedium,
+                        pairing.displayHost,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    state.lastUpdated?.let {
+                        Text(
+                            "Updated ${formatRelative(it, Instant.now())}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
+            state.status?.let { status ->
+                // The router isn't listed with the devices; its address is here for reference.
+                val router = state.devices.firstOrNull { it.router }?.ip
+                status.protection?.ipv6?.let { offer -> item { Ipv6Card(offer, state.devices, router) } }
+                item { StatusCard(status, router, onChange = { onLoadProtocols(); choosing = true }) }
+            }
+            state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
+            state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
+            state.status?.takeIf { it.timezone != null }?.let { status ->
+                item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
+            }
+            item { NotificationsCard() }
+            item { ConnectionCard(pairing, onForget = { confirmForget = true }) }
+            item { AboutCard() }
         }
-        state.status?.let { status ->
-            // The router isn't listed with the devices; its address is here for reference.
-            val router = state.devices.firstOrNull { it.router }?.ip
-            status.protection?.ipv6?.let { offer -> item { Ipv6Card(offer, state.devices, router) } }
-            item { StatusCard(status, router, onChange = { onLoadProtocols(); choosing = true }) }
-        }
-        state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
-        state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
-        state.status?.takeIf { it.timezone != null }?.let { status ->
-            item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
-        }
-        item { NotificationsCard() }
-        item { ConnectionCard(pairing, onForget = { confirmForget = true }) }
-        item { AboutCard() }
     }
 
     if (choosing) {
@@ -204,7 +214,7 @@ private fun StatusCard(status: FltrStatus, router: String?, onChange: () -> Unit
             else "Traffic passes unfiltered (fail-open)",
             warn = !status.failClosed,
         )
-        Fact("Version", status.version?.let { "FLTR $it" } ?: "Before 0.2.25: update FLTR")
+        Fact("Version", status.version?.let { "FLTR $it" } ?: "Older than 0.2.25. FLTR updates itself within a few minutes.")
         router?.let { Fact("Your router", it) }
         Fact("Running for", formatDuration(status.uptimeSeconds))
         parseTime(status.nextReset)?.let { Fact("Daily time resets", formatClock(it)) }

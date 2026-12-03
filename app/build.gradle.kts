@@ -14,8 +14,8 @@ android {
         // Stay on 36 until Android 17's local network permission has been
         // tested against a real FLTR box: the app only talks to the LAN.
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.2.19"
+        versionCode = 22
+        versionName = "0.2.20"
     }
 
     // Release signing comes from Gradle properties kept outside the repo

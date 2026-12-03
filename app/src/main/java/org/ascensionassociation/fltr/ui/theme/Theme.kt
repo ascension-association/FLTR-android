@@ -32,43 +32,44 @@ object Brand {
 }
 
 // ---- Theme 03, "Soft Relief" -----------------------------------------------
-// Neumorphism, kept accessible. In light mode cards share the canvas colour and
+// Neumorphism, kept accessible. Light mode is a mid grey-blue rather than
+// near white, with a soft (not pure white) highlight, so it isn't glaring. In light mode cards share the canvas colour and
 // are pressed out of it by a paired highlight and shadow. In dark mode the
 // shadows go: a faint top highlight and one step of elevation do the job.
 // Violet for everyday actions, a violet-to-pink ring for time left, apricot
 // for running low, red for paused or out of time.
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF6440D6),
+    primary = Color(0xFF5D3ACB),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCD5F7),
+    primaryContainer = Color(0xFFD2CAF0),
     onPrimaryContainer = Color(0xFF230F66),
-    secondary = Color(0xFF13805E),
+    secondary = Color(0xFF0C6E50),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD5E9E1),
+    secondaryContainer = Color(0xFFCBE0D8),
     onSecondaryContainer = Color(0xFF00382A),
-    tertiary = Color(0xFFBC323D),
+    tertiary = Color(0xFFA82A35),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFF3DADD),
+    tertiaryContainer = Color(0xFFEBD0D4),
     onTertiaryContainer = Color(0xFF5C0E14),
-    error = Color(0xFFBC323D),
+    error = Color(0xFFA82A35),
     onError = Color.White,
-    errorContainer = Color(0xFFF3DADD),
+    errorContainer = Color(0xFFEBD0D4),
     onErrorContainer = Color(0xFF5C0E14),
-    background = Color(0xFFE7EAF0),
+    background = Color(0xFFD9DEE6),
     onBackground = Color(0xFF20232E),
-    surface = Color(0xFFE7EAF0),
+    surface = Color(0xFFD9DEE6),
     onSurface = Color(0xFF20232E),
-    surfaceVariant = Color(0xFFDCE0E8),
-    onSurfaceVariant = Color(0xFF555B6D),
+    surfaceVariant = Color(0xFFCFD5DF),
+    onSurfaceVariant = Color(0xFF4C5265),
     // Cards are the canvas colour: the relief shadows separate them.
-    surfaceContainerLowest = Color(0xFFE7EAF0),
-    surfaceContainerLow = Color(0xFFE2E6ED),
-    surfaceContainer = Color(0xFFDFE3EA),
-    surfaceContainerHigh = Color(0xFFDCE0E8),
-    surfaceContainerHighest = Color(0xFFD3D8E2),
-    outline = Color(0xFF7A8094),
-    outlineVariant = Color(0xFFD3D7E0),
+    surfaceContainerLowest = Color(0xFFD9DEE6),
+    surfaceContainerLow = Color(0xFFD5DAE3),
+    surfaceContainer = Color(0xFFD2D8E1),
+    surfaceContainerHigh = Color(0xFFCFD5DF),
+    surfaceContainerHighest = Color(0xFFC7CDD8),
+    outline = Color(0xFF6E7488),
+    outlineVariant = Color(0xFFC6CCD7),
 )
 
 // Dark: lighter means closer, so cards (surfaceContainerLowest, which the app
@@ -130,13 +131,13 @@ data class FltrColors(
 )
 
 private val LightExtra = FltrColors(
-    good = Color(0xFF13805E),
-    goodContainer = Color(0xFFD5E9E1),
-    warn = Color(0xFFA9500A),
-    warnContainer = Color(0xFFF6E2D6),
+    good = Color(0xFF0C6E50),
+    goodContainer = Color(0xFFCBE0D8),
+    warn = Color(0xFF944506),
+    warnContainer = Color(0xFFEED7CA),
     onWarnContainer = Color(0xFF4A1E04),
     cardShadow = 2.dp,
-    relief = Relief(highlight = Color.White, shade = Color(0xFFC5CAD5), offset = 5.dp, blur = 12.dp),
+    relief = Relief(highlight = Color(0xFFEEF1F5), shade = Color(0xFFB8BFCC), offset = 5.dp, blur = 12.dp),
     cardEdge = null,
     ringGradient = listOf(Color(0xFF7A55F0), Color(0xFFD84FB4)),
     avatars = listOf(

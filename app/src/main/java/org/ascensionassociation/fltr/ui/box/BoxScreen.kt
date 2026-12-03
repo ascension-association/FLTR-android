@@ -24,6 +24,10 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -126,10 +130,17 @@ fun BoxScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     // FLTR 0.2.26 and later report their version.
-                    state.status?.let { status ->
+                    val appliance = state.status?.let { it.version ?: "older than 0.2.26" }
+                    Text(
+                        listOfNotNull(appliance?.let { "Appliance $it" }, "App ${BuildConfig.VERSION_NAME}").joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (state.status != null && state.status.version == null) {
                         Text(
-                            status.version?.let { "FLTR $it" } ?: "Older than FLTR 0.2.26. It updates itself within a few minutes.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            "The appliance updates itself within a few minutes.",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
@@ -147,8 +158,10 @@ fun BoxScreen(
                 // The router isn't listed with the devices; its address is here for reference.
                 val router = state.devices.firstOrNull { it.router }?.ip
                 status.protection?.ipv6?.let { offer -> item { Ipv6Card(offer, state.devices, router) } }
-                item { StatusCard(status, router, onChange = { onLoadProtocols(); choosing = true }) }
+                item { ScreenTimeCard(status, onChange = { onLoadProtocols(); choosing = true }) }
+                item { StatusCard(status, router) }
             }
+            item { HouseholdPageCard() }
             state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
             state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
             state.status?.takeIf { it.timezone != null }?.let { status ->
@@ -193,62 +206,50 @@ fun BoxScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatusCard(status: FltrStatus, router: String?, onChange: () -> Unit) {
-    val extra = FltrTheme.colors
+private fun StatusCard(status: FltrStatus, router: String?) {
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Protection", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         status.protection?.let { prot ->
-            Fact(
-                "Network",
-                when (prot.state) {
-                    Protection.STATE_STEERING -> "Steers every device's traffic through FLTR"
-                    Protection.STATE_BRIDGE -> "Sits between your router and your devices"
-                    else -> prot.message.ifEmpty { prot.state }
-                },
-                warn = prot.unprotected,
-            )
+            // Only when it's bad news: protected is the normal case.
+            if (prot.unprotected) {
+                Text(
+                    prot.message.ifEmpty { "FLTR isn't protecting your home network." },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = FltrTheme.colors.warn,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
             Fact("Devices active", "${prot.devicesActive} in the last 15 minutes")
-            Fact(
-                "Household page",
-                "http://my.fltr.us: anyone at home can see what FLTR does for their device, and ask you to unblock a site or for more time",
-            )
         }
-        Fact(
-            "Filtering",
-            when (status.mode) {
-                "queue" -> "Inline: blocked traffic never gets through"
-                "log" -> "Passive: the first packet may slip through"
-                else -> status.mode.ifEmpty { "Unknown" }
-            },
-        )
-        Fact(
-            "If FLTR stops",
-            if (status.failClosed) "New connections wait until it's back (safest)"
-            else "Traffic passes unfiltered (fail-open)",
-            warn = !status.failClosed,
-        )
         router?.let { Fact("Your router", it) }
         Fact("Running for", formatDuration(status.uptimeSeconds))
         parseTime(status.nextReset)?.let { Fact("Daily time resets", formatClock(it)) }
-        Fact(
-            "Rules",
-            listOf("ip" to "IP", "mac" to "MAC", "ja4" to "app fingerprint")
-                .mapNotNull { (k, label) -> status.rules[k]?.takeIf { it > 0 }?.let { "$it $label" } }
-                .joinToString(", ")
-                .ifEmpty { "None" },
-        )
-        Spacer(Modifier.height(10.dp))
+    }
+}
+
+/**
+ * The apps and categories whose time counts toward each person's daily
+ * time (the box's protocol list). Anything else isn't counted or limited.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScreenTimeCard(status: FltrStatus, onChange: () -> Unit) {
+    val extra = FltrTheme.colors
+    StickerCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("What FLTR manages", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            TextButton(shape = MaterialTheme.shapes.small, onClick = onChange) {
-                Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                Text("Change")
-            }
+            Icon(Icons.Rounded.HourglassTop, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Screen time categories", style = MaterialTheme.typography.titleMedium)
         }
+        Text(
+            "Only time on these counts toward each person's daily time, and only these are blocked when it runs out. " +
+                "Anything not listed, gaming for example if it isn't here, isn't counted or limited.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             status.protocols.forEach {
                 Pill(
@@ -258,21 +259,38 @@ private fun StatusCard(status: FltrStatus, router: String?, onChange: () -> Unit
                 )
             }
         }
-        if (status.events.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            Text("Recent changes", style = MaterialTheme.typography.titleSmall)
-            status.events.take(5).forEach { e ->
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    ProtectionAlerts.title(e) + (parseTime(e.time)?.let { " · " + formatRelative(it) } ?: ""),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (e.warning) FltrTheme.colors.warn else MaterialTheme.colorScheme.onSurface,
-                )
-                Text(e.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        Button(shape = MaterialTheme.shapes.small, onClick = onChange, modifier = Modifier.padding(top = 12.dp)) {
+            Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("Change categories")
         }
     }
 }
+
+/** FLTR's page for everyone at home, which opens in the browser (on the home network). */
+@Composable
+private fun HouseholdPageCard() {
+    val uri = LocalUriHandler.current
+    StickerCard(Modifier.fillMaxWidth(), onClick = { runCatching { uri.openUri(HOUSEHOLD_PAGE) } }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Household page", style = MaterialTheme.typography.titleMedium)
+                Text("my.fltr.us", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "Open", tint = MaterialTheme.colorScheme.primary)
+        }
+        Text(
+            "Anyone at home can open it to see what FLTR does for their device, and ask you to unblock a site or for more time.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+private const val HOUSEHOLD_PAGE = "http://my.fltr.us"
 
 /**
  * Sign-in for new devices: phones, tablets and laptops with a private Wi-Fi
@@ -388,8 +406,8 @@ private fun AllowedSitesCard(
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Allowed sites", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Never blocked by FLTR's site lists, on any device. Adult content, malware, phishing, spyware, " +
-                "VPNs and filter bypasses always stay blocked, and this doesn't change the time FLTR manages.",
+            "Never blocked by FLTR's site lists, on any device.\n\nNote: adult content, malware, and protection bypass " +
+                "methods are always blocked - adding them to this list will have no effect.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -538,12 +556,6 @@ private fun NotificationsCard() {
             Spacer(Modifier.size(12.dp))
             Text("Notifications", style = MaterialTheme.typography.titleMedium)
         }
-        Text(
-            "FLTR checks about every 15 minutes while your phone is on your home Wi-Fi.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-        )
         Toggle("Blocks and settings changes", "When FLTR blocks something, or someone changes what it blocks", prefs.blocks, prefs::turnBlocks)
         Toggle("Protection and requests", "When protection stops or changes, or someone asks you for something", prefs.protection, prefs::turnProtection)
         if (!ProtectionAlerts.allowed(context)) {
@@ -605,7 +617,7 @@ private fun Toggle(title: String, detail: String, checked: Boolean, onChange: (B
 @Composable
 private fun ConnectionCard(pairing: Pairing, onForget: () -> Unit) {
     StickerCard(Modifier.fillMaxWidth()) {
-        Text("Connection", style = MaterialTheme.typography.titleMedium)
+        Text("Pairing", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Fact("Address", pairing.url)
         Text("Certificate pin", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -635,8 +647,8 @@ private fun AboutCard() {
     Column {
         SectionTitle("About")
         Text(
-            "FLTR ${BuildConfig.VERSION_NAME}. Artwork by Catalyst Vibes. Nunito typeface by the Nunito Project " +
-                "Authors (SIL Open Font License).",
+            "© ${java.time.Year.now().value} Ascension Association. Artwork by Catalyst Vibes. Nunito typeface by the " +
+                "Nunito Project Authors (SIL Open Font License).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

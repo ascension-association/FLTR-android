@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Window colours match the "Soft Relief" theme (ui/theme/Theme.kt). -->
-    <color name="canvas">#FFE7EAF0</color>
+    <color name="canvas">#FFD9DEE6</color>
     <color name="canvas_night">#FF1D1E26</color>
     <!-- Behind the astronaut artwork: launcher icon and light splash screen. Brand.Backdrop in Compose. -->
     <color name="brand_backdrop">#FFDDE3EE</color>

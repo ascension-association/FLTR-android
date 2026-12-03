@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -114,11 +115,18 @@ fun ActivityScreen(
             }
             if (shown.any { it.canAllow }) {
                 item {
-                    Text(
-                        "Tap a blocked site to allow it on every device.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.TouchApp, contentDescription = null)
+                            Spacer(Modifier.size(12.dp))
+                            Text("Tap a blocked site to allow it on every device.", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
                 }
             }
             byDay.forEach { (day, entries) ->

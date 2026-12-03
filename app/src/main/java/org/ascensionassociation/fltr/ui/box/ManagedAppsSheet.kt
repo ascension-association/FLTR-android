@@ -52,10 +52,10 @@ fun ManagedAppsSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-            Text("What FLTR manages", style = MaterialTheme.typography.titleLarge)
+            Text("Screen time categories", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Time on these counts toward each person's daily time. Once it runs out they're blocked, " +
-                    "and for anyone with no daily time they're always blocked.",
+                "Only time on these counts toward each person's daily time. Once it runs out they're blocked, " +
+                    "and for anyone with no daily time they're always blocked. Anything not chosen isn't counted or limited.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),

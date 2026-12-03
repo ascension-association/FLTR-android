@@ -102,7 +102,7 @@ fun DevicesScreen(
             }
             item {
                 Text(
-                    "Devices FLTR has seen in the last 30 days. Tap one to name it or choose who it belongs to.",
+                    "Devices FLTR has seen in the last 30 days.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 4.dp),

@@ -386,7 +386,7 @@ class FltrViewModel(
         val status = api.status()
         _home.update { it.copy(protocols = saved, status = status) }
         onDone()
-        _messages.send(if (list == null) "FLTR manages its default apps again" else "Saved what FLTR manages")
+        _messages.send(if (list == null) "Screen time categories are back to FLTR's default" else "Saved screen time categories")
     }
 
     /**

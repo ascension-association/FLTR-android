@@ -221,7 +221,6 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onAddPerson = { vm.refreshDevices(); addPerson = true },
                     onPause = vm::setPaused,
                     onExtra = vm::addExtra,
-                    onDismissEvents = vm::dismissEvents,
                     onDecide = vm::decide,
                     onOpenAlerts = {
                         nav.navigate(Tab.Activity.route) {
@@ -253,7 +252,10 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 val newest = remember(state.blocks, state.status?.events) {
                     org.ascensionassociation.fltr.ui.activity.alertFeed(state.blocks, state.status?.events.orEmpty()).firstOrNull()?.time
                 }
-                LaunchedEffect(newest) { newest?.let { AlertPrefs.get(context).markAlertsSeen(it) } }
+                LaunchedEffect(newest) {
+                    newest?.let { AlertPrefs.get(context).markAlertsSeen(it) }
+                    vm.dismissEvents() // shown here: no longer pinned on the Family tab
+                }
                 LaunchedEffect(Unit) { vm.refreshBlocks() }
                 ActivityScreen(
                     state = state,

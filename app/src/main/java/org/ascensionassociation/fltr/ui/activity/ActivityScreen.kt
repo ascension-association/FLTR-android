@@ -189,7 +189,9 @@ private fun AllowSiteDialog(entry: BlockEntry, onAllow: (String) -> Unit, onDism
 @Composable
 fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null) {
     val extra = FltrTheme.colors
-    val (icon, tint, why) = when (entry.reason) {
+    val (icon, tint, why) = when {
+        entry.routine -> Triple(Icons.Rounded.Public, MaterialTheme.colorScheme.outline, "Routine: a device checking for encrypted DNS by itself")
+        else -> when (entry.reason) {
         BlockEntry.REASON_CHANGE -> Triple(Icons.Rounded.Tune, extra.warn, "Settings changed")
         BlockEntry.REASON_BEDTIME -> Triple(Icons.Rounded.Bedtime, MaterialTheme.colorScheme.primary, "Tried to go online at bedtime")
         BlockEntry.REASON_ALLOWED ->
@@ -199,6 +201,7 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null
         BlockEntry.REASON_BLOCKLIST ->
             Triple(Icons.Rounded.Public, MaterialTheme.colorScheme.tertiary, entry.list?.let { "On $it" } ?: "On a block list")
         else -> Triple(Icons.Rounded.Block, MaterialTheme.colorScheme.tertiary, "Always blocked")
+        }
     }
     val who = entry.user?.let(::displayName) ?: entry.clientLabel ?: entry.client
     Row(

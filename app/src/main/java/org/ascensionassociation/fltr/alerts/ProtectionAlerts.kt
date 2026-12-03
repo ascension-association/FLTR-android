@@ -190,7 +190,7 @@ class ProtectionCheckService : JobService() {
                         prefs.blocksSince = Instant.now() // start from now: old blocks aren't news
                     } else {
                         // Oldest first; lookups a parent allowed are kept for the record, not news.
-                        val new = api.blocks(since = since, limit = 100).filter { !it.allowed }
+                        val new = api.blocks(since = since, limit = 100).filter { !it.allowed && !it.routine }
                         new.mapNotNull { parseTime(it.time) }.maxOrNull()?.let { prefs.blocksSince = it }
                         ProtectionAlerts.notifyBlocks(app, new)
                     }

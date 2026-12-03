@@ -66,6 +66,7 @@ import org.ascensionassociation.fltr.ui.components.TimeRing
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatClock
+import org.ascensionassociation.fltr.ui.activity.AlertItem
 import org.ascensionassociation.fltr.ui.activity.AlertsCard
 import org.ascensionassociation.fltr.ui.activity.alertFeed
 import org.ascensionassociation.fltr.util.formatDuration
@@ -87,19 +88,23 @@ fun FamilyScreen(
     onAddPerson: () -> Unit,
     onPause: (FltrUser, Boolean) -> Unit,
     onExtra: (FltrUser, Long) -> Unit,
-    onDismissEvents: () -> Unit = {},
     onDecide: (FltrRequest, String, Instant?) -> Unit = { _, _, _ -> },
     onOpenAlerts: () -> Unit = {},
 ) {
-    // The newest two, under what needs an answer; "What changed" already shows unseen events.
-    val unseen = state.newEvents.map { it.id }.toSet()
-    val feed = alertFeed(state.blocks, state.status?.events.orEmpty().filter { it.id !in unseen })
+    // One Alerts card: important protection events not seen yet (not protected,
+    // offline, IPv6, wrong PINs) are pinned on top until the full list is opened,
+    // then the newest two others. Routine blocks (a device checking for
+    // encrypted DNS by itself) aren't alerts.
+    val feed = alertFeed(state.blocks.filterNot { it.routine }, state.status?.events.orEmpty())
+    val important = state.newEvents.filter { it.warning }.map { it.id }.toSet()
     val context = LocalContext.current
     val prefs = remember { AlertPrefs.get(context) }
     // Swiped-away ones stay off here (not off the Activity tab), and older ones don't move up in their place.
     val clearedBefore = prefs.homeClearedBefore
     val cleared = prefs.homeCleared.toSet()
-    val alerts = feed.filter { a -> a.stableKey !in cleared && (clearedBefore == null || a.time?.isBefore(clearedBefore) == false) }.take(2)
+    val pinned = feed.filter { it is AlertItem.Event && it.event.id in important && it.stableKey !in cleared }
+    val newest = feed.filter { a -> a !in pinned && a.stableKey !in cleared && (clearedBefore == null || a.time?.isBefore(clearedBefore) == false) }.take(2)
+    val alerts = pinned + newest
     val seenAt = prefs.alertsSeenAt
     // The first time, everything so far counts as read: only news is unread.
     LaunchedEffect(seenAt) {
@@ -122,15 +127,12 @@ fun FamilyScreen(
             if (state.pendingRequests.isNotEmpty()) {
                 item { RequestsCard(state.pendingRequests, onDecide) }
             }
-            if (state.newEvents.isNotEmpty()) {
-                item { EventsCard(state.newEvents, onDismiss = onDismissEvents) }
-            }
             if (alerts.isNotEmpty()) {
                 item { AlertsCard(
                         alerts,
                         unread = unreadCount,
                         onOpen = onOpenAlerts,
-                        onClear = { prefs.clearFromHome(it.stableKey, alerts.mapNotNull { a -> a.time }.minOrNull()) },
+                        onClear = { prefs.clearFromHome(it.stableKey, newest.mapNotNull { a -> a.time }.minOrNull()) },
                     ) }
             }
             if (state.loaded && state.users.isEmpty()) {
@@ -284,37 +286,6 @@ private fun guestStays(now: java.time.ZonedDateTime = java.time.ZonedDateTime.no
         // FLTR allows up to 7 days from now; a minute less leaves room for the clock.
         "For a week" to now.plusDays(7).minusMinutes(1).toInstant(),
     )
-}
-
-/** What changed with FLTR's protection since the parent last looked. */
-@Composable
-private fun EventsCard(events: List<ProtectionEvent>, onDismiss: () -> Unit) {
-    val extra = FltrTheme.colors
-    val warn = events.any { it.warning }
-    StickerCard(
-        Modifier.fillMaxWidth(),
-        color = if (warn) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (warn) Icons.Rounded.Warning else Icons.Rounded.Info,
-                contentDescription = null,
-                tint = if (warn) extra.warn else MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.width(10.dp))
-            Text("What changed", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        }
-        events.take(5).forEach { e ->
-            Spacer(Modifier.height(10.dp))
-            Text(ProtectionAlerts.title(e), style = MaterialTheme.typography.titleSmall)
-            Text(
-                listOfNotNull(e.message, parseTime(e.time)?.let { formatRelative(it) }).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Got it") }
-    }
 }
 
 @Composable

@@ -253,6 +253,11 @@ data class BlockEntry(
     val change: String? = null,
     /** For [REASON_CHANGE]: how, in words, e.g. "allowed school.example on every device". */
     val detail: String? = null,
+    /**
+     * Nobody asked for it: a device checking for an encrypted DNS resolver by
+     * itself. Blocked on purpose and kept in Activity, but not an alert.
+     */
+    val routine: Boolean = false,
 ) {
     /** Not a block: a parent changed what FLTR blocks, from the phone at [client]. */
     val isChange: Boolean get() = reason == REASON_CHANGE

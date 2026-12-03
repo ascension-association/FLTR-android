@@ -69,6 +69,7 @@ import org.ascensionassociation.fltr.util.formatClock
 import org.ascensionassociation.fltr.ui.activity.AlertItem
 import org.ascensionassociation.fltr.ui.activity.AlertsCard
 import org.ascensionassociation.fltr.ui.activity.alertFeed
+import org.ascensionassociation.fltr.ui.activity.bedtimeAction
 import org.ascensionassociation.fltr.util.formatDuration
 import org.ascensionassociation.fltr.util.formatRelative
 import androidx.compose.ui.platform.LocalContext
@@ -133,6 +134,7 @@ fun FamilyScreen(
                         unread = unreadCount,
                         onOpen = onOpenAlerts,
                         onClear = { prefs.clearFromHome(it.stableKey, newest.mapNotNull { a -> a.time }.minOrNull()) },
+                        onSetBedtime = bedtimeAction(state.users, onOpenUser),
                     ) }
             }
             if (state.loaded && state.users.isEmpty()) {

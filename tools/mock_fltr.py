@@ -58,7 +58,9 @@ events = [
          message="Both of FLTR's ports are in use, but some devices are connected straight to your router (by cable or "
                  "its Wi-Fi). FLTR keeps protecting all of them, including any on its second port."),
     dict(id=4, time=iso(now() - timedelta(hours=15)), kind="night_activity",
-         message="Bob's iPad was busy online at 2:14 AM (48 MB in a minute). Want to set a bedtime?"),
+         message="Bob was online late at night for 1 hour 20 minutes, between 11:04 PM and 1:19 AM, on iPad.",
+         user="bob", minutes=80, devices=["iPad"],
+         **{"from": iso(now() - timedelta(hours=15)), "to": iso(now() - timedelta(hours=12, minutes=45))}),
 ]
 blocks = []
 for i, (u, ip, reason, h) in enumerate([

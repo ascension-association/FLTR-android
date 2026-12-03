@@ -48,6 +48,9 @@ object ProtectionAlerts {
 
     /** Extra on the notification's intent: open the Activity tab. */
     const val EXTRA_OPEN_ACTIVITY = "open_activity"
+
+    /** Extra on a late-night notification's intent: open this person's page. */
+    const val EXTRA_OPEN_USER = "open_user"
     private const val PERIOD_MILLIS = 15 * 60 * 1000L
 
     /** Starts the periodic check; scheduling it again just replaces it. */
@@ -79,27 +82,51 @@ object ProtectionAlerts {
                 description = "When FLTR stops protecting your home network, or how it protects it changes"
             }
         )
-        val open = PendingIntent.getActivity(
-            context, 0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        val mgr = NotificationManagerCompat.from(context)
+        for (e in events) if (!post(context, e, quietly = false)) return
+    }
+
+    /**
+     * Brings notifications still showing up to date with [events] the box
+     * updated since (a night online late grows as it goes on), without a
+     * sound or buzz. Dismissed ones stay dismissed.
+     */
+    fun refresh(context: Context, events: List<ProtectionEvent>) {
+        if (!allowed(context) || !AlertPrefs.get(context).protection) return
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val showing = nm.activeNotifications.associateBy { it.id }
         for (e in events) {
-            val n = NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle(title(e))
-                .setContentText(e.message)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(e.message))
-                .setPriority(if (e.warning) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
-                .setContentIntent(open)
-                .setAutoCancel(true)
-                .build()
-            try {
-                mgr.notify(e.id.hashCode(), n)
-            } catch (_: SecurityException) {
-                return // permission withdrawn meanwhile
-            }
+            val shown = showing[e.id.hashCode()] ?: continue
+            if (shown.notification.channelId != CHANNEL) continue
+            val text = shown.notification.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+            if (text != e.message && !post(context, e, quietly = true)) return
+        }
+    }
+
+    /** Posts [e]'s notification; false when the permission was withdrawn meanwhile. */
+    private fun post(context: Context, e: ProtectionEvent, quietly: Boolean): Boolean {
+        // A late-night alert opens the person's page, to set a bedtime.
+        val user = e.user?.takeIf { e.kind == ProtectionEvent.KIND_NIGHT }
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (user != null) intent.putExtra(EXTRA_OPEN_USER, user)
+        val open = PendingIntent.getActivity(
+            context, if (user != null) e.id.hashCode() else 0, intent,
+            PendingIntent.FLAG_IMMUTABLE or (if (user != null) PendingIntent.FLAG_UPDATE_CURRENT else 0),
+        )
+        val n = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(title(e))
+            .setContentText(e.message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(e.message))
+            .setPriority(if (e.warning) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(open)
+            .setOnlyAlertOnce(quietly)
+            .setAutoCancel(true)
+            .build()
+        return try {
+            NotificationManagerCompat.from(context).notify(e.id.hashCode(), n)
+            true
+        } catch (_: SecurityException) {
+            false
         }
     }
 
@@ -183,6 +210,7 @@ class ProtectionCheckService : JobService() {
                 val api = FltrApi(pairing)
                 val status = api.status()
                 ProtectionAlerts.notify(app, app.events.takeUnnotified(status.events))
+                ProtectionAlerts.refresh(app, status.events.filter { it.kind == ProtectionEvent.KIND_NIGHT })
                 val prefs = AlertPrefs.get(app)
                 if (prefs.blocks) {
                     val since = prefs.blocksSince

@@ -208,6 +208,13 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 vm.activityOpened()
             }
         }
+        val openUser by vm.openUser.collectAsStateWithLifecycle()
+        LaunchedEffect(openUser) {
+            openUser?.let { name ->
+                nav.navigate("user/$name") { launchSingleTop = true }
+                vm.userOpened()
+            }
+        }
 
         NavHost(nav, startDestination = Tab.Family.route) {
             composable(Tab.Family.route) {
@@ -264,6 +271,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onRefresh = refreshLists,
                     onPairAgain = vm::forgetBox,
                     onAllowSite = { vm.allowSite(it) },
+                    onOpenUser = { nav.navigate("user/$it") },
                 )
             }
             composable(Tab.Box.route) {

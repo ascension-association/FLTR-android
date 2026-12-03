@@ -95,6 +95,14 @@ data class ProtectionEvent(
     val to: String? = null,
     /** For [KIND_REQUEST]: the request it's about (GET /requests). */
     @SerialName("request_id") val requestId: String? = null,
+    /**
+     * For [KIND_NIGHT]: the person, how many minutes they were online
+     * between [from] and [to], and on which devices. The box keeps one such
+     * event per person per night and updates it as the night goes on.
+     */
+    val user: String? = null,
+    val minutes: Int = 0,
+    val devices: List<String> = emptyList(),
 ) {
     /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
     val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED

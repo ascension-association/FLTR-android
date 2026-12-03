@@ -108,9 +108,10 @@ class MainActivity : FragmentActivity() {
         handleOpenActivity(intent)
     }
 
-    /** A block notification opens the Activity tab. */
+    /** A block notification opens the Activity tab; a late-night one, the person's page. */
     private fun handleOpenActivity(intent: Intent?) {
         if (intent?.getBooleanExtra(ProtectionAlerts.EXTRA_OPEN_ACTIVITY, false) == true) vm.showActivity()
+        intent?.getStringExtra(ProtectionAlerts.EXTRA_OPEN_USER)?.let(vm::showUser)
     }
 
     /** fltr://pair?… from the system camera or another app. */

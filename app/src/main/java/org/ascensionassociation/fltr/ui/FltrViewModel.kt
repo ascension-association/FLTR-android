@@ -129,6 +129,14 @@ class FltrViewModel(
 
     fun activityOpened() { _openActivity.value = false }
 
+    private val _openUser = MutableStateFlow<String?>(null)
+    /** A notification asked to show a person's page; FltrApp goes there, then calls [userOpened]. */
+    val openUser: StateFlow<String?> = _openUser.asStateFlow()
+
+    fun showUser(name: String) { _openUser.value = name }
+
+    fun userOpened() { _openUser.value = null }
+
     private val _pairing = MutableStateFlow(credentials.load())
     val pairing: StateFlow<Pairing?> = _pairing.asStateFlow()
 

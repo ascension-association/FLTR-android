@@ -66,6 +66,7 @@ fun ActivityScreen(
     onRefresh: () -> Unit,
     onPairAgain: () -> Unit,
     onAllowSite: (domain: String) -> Unit,
+    onOpenUser: (String) -> Unit = {},
 ) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var allowing by remember { mutableStateOf<BlockEntry?>(null) }
@@ -126,7 +127,12 @@ fun ActivityScreen(
                     StickerCard(Modifier.fillMaxWidth()) {
                         entries.forEach { item ->
                             val e = (item as? AlertItem.Block)?.entry
-                            AlertRow(item, showUser = filter == null, onClick = if (e?.canAllow == true) ({ allowing = e }) else null)
+                            AlertRow(
+                                item,
+                                showUser = filter == null,
+                                onClick = if (e?.canAllow == true) ({ allowing = e }) else null,
+                                onSetBedtime = bedtimeAction(state.users, onOpenUser),
+                            )
                         }
                     }
                 }

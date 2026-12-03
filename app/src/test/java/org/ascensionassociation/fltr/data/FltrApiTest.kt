@@ -105,6 +105,12 @@ class FltrApiTest {
     }
 
     @Test
+    fun decodesTheVersion() = runTest {
+        server.enqueue(json("""{"version":"0.2.25","mode":"queue","fail_closed":true,"timezone":"America/Phoenix","timezone_source":"app"}"""))
+        assertEquals("0.2.25", api().status().version)
+    }
+
+    @Test
     fun decodesTheIpv6Offer() = runTest {
         server.enqueue(
             json(

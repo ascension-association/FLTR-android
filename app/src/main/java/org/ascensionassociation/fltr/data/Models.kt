@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class FltrStatus(
-    /** The appliance's fltr release, e.g. "0.2.25"; null before 0.2.25. */
+    /** The appliance's fltr release, e.g. "0.2.26"; null before 0.2.26 (0.2.24 and 0.2.25 shipped 0.2.23's binary). */
     val version: String? = null,
     val mode: String = "",
     @SerialName("fail_closed") val failClosed: Boolean = true,

@@ -55,7 +55,7 @@ class FltrApiTest {
         )
         val status = api().status()
         assertEquals("queue", status.mode)
-        assertEquals(null, status.version) // a box from before 0.2.25
+        assertEquals(null, status.version) // an appliance from before 0.2.26
         assertEquals(listOf("YouTube"), status.protocols)
         assertEquals("2026-10-13T06:00:00Z", parseTime(status.nextReset).toString())
 
@@ -106,8 +106,8 @@ class FltrApiTest {
 
     @Test
     fun decodesTheVersion() = runTest {
-        server.enqueue(json("""{"version":"0.2.25","mode":"queue","fail_closed":true,"timezone":"America/Phoenix","timezone_source":"app"}"""))
-        assertEquals("0.2.25", api().status().version)
+        server.enqueue(json("""{"version":"0.2.26","mode":"queue","fail_closed":true,"timezone":"America/Phoenix","timezone_source":"app"}"""))
+        assertEquals("0.2.26", api().status().version)
     }
 
     @Test

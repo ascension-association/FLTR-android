@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -119,6 +120,15 @@ fun BoxScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // FLTR 0.2.26 and later report their version.
+                    state.status?.let { status ->
+                        Text(
+                            status.version?.let { "FLTR $it" } ?: "Older than FLTR 0.2.26. It updates itself within a few minutes.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     state.lastUpdated?.let {
                         Text(
                             "Updated ${formatRelative(it, Instant.now())}",
@@ -214,7 +224,6 @@ private fun StatusCard(status: FltrStatus, router: String?, onChange: () -> Unit
             else "Traffic passes unfiltered (fail-open)",
             warn = !status.failClosed,
         )
-        Fact("Version", status.version?.let { "FLTR $it" } ?: "Older than 0.2.25. FLTR updates itself within a few minutes.")
         router?.let { Fact("Your router", it) }
         Fact("Running for", formatDuration(status.uptimeSeconds))
         parseTime(status.nextReset)?.let { Fact("Daily time resets", formatClock(it)) }

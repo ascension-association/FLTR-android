@@ -248,6 +248,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onPairAgain = vm::forgetBox,
                     onAssign = vm::assignDevice,
                     onRename = vm::renameDevice,
+                    onBlock = vm::setDeviceBlocked,
                     onSignOut = vm::signOut,
                     onExtend = vm::extendSession,
                     onAddPerson = { device, name -> addPersonDevice = device; addPersonDeviceName = name; addPerson = true },

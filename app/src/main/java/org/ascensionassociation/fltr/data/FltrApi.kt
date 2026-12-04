@@ -88,6 +88,10 @@ class FltrApi(
     suspend fun setName(type: String, value: String, name: String): NameBody =
         call("PUT", url("names"), json(NameBody.serializer(), NameBody(type, value, name)), NameBody.serializer())
 
+    /** Blocks the device with [mac] from the internet, or with false lets it back online. */
+    suspend fun setBlocked(mac: String, blocked: Boolean): BlockedBody =
+        call(if (blocked) "PUT" else "DELETE", url("blocked", mac), null, BlockedBody.serializer())
+
     /** Recent blocks, oldest first, as the API returns them. */
     suspend fun blocks(user: String? = null, since: Instant? = null, limit: Int = 200): List<BlockEntry> {
         val u = url("blocks").newBuilder().apply {

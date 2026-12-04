@@ -54,6 +54,8 @@ import org.ascensionassociation.fltr.data.FltrStatus
 import org.ascensionassociation.fltr.data.FltrRequest
 import org.ascensionassociation.fltr.data.FltrUser
 import org.ascensionassociation.fltr.data.ProtectionEvent
+import org.ascensionassociation.fltr.data.SeenDevice
+import org.ascensionassociation.fltr.data.description
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.ui.HomeState
@@ -126,7 +128,7 @@ fun FamilyScreen(
                 item { ProblemBanner(problem, onRetry = onRefresh, onPairAgain = onPairAgain) }
             }
             if (state.pendingRequests.isNotEmpty()) {
-                item { RequestsCard(state.pendingRequests, onDecide) }
+                item { RequestsCard(state.pendingRequests, state.devices, onDecide) }
             }
             if (alerts.isNotEmpty()) {
                 item { AlertsCard(
@@ -175,7 +177,7 @@ fun FamilyScreen(
 /** Requests from FLTR's page waiting for an answer. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, String, Instant?) -> Unit) {
+private fun RequestsCard(requests: List<FltrRequest>, devices: List<SeenDevice>, onDecide: (FltrRequest, String, Instant?) -> Unit) {
     val decide = { r: FltrRequest, d: String -> onDecide(r, d, null) }
     var lettingIn by remember { mutableStateOf<FltrRequest?>(null) }
     lettingIn?.let { r ->
@@ -195,9 +197,14 @@ private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, St
             Spacer(Modifier.height(12.dp))
             val who = r.user?.let(::displayName) ?: r.name ?: r.ip
             val guest = r.kind == FltrRequest.KIND_GUEST
+            val claim = r.kind == FltrRequest.KIND_DEVICE
+            // The device as the Devices tab names it, for "this is mine".
+            val device = r.mac?.let { m -> devices.firstOrNull { it.mac.equals(m, ignoreCase = true) } }
+            val owner = r.forUser?.let(::displayName) ?: "someone"
             Text(
                 when {
                     guest -> "${r.guest ?: "Someone"} wants to go online as a guest"
+                    claim -> "${device?.title ?: r.name ?: "A device"} says it's $owner's"
                     r.isSite -> "$who asks to unblock ${r.host ?: r.domain}"
                     else -> "$who asks for ${r.minutes} more minutes"
                 },
@@ -210,6 +217,7 @@ private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, St
                     r.list?.let { add("on $it") }
                     if (r.blocked > 1) add("blocked ${r.blocked} times today")
                 }
+                if (claim) device?.description?.takeIf { it.isNotEmpty() }?.let { add(it) }
                 if (r.user != null || guest) r.name?.takeIf { it != "No name yet" }?.let { add(it) }
                 parseTime(r.time)?.let { add(formatRelative(it)) }
             }.joinToString(" · ")
@@ -230,6 +238,8 @@ private fun RequestsCard(requests: List<FltrRequest>, onDecide: (FltrRequest, St
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (guest) {
                     FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { lettingIn = r }) { Text("Let in…") }
+                } else if (claim) {
+                    FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { decide(r, FltrRequest.DECISION_ALLOW) }) { Text("Yes, it's $owner's") }
                 } else if (r.isSite) {
                     FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { decide(r, FltrRequest.DECISION_ALLOW_HOUR) }) { Text("1 hour") }
                     FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { decide(r, FltrRequest.DECISION_ALLOW_TODAY) }) { Text("Today") }

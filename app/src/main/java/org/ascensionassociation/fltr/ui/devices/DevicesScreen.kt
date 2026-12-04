@@ -1,5 +1,28 @@
 package org.ascensionassociation.fltr.ui.devices
 
+import org.ascensionassociation.fltr.data.suggestedOwner
+import org.ascensionassociation.fltr.data.kind
+import org.ascensionassociation.fltr.data.description
+import org.ascensionassociation.fltr.data.DeviceKind
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.Watch
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.TabletAndroid
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.AlertDialog
 import java.time.Instant
@@ -83,9 +106,28 @@ fun DevicesScreen(
     onAddPerson: (body: DeviceBody, name: String?) -> Unit,
     onSignOut: (SignInSession) -> Unit = {},
     onExtend: (SignInSession, Instant) -> Unit = { _, _ -> },
+    onBlock: (SeenDevice, Boolean) -> Unit = { _, _ -> },
 ) {
     var assigning by remember { mutableStateOf<SeenDevice?>(null) }
+    var showOthers by rememberSaveable { mutableStateOf(false) }
+    var guideHidden by rememberSaveable { mutableStateOf(false) }
+    val now = Instant.now()
+    // Just connected first (that's the one a parent just switched on), then active, then most recent.
     val devices = state.devices.filterNot { it.router }
+        .sortedWith(compareByDescending<SeenDevice> { it.justConnected(now) }.thenByDescending { it.isActive })
+    val suggestions = devices.associateWith { it.suggestedOwner(state.users) }
+    // What needs a parent: waiting to sign in, blocked, or nobody's yet but just connected or likely someone's.
+    val attention = devices.filter {
+        it.held || it.blocked || (it.user == null && (it.justConnected(now) || suggestions[it] != null))
+    }
+    val byPerson = state.users.mapNotNull { u ->
+        devices.filter { it.user == u.name && it !in attention }.takeIf { it.isNotEmpty() }?.let { u to it }
+    }
+    val assigned = byPerson.flatMap { it.second }.toSet()
+    val others = devices.filter { it !in attention && it !in assigned }
+    val assign = { device: SeenDevice, user: FltrUser ->
+        onAssign(device, device.toBody(preferMac = device.mac != null), user.name, device.name.orEmpty())
+    }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -100,13 +142,8 @@ fun DevicesScreen(
             state.problem?.let { problem ->
                 item { ProblemBanner(problem, onRetry = onRefresh, onPairAgain = onPairAgain) }
             }
-            item {
-                Text(
-                    "Devices FLTR has seen in the last 30 days.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
+            if (!guideHidden && others.size + attention.count { it.user == null } > 0) {
+                item(key = "guide") { SetupGuide(hasPeople = state.users.isNotEmpty(), onHide = { guideHidden = true }) }
             }
             if (devices.isEmpty()) {
                 item {
@@ -116,9 +153,48 @@ fun DevicesScreen(
                     )
                 }
             }
-            // The router isn't anyone's device and has nothing to set: left out.
-            items(devices, key = { it.ip + (it.mac ?: "") }) { device ->
-                DeviceCard(device, state.session(device.session), onClick = { assigning = device })
+            if (attention.isNotEmpty()) {
+                item(key = "h-attention") { GroupTitle("Needs a look") }
+                items(attention, key = { "a" + it.ip + (it.mac ?: "") }) { device ->
+                    DeviceCard(
+                        device, state.session(device.session), now,
+                        suggestion = suggestions[device],
+                        onAccept = { u -> assign(device, u) },
+                        onClick = { assigning = device },
+                    )
+                }
+            }
+            byPerson.forEach { (user, list) ->
+                item(key = "h-" + user.name) { GroupTitle("${displayName(user.name)}'s devices") }
+                items(list, key = { "u" + it.ip + (it.mac ?: "") }) { device ->
+                    DeviceCard(device, state.session(device.session), now, onClick = { assigning = device })
+                }
+            }
+            if (others.isNotEmpty()) {
+                item(key = "h-others") {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { showOthers = !showOthers }.padding(top = 8.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Other household devices (${others.size})", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Not anyone's, so no screen time limits apply. That's fine for TVs, printers and grown-ups' devices.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            if (showOthers) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = if (showOthers) "Hide" else "Show",
+                        )
+                    }
+                }
+                if (showOthers) {
+                    items(others, key = { "o" + it.ip + (it.mac ?: "") }) { device ->
+                        DeviceCard(device, state.session(device.session), now, onClick = { assigning = device })
+                    }
+                }
             }
         }
     }
@@ -133,13 +209,67 @@ fun DevicesScreen(
             onAssign = { body, user, name -> assigning = null; onAssign(device, body, user, name) },
             onAddPerson = { body, name -> assigning = null; onAddPerson(body, name) },
             onRename = { name -> assigning = null; onRename(device, name) },
+            onBlock = { on -> assigning = null; onBlock(device, on) },
             onDismiss = { assigning = null },
         )
     }
 }
 
 @Composable
-private fun DeviceCard(device: SeenDevice, session: SignInSession?, onClick: () -> Unit) {
+private fun GroupTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+}
+
+/**
+ * How to tell which device is whose, for a family with many devices: only
+ * the children's need a person, and the devices can say whose they are.
+ */
+@Composable
+private fun SetupGuide(hasPeople: Boolean, onHide: () -> Unit) {
+    StickerCard(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer) {
+        Text("Find each child's devices", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Text(
+            (if (hasPeople) "" else "First add each child on the Family tab. ") +
+                "Only devices you give to someone get screen time limits; the rest can stay as they are. Two easy ways to find a device:",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(
+            "• On the child's phone or tablet, open my.fltr.us and tap “Is this your device?”. You'll get a request to confirm.\n" +
+                "• Or turn the device's Wi-Fi off and on: it shows up at the top as Just connected.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        TextButton(shape = MaterialTheme.shapes.small, onClick = onHide, modifier = Modifier.align(Alignment.End)) { Text("Got it") }
+    }
+}
+
+/** The icon for a kind of device. */
+fun DeviceKind.icon(): ImageVector = when (this) {
+    DeviceKind.Phone -> Icons.Rounded.Smartphone
+    DeviceKind.Tablet -> Icons.Rounded.TabletAndroid
+    DeviceKind.Computer -> Icons.Rounded.Computer
+    DeviceKind.Tv -> Icons.Rounded.Tv
+    DeviceKind.Console -> Icons.Rounded.SportsEsports
+    DeviceKind.Speaker -> Icons.Rounded.Speaker
+    DeviceKind.Watch -> Icons.Rounded.Watch
+    DeviceKind.Printer -> Icons.Rounded.Print
+    DeviceKind.Camera -> Icons.Rounded.Videocam
+    DeviceKind.SmartHome -> Icons.Rounded.Lightbulb
+    DeviceKind.Unknown -> Icons.Rounded.Devices
+}
+
+@Composable
+private fun DeviceCard(
+    device: SeenDevice,
+    session: SignInSession?,
+    now: Instant,
+    suggestion: FltrUser? = null,
+    onAccept: (FltrUser) -> Unit = {},
+    onClick: () -> Unit,
+) {
     StickerCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
@@ -148,8 +278,8 @@ private fun DeviceCard(device: SeenDevice, session: SignInSession?, onClick: () 
                 modifier = Modifier.size(44.dp),
             ) {
                 Icon(
-                    Icons.Rounded.Devices,
-                    contentDescription = null,
+                    device.kind.icon(),
+                    contentDescription = device.kind.label,
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.padding(10.dp),
                 )
@@ -162,32 +292,49 @@ private fun DeviceCard(device: SeenDevice, session: SignInSession?, onClick: () 
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // What it is, in words; its addresses are in the sheet's details.
                 Text(
-                    // With a name as the title, still show the software it runs.
-                    listOfNotNull(device.clientLabel.takeIf { device.name != null }, device.ip, device.mac)
-                        .joinToString(" · "),
+                    device.description.ifEmpty { device.ip },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                val just = device.justConnected(now)
                 val active = device.isActive
                 Text(
                     buildAnnotatedString {
-                        withStyle(SpanStyle(color = if (active) FltrTheme.colors.good else MaterialTheme.colorScheme.onSurfaceVariant)) {
+                        withStyle(
+                            SpanStyle(
+                                color = when {
+                                    just -> MaterialTheme.colorScheme.primary
+                                    active -> FltrTheme.colors.good
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                fontWeight = if (just) FontWeight.Bold else null,
+                            )
+                        ) {
                             append(
-                                if (active) "● Active now"
-                                else parseTime(device.lastSeen)?.let { "Last seen ${formatRelative(it)}" } ?: "Not active",
+                                when {
+                                    just -> "● Just connected"
+                                    active -> "● Active now"
+                                    else -> parseTime(device.lastSeen)?.let { "Last seen ${formatRelative(it)}" } ?: "Not active"
+                                }
                             )
                         }
-                        device.host?.let { append(" · $it") }
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.size(8.dp))
             when {
+                device.blocked -> Pill(
+                    "Blocked",
+                    container = MaterialTheme.colorScheme.errorContainer,
+                    content = MaterialTheme.colorScheme.onErrorContainer,
+                )
                 device.held -> Pill(
                     "Waiting to sign in",
                     container = FltrTheme.colors.warnContainer,
@@ -196,7 +343,21 @@ private fun DeviceCard(device: SeenDevice, session: SignInSession?, onClick: () 
                 session?.kind == SignInSession.KIND_GUEST -> Pill("Guest: ${session.guest}")
                 device.user != null -> PersonAvatar(device.user, size = 36.dp)
                 session?.kind == SignInSession.KIND_PARENT -> Pill("Parent")
-                else -> Pill("Unassigned")
+                suggestion != null -> {}
+                else -> Pill("Not anyone's")
+            }
+        }
+        // A likely owner from its name ("Bens-iPhone"): one tap to confirm.
+        if (suggestion != null && !device.blocked) {
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PersonAvatar(suggestion.name, size = 28.dp)
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    "Looks like ${displayName(suggestion.name)}'s",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { onAccept(suggestion) }) { Text("Yes") }
             }
         }
     }
@@ -265,8 +426,10 @@ private fun AssignSheet(
     onAssign: (body: DeviceBody, userName: String, name: String) -> Unit,
     onAddPerson: (body: DeviceBody, name: String?) -> Unit,
     onRename: (name: String) -> Unit,
+    onBlock: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var confirmBlock by remember { mutableStateOf(false) }
     var byMac by remember { mutableStateOf(device.mac != null) }
     var name by rememberSaveable { mutableStateOf(device.name.orEmpty()) }
     val renamed = name.trim() != device.name.orEmpty()
@@ -278,14 +441,19 @@ private fun AssignSheet(
                 .padding(bottom = 24.dp)
                 .imePadding()
         ) {
-            Text("Whose device is this?", style = MaterialTheme.typography.titleLarge)
-            Text(
-                listOfNotNull(device.clientLabel, device.ip, device.mac).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(device.title ?: "Whose device is this?", style = MaterialTheme.typography.titleLarge)
+            device.description.takeIf { it.isNotEmpty() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TechnicalDetails(device)
+            if (device.blocked) {
+                Text(
+                    "Blocked: it has no internet until you let it back online below.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
             if (device.held) {
                 Text(
                     "It's waiting to sign in at my.fltr.us, with no internet until then. Give it to someone below to let it in for good.",
@@ -338,12 +506,18 @@ private fun AssignSheet(
                 )
                 Spacer(Modifier.height(6.dp))
             }
+            val likely = device.suggestedOwner(users)
             users.forEach { user ->
                 val current = device.user == user.name
                 ListItem(
                     headlineContent = { Text(displayName(user.name)) },
                     leadingContent = { PersonAvatar(user.name, size = 36.dp) },
-                    trailingContent = { if (current) Pill("Current") },
+                    trailingContent = {
+                        when {
+                            current -> Pill("Current")
+                            likely == user -> Pill("Likely")
+                        }
+                    },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier
                         .padding(vertical = 2.dp)
@@ -366,6 +540,106 @@ private fun AssignSheet(
                 Icon(Icons.Rounded.PersonAdd, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
                 Text("Someone new")
+            }
+            // Blocking goes by MAC address: without one there's nothing to block.
+            if (device.mac != null) {
+                Spacer(Modifier.height(20.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(12.dp))
+                if (device.blocked) {
+                    OutlinedButton(
+                        shape = MaterialTheme.shapes.small,
+                        onClick = { onBlock(false) },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) { Text("Let it back online") }
+                } else {
+                    val danger = MaterialTheme.colorScheme.error
+                    OutlinedButton(
+                        shape = MaterialTheme.shapes.small,
+                        onClick = { confirmBlock = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = danger),
+                        border = BorderStroke(1.5.dp, danger),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) {
+                        Icon(Icons.Rounded.Block, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Block from the internet")
+                    }
+                    Text(
+                        "For a device you don't recognize, or that shouldn't be online at all.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+    if (confirmBlock) {
+        AlertDialog(
+            onDismissRequest = { confirmBlock = false },
+            icon = { Icon(Icons.Rounded.Block, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Block ${device.title ?: "this device"}?") },
+            text = {
+                Text(
+                    "It won't reach the internet at all, whoever it belongs to, until you let it back online here. " +
+                        if (device.privateMac) "It uses a private Wi-Fi address, so it could come back under a new one: " +
+                            "turn on Sign-in for new devices in Settings to keep new devices off until you let them in."
+                        else "If it's an unknown device, also consider changing your Wi-Fi password."
+                )
+            },
+            confirmButton = {
+                Button(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { confirmBlock = false; onBlock(true) },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) { Text("Block") }
+            },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmBlock = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** What only a technical eye needs, folded away: addresses and what the device reports. */
+@Composable
+private fun TechnicalDetails(device: SeenDevice) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Technical details",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+    }
+    if (open) {
+        listOfNotNull(
+            "IP address" to device.ip,
+            device.mac?.let { "MAC address" to it + if (device.privateMac) " (private)" else "" },
+            device.hostname?.let { "Host name" to it },
+            device.deviceName?.let { "Calls itself" to it },
+            device.model?.let { "Model" to it },
+            device.manufacturer?.let { "Maker" to it },
+            device.os?.let { "System" to it },
+            device.clientLabel?.let { "Software" to it },
+            device.host?.let { "Last site" to it },
+        ).forEach { (label, value) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(0.35f),
+                )
+                Text(value, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.65f))
             }
         }
     }

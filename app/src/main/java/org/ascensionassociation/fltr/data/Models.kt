@@ -207,6 +207,8 @@ data class SeenDevice(
     val active: Boolean? = null,
     /** Waiting to sign in on FLTR's page: no internet until then (sign-in, see [SignInSession]). */
     val held: Boolean = false,
+    /** A parent blocked it from the internet (FLTR 0.2.33 and later). */
+    val blocked: Boolean = false,
     /** The sign-in it belongs to ([SignInSession.id]), if any. */
     val session: String? = null,
     /**
@@ -214,13 +216,32 @@ data class SeenDevice(
      * this network or change on every connection; FLTR can't tell which.
      */
     @SerialName("private_mac") val privateMac: Boolean = false,
+    /**
+     * What the device says about itself on the home network, and its MAC
+     * address's maker; each null when unknown (see [DeviceIdentity]).
+     */
+    val manufacturer: String? = null,
+    val model: String? = null,
+    val hostname: String? = null,
+    @SerialName("device_name") val deviceName: String? = null,
+    val os: String? = null,
+    @SerialName("dhcp_vendor_class") val dhcpVendorClass: String? = null,
+    /** When its current stretch of activity began (FLTR 0.2.33 and later). */
+    val since: String? = null,
 ) {
     /** Active now: FLTR saw its traffic in the last 15 minutes. */
     val isActive: Boolean
         get() = active ?: parseTime(lastSeen)?.let { java.time.Duration.between(it, java.time.Instant.now()).toMinutes() < 15 } ?: false
 
-    /** What to call it: its given name, else the software FLTR recognized. */
-    val title: String? get() = name?.takeIf { it.isNotBlank() } ?: clientLabel
+    /** What to call it: its given name, else FLTR's best guess (see [guessedName]). */
+    val title: String? get() = name?.takeIf { it.isNotBlank() } ?: guessedName
+
+    /**
+     * Came online in the last 10 minutes, after being quiet: turning a
+     * device's Wi-Fi off and on shows which one it is.
+     */
+    fun justConnected(now: java.time.Instant = java.time.Instant.now()): Boolean =
+        isActive && parseTime(since)?.let { java.time.Duration.between(it, now).toMinutes() < 10 } == true
 }
 
 /**
@@ -322,6 +343,8 @@ data class FltrRequest(
     val minutes: Int = 0,
     /** For [KIND_GUEST]: the name the guest typed. */
     val guest: String? = null,
+    /** For [KIND_DEVICE]: the person the device says it belongs to. */
+    @SerialName("for") val forUser: String? = null,
     val message: String? = null,
     val decided: String? = null,
     val decision: String? = null,
@@ -335,6 +358,8 @@ data class FltrRequest(
         const val KIND_TIME = "time"
         /** A device waiting to sign in asks to come online as a guest. */
         const val KIND_GUEST = "guest"
+        /** A device that's nobody's says it's [forUser]'s ("Is this your device?" on FLTR's page). */
+        const val KIND_DEVICE = "device"
         const val STATUS_PENDING = "pending"
         const val STATUS_ALLOWED = "allowed"
         const val STATUS_DENIED = "denied"
@@ -364,6 +389,10 @@ data class ExtraBody(val seconds: Long)
 /** PUT /names: a device's name; an empty [name] removes it. */
 @Serializable
 data class NameBody(val type: String, val value: String, val name: String)
+
+/** PUT/DELETE /blocked/{mac}: the device's MAC address, normalized, and whether it's blocked now. */
+@Serializable
+data class BlockedBody(val mac: String, val blocked: Boolean)
 
 /** POST /requests/{id}; [until] is when a let-in guest's stay ends (null: midnight). */
 @Serializable

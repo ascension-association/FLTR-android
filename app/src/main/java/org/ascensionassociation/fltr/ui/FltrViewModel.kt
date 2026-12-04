@@ -302,12 +302,18 @@ class FltrViewModel(
         _home.update { state -> state.copy(requests = state.requests.map { if (it.id == done.id) done else it }) }
         if (done.kind == FltrRequest.KIND_TIME && done.status == FltrRequest.STATUS_ALLOWED) reloadUsers(api)
         if (done.kind == FltrRequest.KIND_GUEST) reloadSessions(api)
+        if (done.kind == FltrRequest.KIND_DEVICE && done.status == FltrRequest.STATUS_ALLOWED) {
+            reloadUsers(api)
+            refreshDevicesNow(api)
+        }
         val who = if (request.kind == FltrRequest.KIND_GUEST) request.guest ?: "the guest"
         else request.user?.let(::displayName) ?: request.name ?: request.ip
         _messages.send(
             when {
                 decision == FltrRequest.DECISION_DENY -> "Said no to $who"
                 done.isSite -> "Unblocked ${done.domain ?: done.host} for $who"
+                done.kind == FltrRequest.KIND_DEVICE ->
+                    "Gave ${_home.value.devices.firstOrNull { it.mac.equals(done.mac, ignoreCase = true) }?.title ?: "the device"} to ${displayName(done.forUser.orEmpty())}"
                 done.kind == FltrRequest.KIND_GUEST ->
                     "Let $who in until ${parseTime(done.until)?.let(::formatUntil) ?: "midnight"}"
                 else -> "Gave $who ${done.minutes} more minutes"
@@ -576,6 +582,20 @@ class FltrViewModel(
      * when its IP address changes. A blank [name] removes the name, under
      * either address.
      */
+    /** Blocks [device] from the internet entirely, or with false lets it back online. */
+    fun setDeviceBlocked(device: SeenDevice, blocked: Boolean) = launchCall { api ->
+        val mac = device.mac ?: return@launchCall
+        try {
+            api.setBlocked(mac, blocked)
+        } catch (e: ApiException.NotFound) {
+            _messages.send("Update your FLTR appliance to block devices")
+            return@launchCall
+        }
+        refreshDevicesNow(api)
+        val what = device.title ?: "The device"
+        _messages.send(if (blocked) "$what is blocked from the internet" else "$what is back online")
+    }
+
     fun renameDevice(device: SeenDevice, name: String) = launchCall { api ->
         val trimmed = name.trim()
         setSeenName(api, device, trimmed)

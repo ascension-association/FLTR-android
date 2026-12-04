@@ -287,6 +287,15 @@ private fun HouseholdPageCard(https: Boolean) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp),
         )
+        // Android 17 keeps apps off the home network until they're allowed to
+        // reach it; browsers then fail with a vague error (ERR_TOO_MANY_RETRIES).
+        Text(
+            "Won't open on an Android phone? In the phone's Settings, go to Apps, then the browser, then Permissions, " +
+                "and allow Nearby devices.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 

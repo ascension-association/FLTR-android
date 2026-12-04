@@ -30,6 +30,8 @@ data class FltrStatus(
     val timezone: String? = null,
     /** Where [timezone] came from: [TZ_APP], "box" (FLTR_ARGS) or [TZ_DEFAULT] (nothing set: UTC). */
     @SerialName("timezone_source") val timezoneSource: String? = null,
+    /** FLTR's page answers https://my.fltr.us (FLTR 0.2.32 and later, once it has the certificate). */
+    @SerialName("page_https") val pageHttps: Boolean = false,
 ) {
     companion object {
         const val TZ_APP = "app"

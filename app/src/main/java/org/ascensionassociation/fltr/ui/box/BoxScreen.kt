@@ -161,7 +161,7 @@ fun BoxScreen(
                 item { ScreenTimeCard(status, onChange = { onLoadProtocols(); choosing = true }) }
                 item { StatusCard(status, router) }
             }
-            item { HouseholdPageCard() }
+            item { HouseholdPageCard(https = state.status?.pageHttps == true) }
             state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
             state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
             state.status?.takeIf { it.timezone != null }?.let { status ->
@@ -269,9 +269,9 @@ private fun ScreenTimeCard(status: FltrStatus, onChange: () -> Unit) {
 
 /** FLTR's page for everyone at home, which opens in the browser (on the home network). */
 @Composable
-private fun HouseholdPageCard() {
+private fun HouseholdPageCard(https: Boolean) {
     val uri = LocalUriHandler.current
-    StickerCard(Modifier.fillMaxWidth(), onClick = { runCatching { uri.openUri(HOUSEHOLD_PAGE) } }) {
+    StickerCard(Modifier.fillMaxWidth(), onClick = { runCatching { uri.openUri(if (https) "https://my.fltr.us" else "http://my.fltr.us") } }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.size(12.dp))
@@ -289,8 +289,6 @@ private fun HouseholdPageCard() {
         )
     }
 }
-
-private const val HOUSEHOLD_PAGE = "http://my.fltr.us"
 
 /**
  * Sign-in for new devices: phones, tablets and laptops with a private Wi-Fi

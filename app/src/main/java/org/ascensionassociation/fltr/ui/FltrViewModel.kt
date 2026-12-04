@@ -82,6 +82,8 @@ data class HomeState(
     val signIn: Boolean? = null,
     /** Sign-ins on FLTR's page in effect, newest first. */
     val sessions: List<SignInSession> = emptyList(),
+    /** Whether IPv6 is blocked on the home network; null from an appliance without the switch. */
+    val ipv6Blocked: Boolean? = null,
 ) {
     fun session(id: String?): SignInSession? = id?.let { sid -> sessions.firstOrNull { it.id == sid } }
 
@@ -321,6 +323,13 @@ class FltrViewModel(
         )
     }
 
+    /** Blocks IPv6 on the home network, or lets it through (filtered) again. */
+    fun setIpv6Blocked(blocked: Boolean) = launchCall { api ->
+        val now = api.setIpv6Blocked(blocked).blocked
+        _home.update { it.copy(ipv6Blocked = now) }
+        _messages.send(if (now) "IPv6 is now blocked on your home network" else "IPv6 is allowed again, and filtered")
+    }
+
     /** Turns sign-in for new devices on or off. */
     fun setSignIn(enabled: Boolean) = launchCall { api ->
         val now = api.setSignIn(enabled).enabled
@@ -473,12 +482,17 @@ class FltrViewModel(
                 null // a box without sign-in
             }
             val sessions = if (signIn == null) emptyList() else api.sessions()
+            val ipv6Blocked = try {
+                api.ipv6().blocked
+            } catch (e: ApiException.NotFound) {
+                null // an appliance without the switch
+            }
             // On screen counts as told: no notification for these later.
             events?.takeUnnotified(status.events)
             _home.update {
                 it.copy(
                     status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
-                    newEvents = unseen, requests = requests, signIn = signIn, sessions = sessions,
+                    newEvents = unseen, requests = requests, signIn = signIn, sessions = sessions, ipv6Blocked = ipv6Blocked,
                 )
             }
         } catch (e: ApiException) {

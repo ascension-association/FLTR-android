@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.DarkMode
@@ -101,6 +102,7 @@ fun BoxScreen(
     onUnallowSite: (domain: String) -> Unit,
     onSetTimeZone: (name: String) -> Unit,
     onSetSignIn: (Boolean) -> Unit = {},
+    onSetIpv6Blocked: (Boolean) -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onLoadAllowlist() }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
@@ -163,6 +165,7 @@ fun BoxScreen(
             }
             item { HouseholdPageCard(https = state.status?.pageHttps == true) }
             state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
+            state.ipv6Blocked?.let { blocked -> item { Ipv6BlockCard(blocked, onSetIpv6Blocked) } }
             state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
             state.status?.takeIf { it.timezone != null }?.let { status ->
                 item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
@@ -199,7 +202,7 @@ fun BoxScreen(
                     shape = MaterialTheme.shapes.small,
                     onClick = { confirmForget = false; onForget() },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) { Text("Yes, disconnect this app from the FLTR appliance") }
+                ) { Text("Yes, forget it") }
             },
             dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false }) { Text("Cancel") } },
         )
@@ -333,8 +336,34 @@ private fun SignInCard(on: Boolean, anyPin: Boolean, onSet: (Boolean) -> Unit) {
 }
 
 /**
- * The router offers IPv6, which goes around FLTR: who's using it, and how to
- * turn it off. It shows until the router stops offering it.
+ * Block IPv6: off by default, FLTR filters IPv6 like IPv4; on, it blocks
+ * IPv6 on the whole home network, and devices use IPv4.
+ */
+@Composable
+private fun Ipv6BlockCard(blocked: Boolean, onSet: (Boolean) -> Unit) {
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Block, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Block IPv6", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Switch(checked = blocked, onCheckedChange = onSet)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (blocked) {
+                "IPv6 is blocked on your home network, so devices use IPv4. Turn this off to let IPv6 through again; FLTR filters it like IPv4."
+            } else {
+                "FLTR filters IPv6 like IPv4. Turn this on to block IPv6 on your whole home network instead, so devices use IPv4."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Devices use the IPv6 the router offers without going through FLTR: which
+ * ones, and how to fix it. It shows while there are any.
  */
 @Composable
 private fun Ipv6Card(offer: Ipv6Offer, devices: List<SeenDevice>, routerIp: String?) {
@@ -348,12 +377,13 @@ private fun Ipv6Card(offer: Ipv6Offer, devices: List<SeenDevice>, routerIp: Stri
         Spacer(Modifier.height(8.dp))
         Text(
             "Your router offers IPv6" + (parseTime(offer.since)?.let { " (since ${formatRelative(it)})" } ?: "") +
-                ". With one cable, FLTR can only bring IPv4 traffic through itself, so devices can use IPv6 to reach the internet without FLTR's protection.",
+                ", and some devices use it without going through FLTR, so their IPv6 isn't filtered. " +
+                "Their Wi-Fi or router may keep them from taking FLTR as their IPv6 router.",
             style = MaterialTheme.typography.bodyMedium,
         )
         if (offer.devices.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Text("Using IPv6 in the last day", style = MaterialTheme.typography.titleSmall)
+            Text("Using IPv6 without FLTR", style = MaterialTheme.typography.titleSmall)
             offer.devices.forEach { d ->
                 val seen = devices.firstOrNull { it.mac.equals(d.mac, ignoreCase = true) }
                 val name = seen?.title ?: seen?.ip?.let { "Device at $it" } ?: d.mac

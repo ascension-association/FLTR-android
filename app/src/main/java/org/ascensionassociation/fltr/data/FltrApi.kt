@@ -118,6 +118,12 @@ class FltrApi(
     suspend fun setSignIn(enabled: Boolean): SignInSetting =
         call("PUT", url("signin"), json(SignInSetting.serializer(), SignInSetting(enabled)), SignInSetting.serializer())
 
+    /** Whether IPv6 is blocked on the home network. Appliances without the switch answer 404. */
+    suspend fun ipv6(): Ipv6Setting = get(url("ipv6"), Ipv6Setting.serializer())
+
+    suspend fun setIpv6Blocked(blocked: Boolean): Ipv6Setting =
+        call("PUT", url("ipv6"), json(Ipv6Setting.serializer(), Ipv6Setting(blocked)), Ipv6Setting.serializer())
+
     /** Sets [name]'s sign-in PIN (4 to 6 digits), or with null removes it; returns the user. */
     suspend fun setPin(name: String, pin: String?): FltrUser =
         if (pin == null) call("DELETE", url("users", name, "pin"), null, FltrUser.serializer())

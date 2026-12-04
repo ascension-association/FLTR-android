@@ -402,6 +402,10 @@ data class DecisionBody(val decision: String, val until: String? = null)
 @Serializable
 data class SignInSetting(val enabled: Boolean = false)
 
+/** GET/PUT /ipv6: whether IPv6 is blocked on the home network. */
+@Serializable
+data class Ipv6Setting(val blocked: Boolean = false)
+
 @Serializable
 data class PinBody(val pin: String)
 

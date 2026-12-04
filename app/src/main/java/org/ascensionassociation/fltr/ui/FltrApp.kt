@@ -291,6 +291,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onUnallowSite = vm::unallowSite,
                     onSetTimeZone = vm::setTimeZone,
                     onSetSignIn = vm::setSignIn,
+                    onSetIpv6Blocked = vm::setIpv6Blocked,
                 )
             }
             composable(

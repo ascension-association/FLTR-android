@@ -348,7 +348,7 @@ private fun Ipv6Card(offer: Ipv6Offer, devices: List<SeenDevice>, routerIp: Stri
         Spacer(Modifier.height(8.dp))
         Text(
             "Your router offers IPv6" + (parseTime(offer.since)?.let { " (since ${formatRelative(it)})" } ?: "") +
-                ". FLTR only filters IPv4, so devices can use IPv6 to reach the internet without FLTR's protection.",
+                ". With one cable, FLTR can only bring IPv4 traffic through itself, so devices can use IPv6 to reach the internet without FLTR's protection.",
             style = MaterialTheme.typography.bodyMedium,
         )
         if (offer.devices.isNotEmpty()) {
@@ -367,7 +367,8 @@ private fun Ipv6Card(offer: Ipv6Offer, devices: List<SeenDevice>, routerIp: Stri
         Text(
             "Open your router's settings" + (routerIp?.let { " (usually http://$it)" } ?: "") +
                 ", find IPv6 (often under Internet, WAN or Advanced), and turn it off. " +
-                "FLTR notices within about half an hour and lets you know.",
+                "FLTR notices within about half an hour and lets you know. " +
+                "Or connect FLTR between your router and your devices, with a second cable: then IPv6 goes through FLTR too, and is filtered.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

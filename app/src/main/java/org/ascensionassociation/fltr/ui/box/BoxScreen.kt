@@ -172,7 +172,7 @@ fun BoxScreen(
             }
             item { NotificationsCard() }
             item { AppearanceCard() }
-            item { ConnectionCard(pairing, onForget = { confirmForget = true }) }
+            item { ConnectionCard(pairing, state.status?.tlsKeyExchange, onForget = { confirmForget = true }) }
             item { AboutCard() }
         }
     }
@@ -653,11 +653,16 @@ private fun Toggle(title: String, detail: String, checked: Boolean, onChange: (B
 }
 
 @Composable
-private fun ConnectionCard(pairing: Pairing, onForget: () -> Unit) {
+private fun ConnectionCard(pairing: Pairing, keyExchange: String?, onForget: () -> Unit) {
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Pairing", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Fact("Address", pairing.url)
+        Fact("Certificate", if (pairing.p384) "P-384" else "P-256", warn = !pairing.p384)
+        keyExchange?.let { kx ->
+            val pq = kx.contains("MLKEM", ignoreCase = true)
+            Fact("Encryption", if (pq) "Post-quantum ($kx)" else kx, warn = !pq)
+        }
         Text("Certificate pin", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             pairing.pin,

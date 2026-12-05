@@ -1,12 +1,17 @@
 package org.ascensionassociation.fltr.data
 
+import java.net.InetAddress
+import java.net.Socket
 import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.X509TrustManager
 import okhttp3.OkHttpClient
 
@@ -26,13 +31,22 @@ object PinnedTls {
         return "sha256/" + java.util.Base64.getEncoder().encodeToString(digest)
     }
 
-    fun client(pin: String, base: OkHttpClient = OkHttpClient()): OkHttpClient {
+    /**
+     * The server name that asks an appliance for its P-384 certificate
+     * (FLTR-appliance docs/API.md, "TLS: trust by pin"). Send it only with
+     * that certificate's pin: appliances without one ignore it.
+     */
+    const val P384_SERVER_NAME = "p384.fltr.internal"
+
+    /** A client trusting only [pin]; [p384] sends [P384_SERVER_NAME]. */
+    fun client(pin: String, p384: Boolean = false, base: OkHttpClient = OkHttpClient()): OkHttpClient {
         val trustManager = PinnedTrustManager(pin)
         val context = SSLContext.getInstance("TLS").apply {
             init(null, arrayOf(trustManager), SecureRandom())
         }
+        val factory = if (p384) ServerNameSocketFactory(context.socketFactory, P384_SERVER_NAME) else context.socketFactory
         return base.newBuilder()
-            .sslSocketFactory(context.socketFactory, trustManager)
+            .sslSocketFactory(factory, trustManager)
             // Safe only because PinnedTrustManager rejects every other key.
             .hostnameVerifier { _, _ -> true }
             .connectTimeout(6, TimeUnit.SECONDS)
@@ -40,6 +54,33 @@ object PinnedTls {
             .writeTimeout(15, TimeUnit.SECONDS)
             .build()
     }
+}
+
+/**
+ * Sets the TLS server name (SNI) of every socket [delegate] makes. OkHttp
+ * sends none for an IP address, which is how the appliance is reached.
+ */
+private class ServerNameSocketFactory(private val delegate: SSLSocketFactory, name: String) : SSLSocketFactory() {
+    private val serverNames = listOf(SNIHostName(name))
+
+    private fun named(socket: Socket): Socket {
+        if (socket is SSLSocket) {
+            socket.sslParameters = socket.sslParameters.apply { serverNames = this@ServerNameSocketFactory.serverNames }
+        }
+        return socket
+    }
+
+    override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
+    override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
+    override fun createSocket(s: Socket?, host: String?, port: Int, autoClose: Boolean): Socket =
+        named(delegate.createSocket(s, host, port, autoClose))
+    override fun createSocket(): Socket = named(delegate.createSocket())
+    override fun createSocket(host: String?, port: Int): Socket = named(delegate.createSocket(host, port))
+    override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
+        named(delegate.createSocket(host, port, localHost, localPort))
+    override fun createSocket(host: InetAddress?, port: Int): Socket = named(delegate.createSocket(host, port))
+    override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
+        named(delegate.createSocket(address, port, localAddress, localPort))
 }
 
 /** Thrown when the server presents a key other than the paired one. */

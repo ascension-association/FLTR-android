@@ -32,6 +32,10 @@ data class FltrStatus(
     @SerialName("timezone_source") val timezoneSource: String? = null,
     /** FLTR's page answers https://my.fltr.us (FLTR 0.2.32 and later, once it has the certificate). */
     @SerialName("page_https") val pageHttps: Boolean = false,
+    /** The appliance's P-384 certificate pin (FLTR 0.2.40+): paired with the P-256 one, switch to it. */
+    @SerialName("pin_p384") val pinP384: String? = null,
+    /** The key exchange this connection used, e.g. "X25519MLKEM768" (post-quantum). */
+    @SerialName("tls_key_exchange") val tlsKeyExchange: String? = null,
 ) {
     companion object {
         const val TZ_APP = "app"

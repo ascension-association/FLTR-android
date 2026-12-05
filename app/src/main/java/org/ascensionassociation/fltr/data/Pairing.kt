@@ -12,14 +12,9 @@ import kotlinx.serialization.Serializable
  *
  * [url] is the API base URL without a trailing slash, [token] the bearer
  * token, and [pin] the SHA-256 of the certificate's SubjectPublicKeyInfo.
- *
- * Appliances from FLTR 0.2.40 have a second certificate with a P-384 key
- * (the NSA's December 2026 advisory leaves P-256 off its approved list),
- * served when the handshake names [PinnedTls.P384_SERVER_NAME]; the code
- * carries its pin as `pin2`. [p384] says [pin] is that certificate's.
  */
 @Serializable
-data class Pairing(val url: String, val token: String, val pin: String, val p384: Boolean = false) {
+data class Pairing(val url: String, val token: String, val pin: String) {
 
     /** The host (and port, if not 443) to show people, e.g. `192.168.1.1:8443`. */
     val displayHost: String
@@ -59,7 +54,6 @@ data class Pairing(val url: String, val token: String, val pin: String, val p384
             val url = params["url"].orEmpty().trimEnd('/')
             val token = params["token"].orEmpty()
             val pin = params["pin"].orEmpty()
-            val pin2 = params["pin2"].orEmpty()
 
             val uri = runCatching { URI(url) }.getOrNull()
             if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrEmpty()) {
@@ -70,9 +64,6 @@ data class Pairing(val url: String, val token: String, val pin: String, val p384
             }
             if (!pin.startsWith(PIN_PREFIX) || decodedLength(pin.removePrefix(PIN_PREFIX)) != 32) {
                 throw InvalidPairingException("The pairing code's certificate pin is damaged. Scan it again.")
-            }
-            if (pin2.startsWith(PIN_PREFIX) && decodedLength(pin2.removePrefix(PIN_PREFIX)) == 32) {
-                return Pairing(url = url, token = token.lowercase(), pin = pin2, p384 = true)
             }
             return Pairing(url = url, token = token.lowercase(), pin = pin)
         }

@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.Instant
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -464,40 +463,11 @@ class FltrViewModel(
         blocks.firstOrNull()?.let { parseTime(it.time) }?.let(blocksSeen)
     }
 
-    /** Whether switching to the P-384 certificate was tried since start. */
-    private var p384Tried = false
-
-    /**
-     * Paired with the appliance's P-256 certificate, switches to its P-384
-     * one (FLTR 0.2.40+), whose pin [status] brought over the connection
-     * pinned to the P-256 key. The new pin is kept only once a connection
-     * with it works; otherwise the P-256 pin stays, and it's tried again
-     * at the app's next start.
-     */
-    private suspend fun switchToP384(status: FltrStatus) {
-        val pairing = _pairing.value ?: return
-        val pin = status.pinP384 ?: return
-        if (pairing.p384 || p384Tried) return
-        p384Tried = true
-        val next = pairing.copy(pin = pin, p384 = true)
-        try {
-            FltrApi(next).status()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return
-        }
-        credentials.save(next)
-        api = FltrApi(next)
-        _pairing.value = next
-    }
-
     private suspend fun refresh(showSpinner: Boolean) {
         val api = api ?: return
         if (showSpinner) _home.update { it.copy(refreshing = true) }
         try {
             val status = adoptPhoneTimeZone(api, api.status())
-            switchToP384(status)
             val users = api.users()
             // Requests have their own card, so they aren't shown again as events.
             val unseen = events?.unseen(status.events).orEmpty().filter { it.kind != ProtectionEvent.KIND_REQUEST }

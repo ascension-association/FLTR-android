@@ -15,26 +15,6 @@ class PairingTest {
             "&token=$token&url=https%3A%2F%2F192.168.1.1%3A8443"
 
     @Test
-    fun prefersTheP384PinWhenTheCodeHasOne() {
-        val pin2B64 = "n4bQgYhMfWWaL+qgxVrQFaO/TxsrC4Is0V1sFbDwCgg="
-        val p = Pairing.parse(fromFltr + "&pin2=sha256%2F" + java.net.URLEncoder.encode(pin2B64, "UTF-8"))
-        assertEquals("sha256/$pin2B64", p.pin)
-        assertEquals(true, p.p384)
-        // A damaged pin2 falls back to the P-256 pin.
-        val q = Pairing.parse("$fromFltr&pin2=sha256%2Fnope")
-        assertEquals("sha256/$pinB64", q.pin)
-        assertEquals(false, q.p384)
-    }
-
-    @Test
-    fun pairingsSavedBeforeP384StillDecode() {
-        val saved = """{"url":"https://192.168.1.1:8443","token":"$token","pin":"sha256/$pinB64"}"""
-        val p = FltrApi.JSON.decodeFromString(Pairing.serializer(), saved)
-        assertEquals(false, p.p384)
-        assertEquals("sha256/$pinB64", p.pin)
-    }
-
-    @Test
     fun parsesTheLinkFltrLogs() {
         val p = Pairing.parse(fromFltr)
         assertEquals("https://192.168.1.1:8443", p.url)

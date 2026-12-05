@@ -53,7 +53,7 @@ sealed class ApiException(message: String, cause: Throwable? = null) : Exception
  */
 class FltrApi(
     private val pairing: Pairing,
-    private val client: OkHttpClient = PinnedTls.client(pairing.pin, pairing.p384),
+    private val client: OkHttpClient = PinnedTls.client(pairing.pin),
 ) {
     private val base: HttpUrl = pairing.url.toHttpUrl()
 

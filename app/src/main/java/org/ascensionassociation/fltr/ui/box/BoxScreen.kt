@@ -658,7 +658,6 @@ private fun ConnectionCard(pairing: Pairing, keyExchange: String?, onForget: () 
         Text("Pairing", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Fact("Address", pairing.url)
-        Fact("Certificate", if (pairing.p384) "P-384" else "P-256", warn = !pairing.p384)
         keyExchange?.let { kx ->
             val pq = kx.contains("MLKEM", ignoreCase = true)
             Fact("Encryption", if (pq) "Post-quantum ($kx)" else kx, warn = !pq)

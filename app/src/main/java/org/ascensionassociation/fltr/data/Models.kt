@@ -122,6 +122,8 @@ data class ProtectionEvent(
         /** The router offers IPv6 ([Protection.ipv6]), and [KIND_IPV6_OFF] when it stopped. */
         const val KIND_IPV6 = "ipv6"
         const val KIND_IPV6_OFF = "ipv6_off"
+        /** A device's replies went around FLTR (the router's fast path); FLTR now routes it both ways. */
+        const val KIND_ONE_WAY = "one_way"
         /** Someone signed in a new device as a person on FLTR's page. */
         const val KIND_SIGNIN = "signin"
         /** Too many wrong PINs for a person: signing in as them is locked for a while. */

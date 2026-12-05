@@ -190,6 +190,7 @@ object ProtectionAlerts {
         ProtectionEvent.KIND_NIGHT -> "Online late at night"
         ProtectionEvent.KIND_IPV6 -> "IPv6 gets around FLTR"
         ProtectionEvent.KIND_IPV6_OFF -> "IPv6 no longer gets around FLTR"
+        ProtectionEvent.KIND_ONE_WAY -> "FLTR fixed a way around it"
         ProtectionEvent.KIND_SIGNIN -> "Signed in on a new device"
         ProtectionEvent.KIND_PIN_LOCKED -> "Too many wrong PINs"
         else -> "FLTR's protection changed"

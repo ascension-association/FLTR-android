@@ -96,9 +96,13 @@ fun FamilyScreen(
 ) {
     // One Alerts card: important protection events not seen yet (not protected,
     // offline, IPv6, wrong PINs) are pinned on top until the full list is opened,
-    // then the newest two others. Routine blocks (a device checking for
-    // encrypted DNS by itself) aren't alerts.
-    val feed = alertFeed(state.blocks.filterNot { it.routine }, state.status?.events.orEmpty())
+    // then the newest two others. Only what notifies (settings changes, bedtime,
+    // adult sites, late nights) or warns is here and counts as unread; other
+    // blocks, such as ads, are in the Activity tab, and requests have their own card.
+    val feed = alertFeed(
+        state.blocks.filter(ProtectionAlerts::pushes),
+        state.status?.events.orEmpty().filter { ProtectionAlerts.pushes(it) || it.warning },
+    )
     val important = state.newEvents.filter { it.warning }.map { it.id }.toSet()
     val context = LocalContext.current
     val prefs = remember { AlertPrefs.get(context) }

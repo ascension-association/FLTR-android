@@ -595,8 +595,14 @@ private fun NotificationsCard() {
             Spacer(Modifier.size(12.dp))
             Text("Notifications", style = MaterialTheme.typography.titleMedium)
         }
-        Toggle("Blocks and settings changes", "When FLTR blocks something, or someone changes what it blocks", prefs.blocks, prefs::turnBlocks)
-        Toggle("Protection and requests", "When protection stops or changes, or someone asks you for something", prefs.protection, prefs::turnProtection)
+        Toggle("Settings, bedtime and adult sites", "When someone changes FLTR's settings, goes online at bedtime, or tries an adult site", prefs.blocks, prefs::turnBlocks)
+        Toggle("Online late at night", "When someone without a bedtime is online late at night", prefs.protection, prefs::turnProtection)
+        Text(
+            "Everything else, such as other blocks and requests, is in Alerts and Activity.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
         if (!ProtectionAlerts.allowed(context)) {
             Text(
                 "Notifications are off for FLTR in your phone's settings.",

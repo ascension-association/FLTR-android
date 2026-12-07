@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -70,6 +71,7 @@ private enum class Tab(val route: String, val label: String, val title: String, 
     Family("family", "Family", "Family", Icons.Rounded.FamilyRestroom),
     Devices("devices", "Devices", "Devices", Icons.Rounded.Devices),
     Activity("activity", "Activity", "Activity", Icons.Rounded.History),
+    Metrics("metrics", "Metrics", "Metrics", Icons.Rounded.Insights),
     Box("box", "Settings", "Settings", Icons.Rounded.Settings),
 }
 
@@ -273,6 +275,17 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onPairAgain = vm::forgetBox,
                     onAllowSite = { vm.allowSite(it) },
                     onOpenUser = { nav.navigate("user/$it") },
+                )
+            }
+            composable(Tab.Metrics.route) {
+                val metrics by vm.metrics.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { vm.loadMetrics() }
+                org.ascensionassociation.fltr.ui.metrics.MetricsScreen(
+                    state = metrics,
+                    contentPadding = padding,
+                    onRefresh = vm::loadMetrics,
+                    onPeriod = vm::setMetricsPeriod,
+                    onSpeedTest = vm::runSpeedTest,
                 )
             }
             composable(Tab.Box.route) {

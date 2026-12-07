@@ -1,0 +1,407 @@
+package org.ascensionassociation.fltr.ui.metrics
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.DataUsage
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.ZoneId
+import org.ascensionassociation.fltr.data.CategoryTime
+import org.ascensionassociation.fltr.data.MetricsPeriod
+import org.ascensionassociation.fltr.data.PersonUsage
+import org.ascensionassociation.fltr.data.SpeedTestState
+import org.ascensionassociation.fltr.data.categoryIndex
+import org.ascensionassociation.fltr.data.formatBytes
+import org.ascensionassociation.fltr.data.formatCount
+import org.ascensionassociation.fltr.data.parseTime
+import org.ascensionassociation.fltr.data.summarizeUsage
+import org.ascensionassociation.fltr.ui.MetricsState
+import org.ascensionassociation.fltr.ui.box.categoryLabel
+import org.ascensionassociation.fltr.ui.components.Illustrated
+import org.ascensionassociation.fltr.ui.components.PersonAvatar
+import org.ascensionassociation.fltr.ui.components.StickerCard
+import org.ascensionassociation.fltr.util.displayName
+import org.ascensionassociation.fltr.util.formatDuration
+import org.ascensionassociation.fltr.util.formatRelative
+
+/**
+ * High-level numbers: each person's internet use and time per kind of app
+ * over today or the last 7 days (from the appliance's hourly history), a
+ * speed test of the home internet, and how many sites are blocked by kind.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MetricsScreen(
+    state: MetricsState,
+    contentPadding: PaddingValues,
+    onRefresh: () -> Unit,
+    onPeriod: (MetricsPeriod) -> Unit,
+    onSpeedTest: () -> Unit,
+) {
+    val zone = remember { ZoneId.systemDefault() }
+    val now = remember(state.hours) { Instant.now() }
+    val usage = remember(state.hours, state.period, state.protocols) {
+        state.hours?.let { summarizeUsage(it, state.period, categoryIndex(state.protocols), now, zone) }
+    }
+    val buckets = remember(state.period, now) { state.period.buckets(now, zone) }
+    PullToRefreshBox(
+        isRefreshing = state.loading,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize().padding(contentPadding),
+    ) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (state.unsupported) {
+                item {
+                    Illustrated(
+                        title = "Update your FLTR appliance",
+                        body = "Metrics need FLTR 0.3.3 or later. The appliance updates itself within a day.",
+                    )
+                }
+                return@LazyColumn
+            }
+            item { SpeedTestCard(state.metrics?.speedTest, state.testing, onSpeedTest) }
+            item {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    MetricsPeriod.entries.forEachIndexed { i, p ->
+                        SegmentedButton(
+                            selected = state.period == p,
+                            onClick = { onPeriod(p) },
+                            shape = SegmentedButtonDefaults.itemShape(i, MetricsPeriod.entries.size),
+                        ) { Text(p.label) }
+                    }
+                }
+            }
+            item { UsageCard(usage, buckets.map { it.second }, state.period) }
+            item { TimeCard(usage) }
+            state.metrics?.blockedDomains?.let { domains ->
+                item { BlockedCard(domains, state.metrics.blockedDomainsTotal) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardTitle(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.size(12.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium)
+    }
+    subtitle?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SpeedTestCard(st: SpeedTestState?, testing: Boolean, onSpeedTest: () -> Unit) {
+    StickerCard(Modifier.fillMaxWidth()) {
+        CardTitle(Icons.Rounded.Speed, "Internet speed")
+        val last = st?.last
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Stat("Download", last?.let { mbps(it.downloadMbps) }, "Mbps", Modifier.weight(1f))
+            Stat("Upload", last?.let { mbps(it.uploadMbps) }, "Mbps", Modifier.weight(1f))
+            Stat("Latency", last?.let { "%.0f".format(it.latencyMs) }, "ms", Modifier.weight(1f))
+        }
+        Text(
+            when {
+                testing -> "Testing from the appliance, about 20 seconds…"
+                last != null -> "Tested " + (parseTime(last.time)?.let { formatRelative(it) } ?: "") +
+                    (last.server?.takeIf { it.isNotBlank() }?.let { " via $it" } ?: "") +
+                    ". Measures your home internet itself, not Wi-Fi."
+                else -> "Measures your home internet from the appliance, not Wi-Fi. Takes about 20 seconds."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
+        )
+        Button(
+            onClick = onSpeedTest,
+            enabled = !testing && st?.available == true,
+            shape = MaterialTheme.shapes.small,
+        ) {
+            if (testing) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.size(8.dp))
+                Text("Testing…")
+            } else {
+                Text(if (last == null) "Run a speed test" else "Test again")
+            }
+        }
+    }
+}
+
+private fun mbps(v: Double) = if (v >= 100) "%.0f".format(v) else "%.1f".format(v)
+
+@Composable
+private fun Stat(label: String, value: String?, unit: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value ?: "–", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.width(4.dp))
+            Text(unit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 5.dp))
+        }
+    }
+}
+
+private fun whoName(user: String?) = user?.let(::displayName) ?: "Unassigned devices"
+
+@Composable
+private fun UsageCard(usage: List<PersonUsage>?, labels: List<String>, period: MetricsPeriod) {
+    StickerCard(Modifier.fillMaxWidth()) {
+        CardTitle(
+            Icons.Rounded.DataUsage,
+            "Internet use",
+            if (period == MetricsPeriod.Today) "By hour, up to the last full hour. Tap a bar for its amount." else "By day. Tap a bar for its amount.",
+        )
+        when {
+            usage == null -> Loading()
+            usage.none { it.totalBytes > 0 } -> Empty("No internet use recorded yet.")
+            else -> usage.filter { it.totalBytes > 0 }.forEach { p ->
+                Spacer(Modifier.height(16.dp))
+                PersonHeader(p.user, formatBytes(p.totalBytes))
+                Spacer(Modifier.height(8.dp))
+                BarChart(p.bytes, labels, period, whoName(p.user))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersonHeader(user: String?, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (user != null) PersonAvatar(user, size = 28.dp) else Spacer(Modifier.size(28.dp))
+        Spacer(Modifier.size(10.dp))
+        Text(whoName(user), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** One person's bytes per bucket: thin bars anchored to the baseline, rounded at the top. */
+@Composable
+private fun BarChart(values: List<Long>, labels: List<String>, period: MetricsPeriod, who: String) {
+    var selected by remember(values) { mutableStateOf<Int?>(null) }
+    val bar = MaterialTheme.colorScheme.primary
+    val faded = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val max = (values.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    val description = "$who, internet use " + labels.indices.joinToString { i ->
+        (labels[i].ifEmpty { "hour ${i}" }) + " " + formatBytes(values[i])
+    }
+    Text(
+        selected?.let { i -> bucketName(i, labels, period) + ": " + formatBytes(values[i]) } ?: " ",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .semantics { contentDescription = description }
+            .pointerInput(values) {
+                detectTapGestures { o ->
+                    val i = (o.x / (size.width / values.size.toFloat())).toInt().coerceIn(0, values.lastIndex)
+                    selected = if (selected == i) null else i
+                }
+            },
+    ) {
+        val slot = size.width / values.size
+        val gap = 2.dp.toPx()
+        val w = (slot - gap).coerceAtMost(if (values.size > 10) 10.dp.toPx() else 28.dp.toPx())
+        drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+        values.forEachIndexed { i, v ->
+            if (v <= 0) return@forEachIndexed
+            val h = (v.toFloat() / max * size.height).coerceAtLeast(2.dp.toPx())
+            val x = i * slot + (slot - w) / 2
+            topRounded(if (selected == null || selected == i) bar else faded, x, size.height - h, w, h, 4.dp.toPx())
+        }
+    }
+    Row(Modifier.fillMaxWidth()) {
+        labels.forEach { l ->
+            Text(
+                l,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Start,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+private fun bucketName(i: Int, labels: List<String>, period: MetricsPeriod): String =
+    if (period == MetricsPeriod.Today) {
+        val h = i % 12
+        "${if (h == 0) 12 else h}${if (i < 12) " AM" else " PM"}"
+    } else {
+        java.time.LocalDate.now().minusDays((labels.size - 1 - i).toLong())
+            .let { if (i == labels.lastIndex) "Today" else it.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()) }
+    }
+
+/** A bar with rounded top corners and a square foot on the baseline. */
+private fun DrawScope.topRounded(color: androidx.compose.ui.graphics.Color, x: Float, y: Float, w: Float, h: Float, r: Float) {
+    val rr = r.coerceAtMost(minOf(w / 2, h))
+    val path = Path().apply {
+        addRoundRect(
+            androidx.compose.ui.geometry.RoundRect(
+                left = x, top = y, right = x + w, bottom = y + h,
+                topLeftCornerRadius = CornerRadius(rr), topRightCornerRadius = CornerRadius(rr),
+                bottomLeftCornerRadius = CornerRadius.Zero, bottomRightCornerRadius = CornerRadius.Zero,
+            ),
+        )
+    }
+    drawPath(path, color)
+}
+
+@Composable
+private fun TimeCard(usage: List<PersonUsage>?) {
+    StickerCard(Modifier.fillMaxWidth()) {
+        CardTitle(
+            Icons.Rounded.HourglassTop,
+            "Time by kind of app",
+            "Minutes with an app in use, on any of the person's devices. Background traffic isn't counted.",
+        )
+        val people = usage?.filter { it.time.isNotEmpty() }
+        when {
+            usage == null -> Loading()
+            people.isNullOrEmpty() -> Empty("No app time recorded yet. FLTR 0.3.3 and later record it, hour by hour.")
+            else -> people.forEach { p ->
+                Spacer(Modifier.height(16.dp))
+                PersonHeader(p.user, formatDuration(p.time.sumOf { it.seconds }))
+                Spacer(Modifier.height(6.dp))
+                val top = p.time.take(5)
+                val max = top.maxOf { it.seconds }.coerceAtLeast(1)
+                top.forEach { HBar(categoryLabel(it.category), formatDuration(it.seconds), it.seconds.toFloat() / max, topApps(it)) }
+                if (p.time.size > 5) {
+                    val rest = p.time.drop(5).sumOf { it.seconds }
+                    Text(
+                        "Other kinds: ${formatDuration(rest)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun topApps(c: CategoryTime): String? =
+    c.apps.filter { it.first !in setOf("TLS", "QUIC", "HTTP", "HTTP_Proxy") }
+        .take(3).takeIf { it.isNotEmpty() }
+        ?.joinToString { (app, s) -> "$app ${formatDuration(s)}" }
+
+@Composable
+private fun BlockedCard(domains: Map<String, Int>, total: Int) {
+    StickerCard(Modifier.fillMaxWidth()) {
+        CardTitle(Icons.Rounded.Block, "Blocked sites", "${formatCount(total)} domains blocked right now, by kind of site.")
+        Spacer(Modifier.height(8.dp))
+        val sorted = domains.entries.sortedByDescending { it.value }
+        val max = (sorted.firstOrNull()?.value ?: 1).coerceAtLeast(1)
+        sorted.forEach { (cat, n) -> HBar(cat, formatCount(n), n.toFloat() / max, null) }
+    }
+}
+
+/** A labelled horizontal bar: name and value as text, the bar for the comparison. */
+@Composable
+private fun HBar(label: String, value: String, fraction: Float, detail: String?) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {}) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, style = MaterialTheme.typography.bodyMedium)
+        }
+        Box(
+            Modifier
+                .padding(top = 3.dp)
+                .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
+                .height(8.dp)
+                .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        detail?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Loading() {
+    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+    }
+}
+
+@Composable
+private fun Empty(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 12.dp),
+    )
+}

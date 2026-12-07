@@ -1,0 +1,62 @@
+package org.ascensionassociation.fltr.data
+
+import java.time.Instant
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class MetricsSummaryTest {
+    private val zone = ZoneId.of("America/Denver")
+    // Monday 8 December 2026, 3 PM in Denver.
+    private val now = Instant.parse("2026-12-08T22:00:00Z")
+    private val categories = ProtocolList(
+        categories = listOf(
+            ProtocolCategory("Game", listOf("Roblox", "Minecraft")),
+            ProtocolCategory("Media", listOf("YouTube")),
+            ProtocolCategory("Network", listOf("DNS")),
+            ProtocolCategory("Web", listOf("TLS")),
+        ),
+    )
+
+    private fun hour(time: String, user: String?, device: String?, bytes: Long = 0, apps: Map<String, Long> = emptyMap()) =
+        HistoryHour(type = "hour", time = time, user = user, device = device, bytes = bytes, appSeconds = apps)
+
+    @Test
+    fun sumsBytesPerDayAndTimePerKind() {
+        val hours = listOf(
+            // Bill's phone and laptop, Sunday and Monday (Denver time).
+            hour("2026-12-07T20:00:00Z", "bill", "mac 01", bytes = 1_000),
+            hour("2026-12-08T20:00:00Z", "bill", "mac 01", bytes = 2_000),
+            hour("2026-12-08T21:00:00Z", "bill", "mac 02", bytes = 500),
+            hour("2026-12-08T20:00:00Z", "bill", null, apps = mapOf("Roblox" to 3000, "Minecraft" to 600, "YouTube" to 30, "DNS" to 3600, "TLS" to 120)),
+            // A TV nobody has, and an hour from before the week.
+            hour("2026-12-08T20:00:00Z", null, "mac 09", bytes = 9_000, apps = mapOf("YouTube" to 1200)),
+            hour("2026-11-20T20:00:00Z", "bill", "mac 01", bytes = 99_999),
+        )
+        val week = summarizeUsage(hours, MetricsPeriod.Week, categoryIndex(categories), now, zone)
+        assertEquals(listOf("bill", null), week.map { it.user })
+        val bill = week[0]
+        assertEquals(listOf(0L, 0L, 0L, 0L, 0L, 1_000L, 2_500L), bill.bytes)
+        assertEquals(listOf("Game", "Web", "Media"), bill.time.map { it.category })
+        assertEquals(3_600L, bill.time[0].seconds)
+        assertEquals("Roblox", bill.time[0].apps.first().first)
+        assertEquals(9_000L, week[1].totalBytes)
+
+        val today = summarizeUsage(hours, MetricsPeriod.Today, categoryIndex(categories), now, zone)
+        // 20:00Z is 1 PM in Denver.
+        val billToday = today.first { it.user == "bill" }
+        assertEquals(2_000L, billToday.bytes[13])
+        assertEquals(500L, billToday.bytes[14])
+    }
+
+    @Test
+    fun formats() {
+        assertEquals("950 B", formatBytes(950))
+        assertEquals("1.5 KB", formatBytes(1_500))
+        assertEquals("350 MB", formatBytes(350_000_000))
+        assertEquals("1.2 GB", formatBytes(1_200_000_000))
+        assertEquals("1.4M", formatCount(1_400_000))
+        assertEquals("950K", formatCount(950_000))
+        assertEquals("320", formatCount(320))
+    }
+}

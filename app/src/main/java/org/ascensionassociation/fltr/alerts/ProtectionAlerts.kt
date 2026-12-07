@@ -86,7 +86,7 @@ object ProtectionAlerts {
     }
 
     /**
-     * Brings notifications still showing up to date with [events] the box
+     * Brings notifications still showing up to date with [events] the appliance
      * updated since (a night online late grows as it goes on), without a
      * sound or buzz. Dismissed ones stay dismissed.
      */
@@ -227,7 +227,7 @@ class ProtectionCheckService : JobService() {
                     }
                 }
             } catch (_: ApiException) {
-                // Not home, or the box is down: try again next time.
+                // Not home, or the appliance is down: try again next time.
             } finally {
                 jobFinished(params, false)
             }

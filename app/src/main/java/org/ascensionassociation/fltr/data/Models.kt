@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 
 // Wire types for the FLTR app API v1. Field names follow docs/API.md.
 // Times are kept as strings and parsed with [parseTime]: Go writes them in
-// RFC 3339 with either "Z" or a local offset (next_reset uses the box's zone).
+// RFC 3339 with either "Z" or a local offset (next_reset uses the appliance's zone).
 
 @Serializable
 data class FltrStatus(
@@ -22,11 +22,11 @@ data class FltrStatus(
     @SerialName("next_reset") val nextReset: String? = null,
     val rules: Map<String, Int> = emptyMap(),
     val users: Int = 0,
-    /** Missing from FLTR boxes older than 0.2.9. */
+    /** Missing from FLTR appliances older than 0.2.9. */
     val protection: Protection? = null,
     /** Newest first. */
     val events: List<ProtectionEvent> = emptyList(),
-    /** The box's timezone (IANA name); missing from boxes before 0.2.23. */
+    /** The appliance's timezone (IANA name); missing from appliances before 0.2.23. */
     val timezone: String? = null,
     /** Where [timezone] came from: [TZ_APP], "box" (FLTR_ARGS) or [TZ_DEFAULT] (nothing set: UTC). */
     @SerialName("timezone_source") val timezoneSource: String? = null,
@@ -52,7 +52,7 @@ data class Protection(
     val since: String? = null,
     val message: String = "",
     @SerialName("devices_active") val devicesActive: Int = 0,
-    /** Set while the router offers IPv6, a way around FLTR. Boxes before the IPv6 watch don't have it. */
+    /** Set while the router offers IPv6, a way around FLTR. Appliances before the IPv6 watch don't have it. */
     val ipv6: Ipv6Offer? = null,
 ) {
     /** True when FLTR isn't protecting the home network right now. */
@@ -101,7 +101,7 @@ data class ProtectionEvent(
     @SerialName("request_id") val requestId: String? = null,
     /**
      * For [KIND_NIGHT]: the person, how many minutes they were online
-     * between [from] and [to], and on which devices. The box keeps one such
+     * between [from] and [to], and on which devices. The appliance keeps one such
      * event per person per night and updates it as the night goes on.
      */
     val user: String? = null,
@@ -126,7 +126,7 @@ data class ProtectionEvent(
         const val KIND_SIGNIN = "signin"
         /** Too many wrong PINs for a person: signing in as them is locked for a while. */
         const val KIND_PIN_LOCKED = "pin_locked"
-        /** Another device steers traffic the way FLTR does (another filtering box); FLTR leaves it alone. */
+        /** Another device steers traffic the way FLTR does (another filtering device); FLTR leaves it alone. */
         const val KIND_STEER_CONFLICT = "steer_conflict"
         /** The home network is too large for FLTR to scan, or it steers as many devices as it can. */
         const val KIND_LARGE_NETWORK = "large_network"
@@ -143,7 +143,7 @@ data class FltrUser(
     val paused: Boolean = false,
     val managed: Boolean = false,
     val devices: List<UserDevice> = emptyList(),
-    /** When their devices get no internet at all (box time), if set. Boxes before 0.2.23 don't have it. */
+    /** When their devices get no internet at all (appliance time), if set. Appliances before 0.2.23 don't have it. */
     val bedtime: Bedtime? = null,
     @SerialName("bedtime_now") val bedtimeNow: Boolean = false,
     @SerialName("bedtime_ends") val bedtimeEnds: String? = null,
@@ -163,7 +163,7 @@ data class FltrUser(
     val settingsDevices: List<UserDevice> get() = devices.filter { it.editable }
 }
 
-/** A daily time without internet, "HH:MM" to "HH:MM" (box time); [to] before [from] spans midnight. */
+/** A daily time without internet, "HH:MM" to "HH:MM" (appliance time); [to] before [from] spans midnight. */
 @Serializable
 data class Bedtime(val from: String, val to: String) {
     companion object {
@@ -254,7 +254,7 @@ data class SeenDevice(
 
 /**
  * Marks the router in [devices], also by the phone's own default [gateways]
- * on the home Wi-Fi, for boxes that don't flag it themselves. The router
+ * on the home Wi-Fi, for appliances that don't flag it themselves. The router
  * goes last: it's listed, but there's nothing to do with it.
  */
 fun markRouter(devices: List<SeenDevice>, gateways: Collection<String>): List<SeenDevice> =
@@ -269,7 +269,7 @@ data class BlockEntry(
     val time: String,
     val proto: String = "",
     val client: String = "",
-    /** When [client] is the device's IPv6 address: its IPv4 one, if the box knows it. */
+    /** When [client] is the device's IPv6 address: its IPv4 one, if the appliance knows it. */
     @SerialName("client_v4") val clientV4: String? = null,
     @SerialName("client_port") val clientPort: Int? = null,
     val server: String = "",
@@ -332,7 +332,7 @@ data class BlockEntry(
         const val REASON_ALLOWED = "allowed"
         const val REASON_CHANGE = "change"
         const val REASON_BEDTIME = "bedtime"
-        /** List categories FLTR keeps blocked whatever is allowed (filter.lockedCategories on the box). */
+        /** List categories FLTR keeps blocked whatever is allowed (filter.lockedCategories on the appliance). */
         val LOCKED_CATEGORIES = setOf("Adult content", "Malware", "Phishing", "Spyware", "Filter bypass", "VPNs & proxies")
     }
 }
@@ -459,7 +459,7 @@ fun parseTime(value: String?): Instant? =
 data class ProtocolList(
     /** In effect: nDPI protocol names, or "category:NAME". */
     val protocols: List<String> = emptyList(),
-    /** The box's own list (-protocols), used until the app sets one. */
+    /** The appliance's own list (-protocols), used until the app sets one. */
     val default: List<String> = emptyList(),
     /** True when [protocols] was set by an app. */
     val custom: Boolean = false,
@@ -469,7 +469,7 @@ data class ProtocolList(
 @Serializable
 data class ProtocolCategory(val name: String, val protocols: List<String> = emptyList())
 
-/** PUT /protocols; a null list goes back to the box's default. */
+/** PUT /protocols; a null list goes back to the appliance's default. */
 @Serializable
 data class ProtocolsBody(val protocols: List<String>?)
 

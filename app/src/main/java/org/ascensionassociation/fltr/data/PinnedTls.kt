@@ -16,7 +16,7 @@ import okhttp3.OkHttpClient
  *
  * 1. accept the server only if SHA-256(SubjectPublicKeyInfo) equals the pin;
  * 2. skip host name verification, which the pin makes redundant and which
- *    would break whenever the box's address changes.
+ *    would break whenever the appliance's address changes.
  */
 object PinnedTls {
 

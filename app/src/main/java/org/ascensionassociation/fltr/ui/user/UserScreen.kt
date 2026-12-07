@@ -152,7 +152,7 @@ fun UserScreen(
             item { ExtraTimeCard(user, onExtra = { onExtra(user, it) }) }
             item { AllowanceCard(user, onEdit = { editAllowance = true }) }
             item { BedtimeCard(user, timeZone = state.status?.timezone, onSet = { onSetBedtime(user, it) }) }
-            // Only on boxes with sign-in.
+            // Only on appliances with sign-in.
             if (state.signIn != null) item { PinCard(user, signInOn = state.signIn, onSet = { onSetPin(user, it) }) }
             item {
                 DevicesCard(
@@ -286,7 +286,7 @@ private fun PauseCard(user: FltrUser, onToggle: () -> Unit) {
 /**
  * When the person's devices get no internet at all, every day. Off until
  * the parent turns it on; it starts at 10 PM to 5 AM. Times are the FLTR
- * box's, in its time zone, whatever the devices' clocks say.
+ * appliance's, in its time zone, whatever the devices' clocks say.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

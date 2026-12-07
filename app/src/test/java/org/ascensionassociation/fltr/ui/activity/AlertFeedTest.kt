@@ -40,7 +40,7 @@ class AlertFeedTest {
         fun night(user: String?) = ProtectionEvent(id = 1, kind = ProtectionEvent.KIND_NIGHT, user = user)
         assertNotNull(action(night("ben")))
         assertNull(action(night("ann")))
-        assertNull(action(night(null))) // an older box doesn't say who
+        assertNull(action(night(null))) // an older appliance doesn't say who
         assertNull(action(ProtectionEvent(id = 2, kind = ProtectionEvent.KIND_OFFLINE, user = "ben")))
     }
 }

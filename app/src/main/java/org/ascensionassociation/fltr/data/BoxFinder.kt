@@ -21,7 +21,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** An FLTR box that answered on the home network, and the pin of the key it presented. */
+/** An FLTR appliance that answered on the home network, and the pin of the key it presented. */
 data class FoundBox(val url: String, val pin: String, val name: String, val open: Boolean) {
     val displayHost: String
         get() = runCatching {
@@ -31,7 +31,7 @@ data class FoundBox(val url: String, val pin: String, val name: String, val open
 }
 
 /**
- * Finds FLTR boxes on the phone's subnet and pairs with one without the QR
+ * Finds FLTR appliances on the phone's subnet and pairs with one without the QR
  * code, which FLTR allows until the first app pairs (docs/API.md, "Pairing
  * without the QR code").
  *
@@ -49,7 +49,7 @@ class BoxFinder(
         .build(),
 ) {
 
-    /** Boxes on [subnet], trying the gateway address before the rest of the subnet. */
+    /** Appliances on [subnet], trying the gateway address before the rest of the subnet. */
     suspend fun find(subnet: Subnet): List<FoundBox> {
         val (first, rest) = candidates(subnet)
         val atGateway = probeAll(first)
@@ -156,7 +156,7 @@ class BoxFinder(
             InetAddress.getByAddress(ByteArray(4) { i -> (v ushr (24 - 8 * i)).toByte() })
 
         /**
-         * A client for one probe that accepts any certificate, so a box can
+         * A client for one probe that accepts any certificate, so an appliance can
          * be found before its pin is known, and records it in [recorder].
          * Only [probe] uses it, to learn the pin; nothing secret is sent
          * over it.

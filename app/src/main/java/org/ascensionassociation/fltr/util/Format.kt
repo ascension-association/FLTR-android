@@ -66,7 +66,7 @@ fun displayDeviceValue(type: String, value: String): String =
 fun isIpRange(type: String, value: String): Boolean =
     type == "ip" && value.contains('/') && !value.endsWith("/32") && !value.endsWith("/128")
 
-/** "22:00" (a box time of day, HH:MM) as "10:00 PM"; unparseable text is returned as is. */
+/** "22:00" (an appliance time of day, HH:MM) as "10:00 PM"; unparseable text is returned as is. */
 fun formatClockText(hhmm: String): String = runCatching {
     java.time.LocalTime.parse(hhmm).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
 }.getOrDefault(hhmm)

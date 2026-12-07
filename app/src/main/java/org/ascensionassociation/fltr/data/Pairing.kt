@@ -23,6 +23,10 @@ data class Pairing(val url: String, val token: String, val pin: String) {
             if (u.port == -1 || u.port == 443) u.host else "${u.host}:${u.port}"
         }.getOrDefault(url)
 
+    /** The appliance's address alone, without port or IPv6 brackets, e.g. `192.168.1.1`. */
+    val address: String
+        get() = runCatching { URI(url).host?.removeSurrounding("[", "]") }.getOrNull() ?: displayHost
+
     companion object {
         private val TOKEN = Regex("[0-9a-fA-F]{64}")
         private const val PIN_PREFIX = "sha256/"

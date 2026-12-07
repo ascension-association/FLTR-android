@@ -1,0 +1,6 @@
+// Update policy: github.com/ascension-association/FLTR (default.json).
+// Gradle, the version catalog and GitHub Actions are found automatically.
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['github>ascension-association/FLTR'],
+}

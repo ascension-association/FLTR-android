@@ -6,7 +6,13 @@ plugins {
 
 android {
     namespace = "org.ascensionassociation.fltr"
-    compileSdk = 37
+    // 37.1: Compose 1.13 requires compiling against it. targetSdk (below)
+    // is what changes runtime behavior.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "org.ascensionassociation.fltr"

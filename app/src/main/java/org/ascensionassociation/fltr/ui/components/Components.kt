@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
@@ -98,7 +99,7 @@ private fun Modifier.softRelief(shape: Shape, color: Color, relief: Relief) = dr
     val blur = relief.blur.toPx()
     drawIntoCanvas { canvas ->
         val paint = Paint().apply { this.color = color }
-        val fp = paint.asFrameworkPaint()
+        val fp = paint.nativePaint
         fp.setShadowLayer(blur, -off, -off, relief.highlight.toArgb())
         canvas.drawOutline(outline, paint)
         fp.setShadowLayer(blur, off, off, relief.shade.toArgb())

@@ -36,8 +36,10 @@ import java.time.Instant
 /**
  * Tells the parent what happened while the app is closed: a job checks FLTR
  * about every 15 minutes while the phone is on Wi-Fi (FLTR only answers on
- * the home network, and can't push), and posts a notification for each new
- * protection event, and one summing up new blocks and settings changes.
+ * the home network, and can't push). Only what a parent needs to hear about
+ * right away is notified ([pushes]): someone online late at night, and one
+ * notification summing up settings changes, going online at bedtime and
+ * adult sites. Everything else is in the app's Alerts and Activity.
  * Either kind can be turned off (AlertPrefs).
  */
 object ProtectionAlerts {
@@ -74,12 +76,27 @@ object ProtectionAlerts {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun notify(context: Context, events: List<ProtectionEvent>) {
+    /** Whether [e] gets a notification: someone online late at night. */
+    fun pushes(e: ProtectionEvent): Boolean = e.kind == ProtectionEvent.KIND_NIGHT
+
+    /** Whether [e] gets a notification: a settings change, going online at bedtime, or an adult site. */
+    fun pushes(e: BlockEntry): Boolean =
+        !e.allowed && !e.routine && (
+            e.isChange ||
+                e.reason == BlockEntry.REASON_BEDTIME ||
+                (e.reason == BlockEntry.REASON_BLOCKLIST && e.category == ADULT_CONTENT)
+            )
+
+    /** The appliance's domain-list category for adult sites. */
+    private const val ADULT_CONTENT = "Adult content"
+
+    fun notify(context: Context, all: List<ProtectionEvent>) {
+        val events = all.filter(::pushes)
         if (events.isEmpty() || !allowed(context) || !AlertPrefs.get(context).protection) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Protection changes", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "When FLTR stops protecting your home network, or how it protects it changes"
+            NotificationChannel(CHANNEL, "Online late at night", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "When someone without a bedtime is online late at night"
             }
         )
         for (e in events) if (!post(context, e, quietly = false)) return
@@ -130,13 +147,14 @@ object ProtectionAlerts {
         }
     }
 
-    /** One notification summing up new blocks and settings changes, oldest first in [entries]. */
-    fun notifyBlocks(context: Context, entries: List<BlockEntry>) {
+    /** One notification summing up the new [pushes] entries in [all], oldest first. */
+    fun notifyBlocks(context: Context, all: List<BlockEntry>) {
+        val entries = all.filter(::pushes)
         if (entries.isEmpty() || !allowed(context) || !AlertPrefs.get(context).blocks) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(BLOCKS_CHANNEL, "Blocks and changes", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When FLTR blocks something, or someone changes what it blocks"
+            NotificationChannel(BLOCKS_CHANNEL, "Settings, bedtime and adult sites", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "When someone changes FLTR's settings, goes online at bedtime, or tries an adult site"
             }
         )
         val open = PendingIntent.getActivity(
@@ -220,8 +238,8 @@ class ProtectionCheckService : JobService() {
                     if (since == null) {
                         prefs.blocksSince = Instant.now() // start from now: old blocks aren't news
                     } else {
-                        // Oldest first; lookups a parent allowed are kept for the record, not news.
-                        val new = api.blocks(since = since, limit = 100).filter { !it.allowed && !it.routine }
+                        // Oldest first; notifyBlocks keeps only what's worth a notification.
+                        val new = api.blocks(since = since, limit = 100)
                         new.mapNotNull { parseTime(it.time) }.maxOrNull()?.let { prefs.blocksSince = it }
                         ProtectionAlerts.notifyBlocks(app, new)
                     }

@@ -14,11 +14,11 @@ import java.time.Instant
 class AlertPrefs private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
 
-    /** Notify about new blocks and settings changes. */
+    /** Notify about settings changes, going online at bedtime and adult sites. */
     var blocks by mutableStateOf(prefs.getBoolean(KEY_BLOCKS, true))
         private set
 
-    /** Notify about protection changes and requests. */
+    /** Notify about someone online late at night. */
     var protection by mutableStateOf(prefs.getBoolean(KEY_PROTECTION, true))
         private set
 

@@ -6,7 +6,7 @@ import androidx.core.content.edit
 /**
  * Remembers which of FLTR's protection events (GET /status `events`) the
  * parent has been told about: [notifiedId] by a notification or on screen,
- * [seenId] dismissed in the app. Event IDs keep increasing on the box.
+ * [seenId] dismissed in the app. Event IDs keep increasing on the appliance.
  */
 class EventStore(context: Context) {
     private val prefs = context.getSharedPreferences("fltr_events", Context.MODE_PRIVATE)
@@ -16,7 +16,7 @@ class EventStore(context: Context) {
 
     /**
      * Events newer than [seenId], newest first. The first time (after
-     * pairing), everything the box already had counts as seen: old news
+     * pairing), everything the appliance already had counts as seen: old news
      * isn't worth an alert.
      */
     fun unseen(events: List<ProtectionEvent>): List<ProtectionEvent> {

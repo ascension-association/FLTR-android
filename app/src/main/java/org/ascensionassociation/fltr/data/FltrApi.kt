@@ -18,7 +18,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 /** Why a call to FLTR failed, in terms the UI can act on. */
 sealed class ApiException(message: String, cause: Throwable? = null) : Exception(message, cause) {
-    /** No connection at all: off the home network, or the box is down. */
+    /** No connection at all: off the home network, or the appliance is down. */
     class Unreachable(cause: Throwable?) : ApiException("Can't reach your FLTR appliance.", cause)
 
     /** 403, or a connection FLTR closed before TLS: not on the home network. */
@@ -102,7 +102,7 @@ class FltrApi(
         return get(u, ListSerializer(BlockEntry.serializer()))
     }
 
-    /** Requests from FLTR's page, newest first. Boxes older than 0.2.11 answer 404. */
+    /** Requests from FLTR's page, newest first. Appliances older than 0.2.11 answer 404. */
     suspend fun requests(): List<FltrRequest> = get(url("requests"), ListSerializer(FltrRequest.serializer()))
 
     /** Answers a request with one of the FltrRequest.DECISION_ values; [until] ends a let-in guest's stay. */
@@ -112,7 +112,7 @@ class FltrApi(
         throw ApiException.AlreadyDecided()
     }
 
-    /** Whether new devices with a random address must sign in. Boxes without sign-in answer 404. */
+    /** Whether new devices with a random address must sign in. Appliances without sign-in answer 404. */
     suspend fun signIn(): SignInSetting = get(url("signin"), SignInSetting.serializer())
 
     suspend fun setSignIn(enabled: Boolean): SignInSetting =
@@ -140,18 +140,18 @@ class FltrApi(
         execute("DELETE", url("sessions", id), null)
     }
 
-    /** Sets the box's timezone (an IANA name; "" for the box's own); returns the new status. */
+    /** Sets the appliance's timezone (an IANA name; "" for the appliance's own); returns the new status. */
     suspend fun setTimeZone(name: String): FltrStatus =
         call("PUT", url("timezone"), json(TimeZoneBody.serializer(), TimeZoneBody(name)), FltrStatus.serializer())
 
-    /** What FLTR manages, and every protocol it could. Boxes from before 0.2.23 answer 404. */
+    /** What FLTR manages, and every protocol it could. Appliances from before 0.2.23 answer 404. */
     suspend fun protocols(): ProtocolList = get(url("protocols"), ProtocolList.serializer())
 
-    /** Replaces what FLTR manages; null goes back to the box's default. */
+    /** Replaces what FLTR manages; null goes back to the appliance's default. */
     suspend fun setProtocols(list: List<String>?): ProtocolList =
         call("PUT", url("protocols"), json(ProtocolsBody.serializer(), ProtocolsBody(list)), ProtocolList.serializer())
 
-    /** Sites allowed for every device. Boxes from before 0.2.23 answer 404. */
+    /** Sites allowed for every device. Appliances from before 0.2.23 answer 404. */
     suspend fun allowlist(): Allowlist = get(url("allowlist"), Allowlist.serializer())
 
     /** Allows [domain] (and its subdomains) for every device; returns the new list. */

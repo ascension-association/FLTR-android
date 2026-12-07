@@ -16,7 +16,7 @@ class HomeNetwork(context: Context) {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
-    /** The phone's IPv4 subnet on the active network, where an FLTR box would be, or null. */
+    /** The phone's IPv4 subnet on the active network, where an FLTR appliance would be, or null. */
     fun subnet(): Subnet? {
         val cm = connectivity ?: return null
         val props = cm.getLinkProperties(cm.activeNetwork) ?: return null

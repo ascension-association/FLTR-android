@@ -234,7 +234,7 @@ private fun StatusCard(status: FltrStatus, router: String?) {
 
 /**
  * The apps and categories whose time counts toward each person's daily
- * time (the box's protocol list). Anything else isn't counted or limited.
+ * time (the appliance's protocol list). Anything else isn't counted or limited.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -483,7 +483,7 @@ private fun AllowedSitesCard(
 }
 
 /**
- * The box's clock and timezone. FLTR keeps time by its own clock (set over
+ * The appliance's clock and timezone. FLTR keeps time by its own clock (set over
  * the internet) in this timezone, whatever devices say theirs is.
  */
 @Composable

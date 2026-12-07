@@ -40,7 +40,7 @@ import org.ascensionassociation.fltr.data.ProtocolList
 
 /**
  * Choose what FLTR manages, by category, with each category opening up to
- * its apps. Nothing changes on the box until Save.
+ * its apps. Nothing changes on the appliance until Save.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

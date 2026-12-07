@@ -70,15 +70,15 @@ data class HomeState(
     val lastUpdated: Instant? = null,
     /** Protection events the parent hasn't dismissed yet, newest first. */
     val newEvents: List<ProtectionEvent> = emptyList(),
-    /** Requests from FLTR's page, newest first; empty from boxes without it. */
+    /** Requests from FLTR's page, newest first; empty from appliances without it. */
     val requests: List<FltrRequest> = emptyList(),
     /** What FLTR manages and could; null until asked for (see loadProtocols). */
     val protocols: ProtocolList? = null,
-    /** The box is too old to change what it manages from the app. */
+    /** The appliance is too old to change what it manages from the app. */
     val protocolsUnsupported: Boolean = false,
-    /** Sites allowed for every device; null until loaded, or from a box without them. */
+    /** Sites allowed for every device; null until loaded, or from an appliance without them. */
     val allowlist: List<String>? = null,
-    /** Whether new devices with a random address must sign in; null from a box without sign-in. */
+    /** Whether new devices with a random address must sign in; null from an appliance without sign-in. */
     val signIn: Boolean? = null,
     /** Sign-ins on FLTR's page in effect, newest first. */
     val sessions: List<SignInSession> = emptyList(),
@@ -97,7 +97,7 @@ sealed interface PairState {
     /** A pairing link arrived from outside the app; ask before trusting it. */
     data class Confirm(val pairing: Pairing) : PairState
     data object Checking : PairState
-    /** Looking for a box on the Wi-Fi that no app has paired with yet. */
+    /** Looking for an appliance on the Wi-Fi that no app has paired with yet. */
     data object Searching : PairState
     /** Found one; ask before taking it over. */
     data class Found(val box: FoundBox) : PairState
@@ -119,7 +119,7 @@ class FltrViewModel(
     private val finder: BoxFinder = BoxFinder(),
     /** The parent saw the blocks up to this time: no notification for them later. */
     private val blocksSeen: (Instant) -> Unit = {},
-    /** Just paired with a box: what it had before counts as read. */
+    /** Just paired with an appliance: what it had before counts as read. */
     private val paired: () -> Unit = {},
 ) : ViewModel() {
 
@@ -161,14 +161,14 @@ class FltrViewModel(
     fun pair(raw: String) = parseThen(raw) { verifyAndSave(it) }
 
     /** From a fltr:// link opened elsewhere: confirm first, a web page could have sent it. */
-    /** A pairing link from outside the app: ask first, unless it's the box this phone is already paired with. */
+    /** A pairing link from outside the app: ask first, unless it's the appliance this phone is already paired with. */
     fun pairFromLink(raw: String) = parseThen(raw) {
         if (it != _pairing.value) _pairState.value = PairState.Confirm(it)
     }
 
     fun confirmPairing(pairing: Pairing) = verifyAndSave(pairing)
 
-    /** Looks on the Wi-Fi for a box no app has paired with yet, so no QR code is needed. */
+    /** Looks on the Wi-Fi for an appliance no app has paired with yet, so no QR code is needed. */
     fun findBox() {
         pairJob?.cancel()
         val subnet = homeNetwork.subnet()
@@ -194,13 +194,13 @@ class FltrViewModel(
         }
     }
 
-    /** Pairs with a box [findBox] found, after the person confirmed it. */
+    /** Pairs with an appliance [findBox] found, after the person confirmed it. */
     fun claimBox(box: FoundBox) {
         pairJob?.cancel()
         _pairState.value = PairState.Checking
         pairJob = viewModelScope.launch {
             try {
-                // The box closes pairing as it hands over the token, so a
+                // The appliance closes pairing as it hands over the token, so a
                 // Cancel mid-way must not drop it: finish and save regardless.
                 savePairing(withContext(NonCancellable) { finder.claim(box) })
             } catch (e: ApiException) {
@@ -263,7 +263,7 @@ class FltrViewModel(
         }
     }
 
-    /** Just paired: give the box this phone's timezone, unless a parent already chose one. */
+    /** Just paired: give the appliance this phone's timezone, unless a parent already chose one. */
     private var adoptPhoneZone = false
 
     private fun savePairing(pairing: Pairing) {
@@ -395,7 +395,7 @@ class FltrViewModel(
         }
     }
 
-    /** Replaces what FLTR manages; null goes back to the box's default. */
+    /** Replaces what FLTR manages; null goes back to the appliance's default. */
     fun saveProtocols(list: List<String>?, onDone: () -> Unit) = launchCall { api ->
         val saved = api.setProtocols(list)
         val status = api.status()
@@ -405,11 +405,11 @@ class FltrViewModel(
     }
 
     /**
-     * The box's timezone follows this phone's when the box has none (UTC by
+     * The appliance's timezone follows this phone's when the appliance has none (UTC by
      * default) or was just paired, unless a parent chose one in the app.
      */
     private suspend fun adoptPhoneTimeZone(api: FltrApi, status: FltrStatus): FltrStatus {
-        val source = status.timezoneSource ?: return status // a box from before timezones
+        val source = status.timezoneSource ?: return status // an appliance from before timezones
         val justPaired = adoptPhoneZone
         adoptPhoneZone = false
         if (source == FltrStatus.TZ_APP || !(justPaired || source == FltrStatus.TZ_DEFAULT)) return status
@@ -422,7 +422,7 @@ class FltrViewModel(
         }
     }
 
-    /** Sets the box's timezone; "" goes back to the box's own. */
+    /** Sets the appliance's timezone; "" goes back to the appliance's own. */
     fun setTimeZone(name: String) = launchCall { api ->
         val status = api.setTimeZone(name)
         _home.update { it.copy(status = status) }
@@ -434,7 +434,7 @@ class FltrViewModel(
             val list = api.allowlist().domains
             _home.update { it.copy(allowlist = list) }
         } catch (e: ApiException.NotFound) {
-            _home.update { it.copy(allowlist = null) } // a box from before allowed sites
+            _home.update { it.copy(allowlist = null) } // an appliance from before allowed sites
         }
     }
 
@@ -474,12 +474,12 @@ class FltrViewModel(
             val requests = try {
                 api.requests()
             } catch (e: ApiException.NotFound) {
-                emptyList() // a box from before FLTR's page
+                emptyList() // an appliance from before FLTR's page
             }
             val signIn = try {
                 api.signIn().enabled
             } catch (e: ApiException.NotFound) {
-                null // a box without sign-in
+                null // an appliance without sign-in
             }
             val sessions = if (signIn == null) emptyList() else api.sessions()
             val ipv6Blocked = try {

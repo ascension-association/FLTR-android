@@ -49,7 +49,7 @@ class AlertPrefs private constructor(context: Context) {
         }
     }
 
-    /** A new pairing: everything the box had so far counts as read. */
+    /** A new pairing: everything the appliance had so far counts as read. */
     fun startAlertsNow() {
         val now = Instant.now()
         alertsSeenAt = now

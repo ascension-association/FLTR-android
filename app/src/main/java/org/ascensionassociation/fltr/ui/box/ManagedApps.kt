@@ -43,7 +43,7 @@ data class ManagedCategory(
     val protocols: List<String>,
 )
 
-/** The categories a parent can choose from, among those the box knows. */
+/** The categories a parent can choose from, among those the appliance knows. */
 fun familyCategories(all: List<ProtocolCategory>): List<ManagedCategory> {
     val byName = all.associateBy { it.name.lowercase() }
     return FAMILY_CATEGORIES.mapNotNull { (name, label) ->
@@ -67,7 +67,7 @@ fun entryLabel(entry: String): String {
 data class ManagedSelection(
     val chosen: Set<String>,
     val kept: List<String>,
-    /** Protocols the box's list names one by one, kept that way when still chosen. */
+    /** Protocols the appliance's list names one by one, kept that way when still chosen. */
     val named: Set<String> = emptySet(),
 ) {
 
@@ -86,7 +86,7 @@ data class ManagedSelection(
     /**
      * The list to send: a whole category as "category:NAME", which also covers
      * protocols nDPI adds to it later, otherwise each protocol by name. A
-     * category the box listed by its protocols' names stays that way, so
+     * category the appliance listed by its protocols' names stays that way, so
      * saving doesn't rewrite what didn't change.
      */
     fun toList(categories: List<ManagedCategory>): List<String> =
@@ -99,7 +99,7 @@ data class ManagedSelection(
     val isEmpty get() = chosen.isEmpty() && kept.isEmpty()
 
     companion object {
-        /** Reads the box's list against the family [categories]. */
+        /** Reads the appliance's list against the family [categories]. */
         fun from(list: List<String>, categories: List<ManagedCategory>): ManagedSelection {
             val chosen = mutableSetOf<String>()
             val kept = mutableListOf<String>()

@@ -21,6 +21,7 @@ class PairingTest {
         assertEquals(token, p.token)
         assertEquals("sha256/$pinB64", p.pin)
         assertEquals("192.168.1.1:8443", p.displayHost)
+        assertEquals("192.168.1.1", p.address)
     }
 
     @Test
@@ -31,6 +32,12 @@ class PairingTest {
         assertEquals(token, p.token)
         assertEquals("sha256/$pinB64", p.pin)
         assertEquals("fltr.lan", p.displayHost)
+        assertEquals("fltr.lan", p.address)
+    }
+
+    @Test
+    fun addressDropsIpv6Brackets() {
+        assertEquals("fd00::1", Pairing("https://[fd00::1]:8443", token, "sha256/$pinB64").address)
     }
 
     @Test

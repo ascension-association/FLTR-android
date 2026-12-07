@@ -161,7 +161,7 @@ fun BoxScreen(
                 val router = state.devices.firstOrNull { it.router }?.ip
                 status.protection?.ipv6?.let { offer -> item { Ipv6Card(offer, state.devices, router) } }
                 item { ScreenTimeCard(status, onChange = { onLoadProtocols(); choosing = true }) }
-                item { StatusCard(status, router) }
+                item { StatusCard(status, router, pairing.address) }
             }
             item { HouseholdPageCard(https = state.status?.pageHttps == true) }
             state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
@@ -210,7 +210,7 @@ fun BoxScreen(
 }
 
 @Composable
-private fun StatusCard(status: FltrStatus, router: String?) {
+private fun StatusCard(status: FltrStatus, router: String?, appliance: String) {
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Protection", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
@@ -227,6 +227,7 @@ private fun StatusCard(status: FltrStatus, router: String?) {
             Fact("Devices active", "${prot.devicesActive} in the last 15 minutes")
         }
         router?.let { Fact("Your router", it) }
+        Fact("Your FLTR appliance", appliance)
         Fact("Running for", formatDuration(status.uptimeSeconds))
         parseTime(status.nextReset)?.let { Fact("Daily time resets", formatClock(it)) }
     }

@@ -53,6 +53,12 @@ fun familyCategories(all: List<ProtocolCategory>): List<ManagedCategory> {
     }
 }
 
+/** A friendly name for an nDPI category: "Games" for "Game", "Websites" for "Web". */
+fun categoryLabel(category: String): String = when (category) {
+    "Web" -> "Websites"
+    else -> FAMILY_CATEGORIES.entries.firstOrNull { it.key.equals(category, ignoreCase = true) }?.value ?: category.replace('_', ' ')
+}
+
 /** A friendly name for a list entry: "Social media" for "category:SocialNetwork". */
 fun entryLabel(entry: String): String {
     val cat = entry.removePrefixIgnoringCase(CATEGORY_PREFIX) ?: return entry

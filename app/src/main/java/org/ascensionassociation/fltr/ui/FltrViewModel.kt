@@ -36,6 +36,10 @@ import org.ascensionassociation.fltr.data.FoundBox
 import org.ascensionassociation.fltr.data.HomeNetwork
 import org.ascensionassociation.fltr.data.InvalidPairingException
 import org.ascensionassociation.fltr.data.Pairing
+import java.time.ZoneId
+import org.ascensionassociation.fltr.data.MetricsPeriod
+import org.ascensionassociation.fltr.data.HistoryHour
+import org.ascensionassociation.fltr.data.FltrMetrics
 import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.ProtocolList
 import org.ascensionassociation.fltr.data.PutUserBody
@@ -92,6 +96,21 @@ data class HomeState(
     fun user(name: String): FltrUser? = users.firstOrNull { it.name == name }
 }
 
+/** The Metrics tab. */
+data class MetricsState(
+    val period: MetricsPeriod = MetricsPeriod.Week,
+    /** The hourly history of the last 7 days; null until loaded. */
+    val hours: List<HistoryHour>? = null,
+    val metrics: FltrMetrics? = null,
+    /** For grouping apps by kind; null until loaded. */
+    val protocols: ProtocolList? = null,
+    val loading: Boolean = false,
+    /** The appliance is too old for metrics (before 0.3.3). */
+    val unsupported: Boolean = false,
+    /** Asked for a speed test; true until it's done. */
+    val testing: Boolean = false,
+)
+
 sealed interface PairState {
     data object Idle : PairState
     /** A pairing link arrived from outside the app; ask before trusting it. */
@@ -147,6 +166,9 @@ class FltrViewModel(
 
     private val _home = MutableStateFlow(HomeState())
     val home: StateFlow<HomeState> = _home.asStateFlow()
+
+    private val _metrics = MutableStateFlow(MetricsState())
+    val metrics: StateFlow<MetricsState> = _metrics.asStateFlow()
 
     /** One-off messages for the snackbar. */
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -719,6 +741,61 @@ class FltrViewModel(
 
     private fun replaceUser(user: FltrUser) {
         _home.update { state -> state.copy(users = state.users.map { if (it.name == user.name) user else it }) }
+    }
+
+    // ---- Metrics -------------------------------------------------------
+
+    fun setMetricsPeriod(period: MetricsPeriod) = _metrics.update { it.copy(period = period) }
+
+    /** Loads the Metrics tab: the week's history, blocked domains, the last speed test. */
+    fun loadMetrics() = launchCall { api ->
+        _metrics.update { it.copy(loading = true) }
+        try {
+            val metrics = try {
+                api.metrics()
+            } catch (e: ApiException.NotFound) {
+                _metrics.update { it.copy(unsupported = true) }
+                null
+            }
+            val since = MetricsPeriod.Week.start(Instant.now(), ZoneId.systemDefault())
+            val hours = try { api.history(since) } catch (_: ApiException.NotFound) { emptyList() }
+            val protocols = _metrics.value.protocols ?: try { api.protocols() } catch (_: ApiException.NotFound) { null }
+            _metrics.update {
+                it.copy(hours = hours, metrics = metrics ?: it.metrics, protocols = protocols, testing = it.testing || metrics?.speedTest?.running == true)
+            }
+            if (metrics?.speedTest?.running == true) pollSpeedTest(api)
+        } finally {
+            _metrics.update { it.copy(loading = false) }
+        }
+    }
+
+    /** Starts a speed test on the appliance and waits for its result. */
+    fun runSpeedTest() = launchCall { api ->
+        _metrics.update { it.copy(testing = true) }
+        try {
+            api.startSpeedTest()
+        } catch (e: ApiException) {
+            _metrics.update { it.copy(testing = false) }
+            throw e
+        }
+        pollSpeedTest(api)
+    }
+
+    private suspend fun pollSpeedTest(api: FltrApi) {
+        try {
+            // About 20 seconds; give up on watching after 2 minutes.
+            repeat(60) {
+                kotlinx.coroutines.delay(2_000)
+                val m = api.metrics()
+                _metrics.update { it.copy(metrics = m) }
+                if (!m.speedTest.running) {
+                    m.speedTest.error?.let { _messages.send("The speed test didn't finish: $it") }
+                    return
+                }
+            }
+        } finally {
+            _metrics.update { it.copy(testing = false) }
+        }
     }
 
     private fun launchCall(block: suspend (FltrApi) -> Unit): Job = viewModelScope.launch {

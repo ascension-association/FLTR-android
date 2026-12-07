@@ -160,6 +160,34 @@ class FltrApi(
     /** Takes back a site allowed for every device; returns the new list. */
     suspend fun unallowSite(domain: String): Allowlist = call("DELETE", url("allowlist", domain), null, Allowlist.serializer())
 
+    /**
+     * The hourly history since [since], oldest first, following pages up to
+     * [maxEntries] entries. Appliances from before 0.2.40 answer 404.
+     */
+    suspend fun history(since: Instant, maxEntries: Int = 30_000): List<HistoryHour> {
+        val all = mutableListOf<HistoryHour>()
+        var from = since
+        while (all.size < maxEntries) {
+            val u = url("history").newBuilder()
+                .addQueryParameter("type", "hour")
+                .addQueryParameter("since", from.toString())
+                .addQueryParameter("limit", "10000")
+                .build()
+            val page = get(u, ListSerializer(HistoryHour.serializer()))
+            all += page
+            if (page.size < 10_000) break
+            // Entries share an hour's start time: start the next page just after it.
+            from = parseTime(page.last().time)?.plusSeconds(1) ?: break
+        }
+        return all
+    }
+
+    /** Blocked domains by kind and the last speed test. Appliances from before 0.3.3 answer 404. */
+    suspend fun metrics(): FltrMetrics = get(url("metrics"), FltrMetrics.serializer())
+
+    /** Starts a speed test on the appliance; poll [metrics] for its result. */
+    suspend fun startSpeedTest(): SpeedTestState = call("POST", url("speedtest"), ByteArray(0).toRequestBody(null), SpeedTestState.serializer())
+
     private fun url(vararg segments: String): HttpUrl =
         base.newBuilder().addPathSegments("api/v1").apply { segments.forEach { addPathSegment(it) } }.build()
 

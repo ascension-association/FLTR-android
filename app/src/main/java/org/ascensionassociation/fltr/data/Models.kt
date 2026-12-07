@@ -476,3 +476,45 @@ data class ProtocolsBody(val protocols: List<String>?)
 /** Sites allowed for every device although a domain list blocks them (GET /allowlist). */
 @Serializable
 data class Allowlist(val domains: List<String> = emptyList())
+
+/** An hour's summary for one device or person (docs/API.md, GET /history, type "hour"). */
+@Serializable
+data class HistoryHour(
+    val type: String = "",
+    val time: String = "",
+    val user: String? = null,
+    /** "mac ..." or "ip ..."; null on a person's own entry (their managed time and app time). */
+    val device: String? = null,
+    /** Everything the device moved to and from the internet in the hour. */
+    val bytes: Long = 0,
+    /** How long each app (nDPI protocol name) was in use in the hour, from FLTR 0.3.3. */
+    @SerialName("app_seconds") val appSeconds: Map<String, Long> = emptyMap(),
+)
+
+/** GET /metrics (FLTR 0.3.3): what's blocked, and the internet's speed. */
+@Serializable
+data class FltrMetrics(
+    /** Domains blocked by kind of site; null until network protection's lists load. */
+    @SerialName("blocked_domains") val blockedDomains: Map<String, Int>? = null,
+    @SerialName("blocked_domains_total") val blockedDomainsTotal: Int = 0,
+    @SerialName("speed_test") val speedTest: SpeedTestState = SpeedTestState(),
+)
+
+@Serializable
+data class SpeedTestState(
+    val available: Boolean = false,
+    val running: Boolean = false,
+    val last: SpeedTestResult? = null,
+    /** Why a newer test than [last] failed. */
+    val error: String? = null,
+)
+
+@Serializable
+data class SpeedTestResult(
+    val time: String = "",
+    @SerialName("download_mbps") val downloadMbps: Double = 0.0,
+    @SerialName("upload_mbps") val uploadMbps: Double = 0.0,
+    @SerialName("latency_ms") val latencyMs: Double = 0.0,
+    /** The test server's location code, e.g. "DEN". */
+    val server: String? = null,
+)

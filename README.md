@@ -12,6 +12,7 @@ and choose which devices belong to whom, all from your phone on your home Wi-Fi.
 | **Person** (tap a card) | Pause until the daily reset, extra time (+15m … +2h, or take some back), daily allowance (0–24 h in 15-min steps, or FLTR's default), devices (add from what FLTR has seen or by MAC/IP; `rules.txt` devices are shown locked), recent blocks. |
 | **Devices** | Everything FLTR has seen on the network, with its software label, last site, and owner. Tap to assign it to a person (by MAC or IP). |
 | **Activity** | The block log by day, filterable by person, with why each block happened (always blocked, out of time, paused). |
+| **Metrics** | Each person's internet use and time by kind of app (games, video sites, social media ...) for today or the last 7 days, an on-demand speed test of the home internet run from the appliance, and how many sites are blocked by kind. Needs FLTR 0.3.3. |
 | **FLTR** | Filtering mode, fail-closed/fail-open, uptime, next reset, rule counts, managed apps, connection details, and *Forget this appliance*. |
 
 It uses every endpoint of the FLTR app API v1 (`docs/API.md` upstream).

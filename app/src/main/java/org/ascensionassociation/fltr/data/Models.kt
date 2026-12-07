@@ -168,7 +168,7 @@ data class FltrUser(
 data class Bedtime(val from: String, val to: String) {
     companion object {
         /** What a new bedtime starts as. */
-        val DEFAULT = Bedtime("22:00", "05:00")
+        val DEFAULT = Bedtime("22:30", "04:30")
     }
 }
 

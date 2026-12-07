@@ -109,7 +109,7 @@ data class ProtectionEvent(
     val devices: List<String> = emptyList(),
 ) {
     /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
-    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED
+    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK
 
     companion object {
         const val KIND_WAITING = "waiting"
@@ -126,6 +126,10 @@ data class ProtectionEvent(
         const val KIND_SIGNIN = "signin"
         /** Too many wrong PINs for a person: signing in as them is locked for a while. */
         const val KIND_PIN_LOCKED = "pin_locked"
+        /** Another device steers traffic the way FLTR does (another filtering box); FLTR leaves it alone. */
+        const val KIND_STEER_CONFLICT = "steer_conflict"
+        /** The home network is too large for FLTR to scan, or it steers as many devices as it can. */
+        const val KIND_LARGE_NETWORK = "large_network"
     }
 }
 

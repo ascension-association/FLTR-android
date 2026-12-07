@@ -54,8 +54,8 @@ previous person's app settings first. While the app is open it polls status and 
   tint `#DDE3EE` in the launcher icon, the splash screen and the pairing screen.
 * **Type:** [Nunito](https://fonts.google.com/specimen/Nunito) (variable font, bundled; SIL OFL,
   see `branding/Nunito-OFL.txt`).
-* **UX references:** per-person cards with quick pause and bonus time (Gryphon Connect), people
-  who own several devices (Firewalla Users), and a big daily-time ring (the parental-control app on Google Play).
+* **UX patterns:** per-person cards with quick pause and bonus time, people who own several
+  devices, and a big daily-time ring.
 
 ## Building
 

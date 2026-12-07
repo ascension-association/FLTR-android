@@ -171,7 +171,7 @@ object ProtectionAlerts {
     }
 
     private fun blockLine(e: BlockEntry): String {
-        val who = e.user?.let(::displayName) ?: e.clientLabel ?: e.client
+        val who = e.user?.let(::displayName) ?: e.clientLabel ?: e.clientAddress
         return when {
             e.isChange -> "Settings changed: " + (e.detail?.let(::friendlyCategories) ?: "")
             e.fromList -> "$who: ${e.app}" + (e.host?.let { " ($it)" } ?: "")

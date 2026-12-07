@@ -217,7 +217,7 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null
         else -> Triple(Icons.Rounded.Block, MaterialTheme.colorScheme.tertiary, "Always blocked")
         }
     }
-    val who = entry.user?.let(::displayName) ?: entry.clientLabel ?: entry.client
+    val who = entry.user?.let(::displayName) ?: entry.clientLabel ?: entry.clientAddress
     Row(
         Modifier
             .fillMaxWidth()
@@ -238,7 +238,7 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                (if (entry.isChange) listOfNotNull(entry.detail?.let(::friendlyCategories)?.replaceFirstChar { it.uppercase() }, "from ${entry.client}")
+                (if (entry.isChange) listOfNotNull(entry.detail?.let(::friendlyCategories)?.replaceFirstChar { it.uppercase() }, "from ${entry.clientAddress}")
                 else if (entry.fromList) listOfNotNull(entry.host, why)
                 else listOfNotNull(why, entry.host, entry.clientLabel.takeIf { showUser && entry.user != null }))
                     .joinToString(" · "),

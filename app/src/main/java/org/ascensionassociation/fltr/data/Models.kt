@@ -269,6 +269,8 @@ data class BlockEntry(
     val time: String,
     val proto: String = "",
     val client: String = "",
+    /** When [client] is the device's IPv6 address: its IPv4 one, if the box knows it. */
+    @SerialName("client_v4") val clientV4: String? = null,
     @SerialName("client_port") val clientPort: Int? = null,
     val server: String = "",
     @SerialName("server_port") val serverPort: Int? = null,
@@ -298,6 +300,9 @@ data class BlockEntry(
      */
     val routine: Boolean = false,
 ) {
+    /** The device's address for people: IPv4 when known, which they recognise, else [client]. */
+    val clientAddress: String get() = clientV4?.takeIf { it.isNotEmpty() } ?: client
+
     /** Not a block: a parent changed what FLTR blocks, from the phone at [client]. */
     val isChange: Boolean get() = reason == REASON_CHANGE
 

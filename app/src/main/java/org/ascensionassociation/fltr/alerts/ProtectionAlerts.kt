@@ -193,6 +193,8 @@ object ProtectionAlerts {
         ProtectionEvent.KIND_ONE_WAY -> "FLTR fixed a way around it"
         ProtectionEvent.KIND_SIGNIN -> "Signed in on a new device"
         ProtectionEvent.KIND_PIN_LOCKED -> "Too many wrong PINs"
+        ProtectionEvent.KIND_STEER_CONFLICT -> "Another device is redirecting traffic"
+        ProtectionEvent.KIND_LARGE_NETWORK -> "Some devices may not be protected"
         else -> "FLTR's protection changed"
     }
 }

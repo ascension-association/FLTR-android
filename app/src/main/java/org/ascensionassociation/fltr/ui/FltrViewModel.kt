@@ -783,8 +783,8 @@ class FltrViewModel(
 
     private suspend fun pollSpeedTest(api: FltrApi) {
         try {
-            // About 20 seconds; give up on watching after 2 minutes.
-            repeat(60) {
+            // Usually under a minute; give up on watching after 3 minutes.
+            repeat(90) {
                 kotlinx.coroutines.delay(2_000)
                 val m = api.metrics()
                 _metrics.update { it.copy(metrics = m) }

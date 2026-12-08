@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -352,11 +353,28 @@ private fun topApps(c: CategoryTime): String? =
 @Composable
 private fun BlockedCard(domains: Map<String, Int>, total: Int) {
     StickerCard(Modifier.fillMaxWidth()) {
-        CardTitle(Icons.Rounded.Block, "Blocked sites", "${formatCount(total)} domains blocked right now, by kind of site.")
+        CardTitle(Icons.Rounded.Block, "Blocked sites", "FLTR is protecting you from this many bad sites")
         Spacer(Modifier.height(8.dp))
-        val sorted = domains.entries.sortedByDescending { it.value }
-        val max = (sorted.firstOrNull()?.value ?: 1).coerceAtLeast(1)
-        sorted.forEach { (cat, n) -> HBar(cat, formatCount(n), n.toFloat() / max, null) }
+        TableRow("Kind of site", "Sites", header = true)
+        domains.entries.sortedByDescending { it.value }.forEach { (cat, n) ->
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            TableRow(cat, formatCount(n))
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        TableRow("Total", formatCount(total), header = true)
+    }
+}
+
+/** One row of a two-column table: a name on the left, a number right-aligned. */
+@Composable
+private fun TableRow(label: String, value: String, header: Boolean = false) {
+    val style = if (header) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = style, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = style, textAlign = TextAlign.End)
     }
 }
 

@@ -161,11 +161,11 @@ private fun SpeedTestCard(st: SpeedTestState?, testing: Boolean, onSpeedTest: ()
         }
         Text(
             when {
-                testing -> "Testing from the appliance, about 20 seconds…"
+                testing -> "Testing from the appliance, up to a minute…"
                 last != null -> "Tested " + (parseTime(last.time)?.let { formatRelative(it) } ?: "") +
                     (last.server?.takeIf { it.isNotBlank() }?.let { " via $it" } ?: "") +
                     ". Measures your home internet itself, not Wi-Fi."
-                else -> "Measures your home internet from the appliance, not Wi-Fi. Takes about 20 seconds."
+                else -> "Measures your home internet from the appliance, not Wi-Fi. Takes up to a minute."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

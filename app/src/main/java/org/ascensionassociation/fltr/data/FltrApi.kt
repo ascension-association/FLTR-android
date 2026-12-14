@@ -92,6 +92,14 @@ class FltrApi(
     suspend fun setBlocked(mac: String, blocked: Boolean): BlockedBody =
         call(if (blocked) "PUT" else "DELETE", url("blocked", mac), null, BlockedBody.serializer())
 
+    /**
+     * Removes a device from FLTR's list (by MAC address, else IP address),
+     * with its name: for a guest's device that won't be back.
+     */
+    suspend fun forgetDevice(id: String) {
+        execute("DELETE", url("devices", id), null)
+    }
+
     /** Recent blocks, oldest first, as the API returns them. */
     suspend fun blocks(user: String? = null, since: Instant? = null, limit: Int = 200): List<BlockEntry> {
         val u = url("blocks").newBuilder().apply {

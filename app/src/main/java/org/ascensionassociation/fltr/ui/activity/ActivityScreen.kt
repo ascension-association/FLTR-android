@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.ZoneId
 import org.ascensionassociation.fltr.data.BlockEntry
+import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.HomeState
 import org.ascensionassociation.fltr.ui.appliance.friendlyCategories
@@ -140,6 +141,7 @@ fun ActivityScreen(
                                 showUser = filter == null,
                                 onClick = if (e?.canAllow == true) ({ allowing = e }) else null,
                                 onSetBedtime = bedtimeAction(state.users, onOpenUser),
+                                devices = state.devices,
                             )
                         }
                     }
@@ -201,7 +203,7 @@ private fun AllowSiteDialog(entry: BlockEntry, onAllow: (String) -> Unit, onDism
  * shows as information, not a block. [onClick] offers to allow the site.
  */
 @Composable
-fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null) {
+fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null, devices: List<SeenDevice> = emptyList()) {
     val extra = FltrTheme.colors
     val (icon, tint, why) = when {
         entry.routine -> Triple(Icons.Rounded.Public, MaterialTheme.colorScheme.outline, "Routine: a device checking for encrypted DNS by itself")
@@ -217,7 +219,8 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null
         else -> Triple(Icons.Rounded.Block, MaterialTheme.colorScheme.tertiary, "Always blocked")
         }
     }
-    val who = entry.user?.let(::displayName) ?: entry.clientLabel ?: entry.clientAddress
+    val device = entry.deviceLabel(devices)
+    val who = entry.user?.let(::displayName) ?: device
     Row(
         Modifier
             .fillMaxWidth()
@@ -238,9 +241,9 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                (if (entry.isChange) listOfNotNull(entry.detail?.let(::friendlyCategories)?.replaceFirstChar { it.uppercase() }, "from ${entry.clientAddress}")
+                (if (entry.isChange) listOfNotNull(entry.detail?.let(::friendlyCategories)?.replaceFirstChar { it.uppercase() }, "from $device")
                 else if (entry.fromList) listOfNotNull(entry.host, why)
-                else listOfNotNull(why, entry.host, entry.clientLabel.takeIf { showUser && entry.user != null }))
+                else listOfNotNull(why, entry.host, device.takeIf { showUser && entry.user != null }))
                     .joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

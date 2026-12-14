@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.TabletAndroid
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
@@ -107,10 +109,14 @@ fun DevicesScreen(
     onSignOut: (SignInSession) -> Unit = {},
     onExtend: (SignInSession, Instant) -> Unit = { _, _ -> },
     onBlock: (SeenDevice, Boolean) -> Unit = { _, _ -> },
+    /** Removes a device that came by once from the list. */
+    onForget: (SeenDevice) -> Unit = {},
+    /** The parent tapped "Got it" on the guide: it's then behind the info button by the title. */
+    guideHidden: Boolean = false,
+    onHideGuide: () -> Unit = {},
 ) {
     var assigning by remember { mutableStateOf<SeenDevice?>(null) }
     var showOthers by rememberSaveable { mutableStateOf(false) }
-    var guideHidden by rememberSaveable { mutableStateOf(false) }
     val now = Instant.now()
     // Just connected first (that's the one a parent just switched on), then active, then most recent.
     val devices = state.devices.filterNot { it.router }
@@ -143,7 +149,7 @@ fun DevicesScreen(
                 item { ProblemBanner(problem, onRetry = onRefresh, onPairAgain = onPairAgain) }
             }
             if (!guideHidden && others.size + attention.count { it.user == null } > 0) {
-                item(key = "guide") { SetupGuide(hasPeople = state.users.isNotEmpty(), onHide = { guideHidden = true }) }
+                item(key = "guide") { SetupGuide(hasPeople = state.users.isNotEmpty(), onHide = onHideGuide) }
             }
             if (devices.isEmpty()) {
                 item {
@@ -210,6 +216,7 @@ fun DevicesScreen(
             onAddPerson = { body, name -> assigning = null; onAddPerson(body, name) },
             onRename = { name -> assigning = null; onRename(device, name) },
             onBlock = { on -> assigning = null; onBlock(device, on) },
+            onForget = { assigning = null; onForget(device) },
             onDismiss = { assigning = null },
         )
     }
@@ -227,23 +234,42 @@ private fun GroupTitle(text: String) {
 @Composable
 private fun SetupGuide(hasPeople: Boolean, onHide: () -> Unit) {
     StickerCard(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer) {
-        Text("Find each child's devices", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        Text(
-            (if (hasPeople) "" else "First add each child on the Family tab. ") +
-                "Only devices you give to someone get screen time limits; the rest can stay as they are. Two easy ways to find a device:",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        Text(
-            "• On the child's phone or tablet, open my.fltr.us and tap “Is this your device?”. You'll get a request to confirm.\n" +
-                "• Or turn the device's Wi-Fi off and on: it shows up at the top as Just connected.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(top = 6.dp),
-        )
+        Text(GUIDE_TITLE, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        GuideText(hasPeople, MaterialTheme.colorScheme.onPrimaryContainer)
         TextButton(shape = MaterialTheme.shapes.small, onClick = onHide, modifier = Modifier.align(Alignment.End)) { Text("Got it") }
     }
+}
+
+private const val GUIDE_TITLE = "Find each child's devices"
+
+@Composable
+private fun GuideText(hasPeople: Boolean, color: androidx.compose.ui.graphics.Color) {
+    Text(
+        (if (hasPeople) "" else "First add each child on the Family tab. ") +
+            "Only devices you give to someone get screen time limits; the rest can stay as they are. Two easy ways to find a device:",
+        style = MaterialTheme.typography.bodyMedium,
+        color = color,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    Text(
+        "• On the child's phone or tablet, open my.fltr.us and tap “Is this your device?”. You'll get a request to confirm.\n" +
+            "• Or turn the device's Wi-Fi off and on: it shows up at the top as Just connected.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = color,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+}
+
+/** The guide again, from the info button by the Devices title, once it's been put away. */
+@Composable
+fun DevicesGuideDialog(hasPeople: Boolean, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+        title = { Text(GUIDE_TITLE) },
+        text = { Column { GuideText(hasPeople, MaterialTheme.colorScheme.onSurfaceVariant) } },
+        confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Got it") } },
+    )
 }
 
 /** The icon for a kind of device. */
@@ -427,9 +453,14 @@ private fun AssignSheet(
     onAddPerson: (body: DeviceBody, name: String?) -> Unit,
     onRename: (name: String) -> Unit,
     onBlock: (Boolean) -> Unit,
+    onForget: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var confirmBlock by remember { mutableStateOf(false) }
+    var confirmForget by remember { mutableStateOf(false) }
+    // Only a device that's nobody's and not blocked or signed in: one that
+    // came by once. Someone's device would vanish with their limits still on it.
+    val forgettable = device.user == null && !device.blocked && !device.held && session == null
     var byMac by remember { mutableStateOf(device.mac != null) }
     var name by rememberSaveable { mutableStateOf(device.name.orEmpty()) }
     val renamed = name.trim() != device.name.orEmpty()
@@ -573,7 +604,46 @@ private fun AssignSheet(
                     )
                 }
             }
+            if (forgettable) {
+                Spacer(Modifier.height(if (device.mac != null) 16.dp else 20.dp))
+                if (device.mac == null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(Modifier.height(12.dp))
+                }
+                OutlinedButton(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { confirmForget = true },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Icon(Icons.Rounded.Delete, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text("Remove from list")
+                }
+                Text(
+                    "For a guest's device or one that came by once. If it comes back, it shows up again as new.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         }
+    }
+    if (confirmForget) {
+        AlertDialog(
+            onDismissRequest = { confirmForget = false },
+            icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+            title = { Text("Remove ${device.title ?: "this device"}?") },
+            text = {
+                Text(
+                    "It leaves the list" + (if (device.name != null) ", and its name is forgotten" else "") +
+                        ". It isn't blocked: if it uses your internet again, it shows up as a new device.",
+                )
+            },
+            confirmButton = {
+                Button(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false; onForget() }) { Text("Remove") }
+            },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false }) { Text("Cancel") } },
+        )
     }
     if (confirmBlock) {
         AlertDialog(

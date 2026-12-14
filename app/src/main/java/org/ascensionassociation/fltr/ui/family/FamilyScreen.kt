@@ -141,6 +141,7 @@ fun FamilyScreen(
                         onOpen = onOpenAlerts,
                         onClear = { prefs.clearFromHome(it.stableKey, newest.mapNotNull { a -> a.time }.minOrNull()) },
                         onSetBedtime = bedtimeAction(state.users, onOpenUser),
+                        devices = state.devices,
                     ) }
             }
             if (state.loaded && state.users.isEmpty()) {

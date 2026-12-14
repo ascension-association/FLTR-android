@@ -35,6 +35,7 @@ import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.FltrUser
 import org.ascensionassociation.fltr.data.ProtectionEvent
+import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.components.StickerCard
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
@@ -183,8 +184,9 @@ fun AlertRow(
     showUser: Boolean = true,
     onClick: (() -> Unit)? = null,
     onSetBedtime: (ProtectionEvent) -> (() -> Unit)? = { null },
+    devices: List<SeenDevice> = emptyList(),
 ) = when (item) {
-    is AlertItem.Block -> BlockRow(item.entry, showUser, onClick)
+    is AlertItem.Block -> BlockRow(item.entry, showUser, onClick, devices)
     is AlertItem.Bedtime -> BedtimeRow(item, showUser)
     is AlertItem.Event -> EventRow(item.event, onSetBedtime(item.event))
 }
@@ -201,6 +203,7 @@ fun AlertsCard(
     onOpen: () -> Unit,
     onClear: (AlertItem) -> Unit,
     onSetBedtime: (ProtectionEvent) -> (() -> Unit)? = { null },
+    devices: List<SeenDevice> = emptyList(),
 ) {
     StickerCard(Modifier.fillMaxWidth(), onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +220,7 @@ fun AlertsCard(
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 6.dp)) {
-            items.forEach { item -> key(item.stableKey) { SwipeToClear(onClear = { onClear(item) }) { AlertRow(item, onSetBedtime = onSetBedtime) } } }
+            items.forEach { item -> key(item.stableKey) { SwipeToClear(onClear = { onClear(item) }) { AlertRow(item, onSetBedtime = onSetBedtime, devices = devices) } } }
         }
     }
 }

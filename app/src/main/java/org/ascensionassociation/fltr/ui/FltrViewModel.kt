@@ -632,6 +632,29 @@ class FltrViewModel(
         _messages.send(if (blocked) "$what is blocked from the internet" else "$what is back online")
     }
 
+    /** Removes a device that came by once (a guest's, say) from the list; it's listed again if it comes back. */
+    fun forgetDevice(device: SeenDevice) = launchCall { api ->
+        val what = device.title ?: "The device"
+        try {
+            api.forgetDevice(device.mac ?: device.ip)
+        } catch (e: ApiException.Server) {
+            // Older appliances only answer GET on /devices.
+            if (e.code != 405) throw e
+            _messages.send("Update your FLTR appliance to remove devices")
+            return@launchCall
+        } catch (_: ApiException.AlreadyPaired) {
+            // 409: someone's, or blocked, on another phone meanwhile.
+            refreshDevicesNow(api)
+            _messages.send("$what can't be removed now: it's someone's, or blocked")
+            return@launchCall
+        } catch (_: ApiException.NotFound) {
+            // Already gone.
+        }
+        _home.update { s -> s.copy(devices = s.devices.filterNot { it.ip == device.ip && it.mac == device.mac }) }
+        refreshDevicesNow(api)
+        _messages.send("Removed $what from the list")
+    }
+
     fun renameDevice(device: SeenDevice, name: String) = launchCall { api ->
         val trimmed = name.trim()
         setSeenName(api, device, trimmed)

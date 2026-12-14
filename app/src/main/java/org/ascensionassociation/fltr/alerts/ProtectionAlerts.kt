@@ -28,6 +28,7 @@ import org.ascensionassociation.fltr.data.ApiException
 import org.ascensionassociation.fltr.data.FltrApi
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.ProtectionEvent
+import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.appliance.friendlyCategories
 import org.ascensionassociation.fltr.util.displayName
@@ -147,8 +148,11 @@ object ProtectionAlerts {
         }
     }
 
-    /** One notification summing up the new [pushes] entries in [all], oldest first. */
-    fun notifyBlocks(context: Context, all: List<BlockEntry>) {
+    /**
+     * One notification summing up the new [pushes] entries in [all], oldest
+     * first. [devices] name the devices that aren't anyone's (see [needsDevices]).
+     */
+    fun notifyBlocks(context: Context, all: List<BlockEntry>, devices: List<SeenDevice> = emptyList()) {
         val entries = all.filter(::pushes)
         if (entries.isEmpty() || !allowed(context) || !AlertPrefs.get(context).blocks) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -164,7 +168,7 @@ object ProtectionAlerts {
                 .putExtra(EXTRA_OPEN_ACTIVITY, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val lines = entries.asReversed().map(::blockLine)
+        val lines = entries.asReversed().map { blockLine(it, devices) }
         val changes = entries.count { it.isChange }
         val title = when {
             entries.size == 1 -> lines[0]
@@ -175,7 +179,13 @@ object ProtectionAlerts {
         val n = NotificationCompat.Builder(context, BLOCKS_CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title)
-            .setContentText(if (entries.size == 1) entries[0].host ?: "" else lines.first())
+            .setContentText(
+                when {
+                    entries.size > 1 -> lines.first()
+                    entries[0].isChange -> "From " + entries[0].deviceLabel(devices)
+                    else -> entries[0].host ?: ""
+                },
+            )
             .setStyle(NotificationCompat.InboxStyle().also { s -> lines.take(6).forEach { s.addLine(it) } })
             .setNumber(entries.size)
             .setContentIntent(open)
@@ -188,8 +198,16 @@ object ProtectionAlerts {
         }
     }
 
-    private fun blockLine(e: BlockEntry): String {
-        val who = e.user?.let(::displayName) ?: e.clientLabel ?: e.clientAddress
+    /**
+     * Whether naming [all]'s notified entries needs the devices list: some
+     * device isn't anyone's and has no name from the appliance.
+     */
+    fun needsDevices(all: List<BlockEntry>): Boolean =
+        all.any { pushes(it) && (it.user == null || it.isChange) && it.clientName.isNullOrBlank() }
+
+    /** Who did it: the person, else the device's name, else its IPv4 address, else its IPv6 one. */
+    private fun blockLine(e: BlockEntry, devices: List<SeenDevice>): String {
+        val who = e.user?.let(::displayName) ?: e.deviceLabel(devices)
         return when {
             e.isChange -> "Settings changed: " + (e.detail?.let(::friendlyCategories) ?: "")
             e.fromList -> "$who: ${e.app}" + (e.host?.let { " ($it)" } ?: "")
@@ -241,7 +259,10 @@ class ProtectionCheckService : JobService() {
                         // Oldest first; notifyBlocks keeps only what's worth a notification.
                         val new = api.blocks(since = since, limit = 100)
                         new.mapNotNull { parseTime(it.time) }.maxOrNull()?.let { prefs.blocksSince = it }
-                        ProtectionAlerts.notifyBlocks(app, new)
+                        val devices = if (ProtectionAlerts.needsDevices(new)) {
+                            try { api.devices() } catch (_: ApiException) { emptyList() }
+                        } else emptyList()
+                        ProtectionAlerts.notifyBlocks(app, new, devices)
                     }
                 }
             } catch (_: ApiException) {

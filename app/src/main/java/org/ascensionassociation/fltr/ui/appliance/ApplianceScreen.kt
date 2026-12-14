@@ -53,6 +53,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.material.icons.rounded.Check
+import org.ascensionassociation.fltr.data.ProtocolList
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextAlign
@@ -104,7 +106,10 @@ fun ApplianceScreen(
     onSetSignIn: (Boolean) -> Unit = {},
     onSetIpv6Blocked: (Boolean) -> Unit = {},
 ) {
-    LaunchedEffect(Unit) { onLoadAllowlist() }
+    LaunchedEffect(Unit) {
+        onLoadAllowlist()
+        onLoadProtocols() // what's in each screen time category, for its summary
+    }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     // Pull down to load the appliance's status again (e.g. its version after an update).
@@ -160,7 +165,7 @@ fun ApplianceScreen(
                 // The router isn't listed with the devices; its address is here for reference.
                 val router = state.devices.firstOrNull { it.router }?.ip
                 status.protection?.ipv6?.let { offer -> item { Ipv6Card(offer, state.devices, router) } }
-                item { ScreenTimeCard(status, onChange = { onLoadProtocols(); choosing = true }) }
+                item { ScreenTimeCard(status, state.protocols, onChange = { onLoadProtocols(); choosing = true }) }
                 item { StatusCard(status, router, pairing.address) }
             }
             item { HouseholdPageCard(https = state.status?.pageHttps == true) }
@@ -235,12 +240,17 @@ private fun StatusCard(status: FltrStatus, router: String?, appliance: String) {
 
 /**
  * The apps and categories whose time counts toward each person's daily
- * time (the appliance's protocol list). Anything else isn't counted or limited.
+ * time (the appliance's protocol list). Anything else isn't counted or
+ * limited. Everything starts counted, so the card shows the exceptions,
+ * once [protocols] (the categories' contents) is loaded.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ScreenTimeCard(status: FltrStatus, onChange: () -> Unit) {
+private fun ScreenTimeCard(status: FltrStatus, protocols: ProtocolList?, onChange: () -> Unit) {
     val extra = FltrTheme.colors
+    val cover = remember(status.protocols, protocols) {
+        protocols?.let { coverage(status.protocols, familyCategories(it.categories)) }?.takeIf { it.isNotEmpty() }
+    }
     StickerCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.HourglassTop, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -248,19 +258,53 @@ private fun ScreenTimeCard(status: FltrStatus, onChange: () -> Unit) {
             Text("Screen time categories", style = MaterialTheme.typography.titleMedium)
         }
         Text(
-            "Only time on these counts toward each person's daily time, and only these are blocked when it runs out. " +
-                "Anything not listed, gaming for example if it isn't here, isn't counted or limited.",
+            "Time on these kinds of apps counts toward each person's daily time, and they're blocked when it runs out. " +
+                "FLTR starts with all of them except Calls, so children can always call home. Untick any you don't want counted or limited.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            status.protocols.forEach {
-                Pill(
-                    entryLabel(it),
-                    container = extra.goodContainer,
-                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+        if (cover == null) {
+            // Not loaded yet, or an appliance without categories: what's in effect, as it is.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                status.protocols.forEach {
+                    Pill(entryLabel(it), container = extra.goodContainer, content = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+            }
+        } else {
+            val counted = cover.filter { it.all }
+            val partly = cover.filter { !it.all && !it.none }
+            val off = cover.filter { it.none }
+            Pill(
+                if (counted.size == cover.size) "All ${cover.size} kinds of apps counted"
+                else "${counted.size} of ${cover.size} kinds of apps counted",
+                container = extra.goodContainer,
+                content = MaterialTheme.colorScheme.onSecondaryContainer,
+                icon = Icons.Rounded.Check,
+            )
+            if (counted.size == cover.size) {
+                Text(
+                    cover.take(5).joinToString(", ") { it.category.label } + (if (cover.size > 5) " and ${cover.size - 5} more." else "."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
+            }
+            if (partly.isNotEmpty()) {
+                CoverageGroup("Partly counted") {
+                    partly.forEach {
+                        Pill(
+                            "${it.category.label} (${it.counted} of ${it.category.protocols.size})",
+                            container = extra.warnContainer,
+                            content = extra.onWarnContainer,
+                        )
+                    }
+                }
+            }
+            if (off.isNotEmpty()) {
+                CoverageGroup("Not counted or limited") {
+                    off.forEach { Pill(it.category.label) }
+                }
             }
         }
         Button(shape = MaterialTheme.shapes.small, onClick = onChange, modifier = Modifier.padding(top = 12.dp)) {
@@ -269,6 +313,13 @@ private fun ScreenTimeCard(status: FltrStatus, onChange: () -> Unit) {
             Text("Change categories")
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CoverageGroup(title: String, pills: @Composable () -> Unit) {
+    Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { pills() }
 }
 
 /** FLTR's page for everyone at home, which opens in the browser (on the home network). */

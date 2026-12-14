@@ -17,6 +17,8 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -56,6 +58,7 @@ import org.ascensionassociation.fltr.data.DeviceBody
 import org.ascensionassociation.fltr.ui.activity.ActivityScreen
 import org.ascensionassociation.fltr.ui.appliance.ApplianceScreen
 import org.ascensionassociation.fltr.ui.components.ProblemState
+import org.ascensionassociation.fltr.ui.devices.DevicesGuideDialog
 import org.ascensionassociation.fltr.ui.devices.DevicesScreen
 import org.ascensionassociation.fltr.ui.family.FamilyScreen
 import org.ascensionassociation.fltr.ui.pair.PairScreen
@@ -118,6 +121,8 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
     var addPersonDevice by remember { mutableStateOf<DeviceBody?>(null) }
     // A name typed for that device before choosing "Someone new".
     var addPersonDeviceName by remember { mutableStateOf<String?>(null) }
+    val uiPrefs = UiPrefs.get(LocalContext.current)
+    var showDevicesGuide by rememberSaveable { mutableStateOf(false) }
 
     // Poll while the app is on screen; stop in the background.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -149,6 +154,18 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(tab.title, modifier = Modifier.weight(1f))
                                 ProtectionBadge(status, Modifier.padding(end = 12.dp))
+                            }
+                        } else if (tab == Tab.Devices && uiPrefs.devicesGuideHidden) {
+                            // The guide to finding each child's devices, put away with "Got it".
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(tab.title)
+                                IconButton(onClick = { showDevicesGuide = true }) {
+                                    Icon(
+                                        Icons.Outlined.Info,
+                                        contentDescription = "How to find each child's devices",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         } else {
                             Text(tab.title)
@@ -254,6 +271,9 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onSignOut = vm::signOut,
                     onExtend = vm::extendSession,
                     onAddPerson = { device, name -> addPersonDevice = device; addPersonDeviceName = name; addPerson = true },
+                    onForget = vm::forgetDevice,
+                    guideHidden = uiPrefs.devicesGuideHidden,
+                    onHideGuide = { uiPrefs.hideDevicesGuide() },
                 )
             }
             composable(Tab.Activity.route) {
@@ -331,6 +351,10 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onSetPin = vm::setPin,
                 )
             }
+        }
+
+        if (showDevicesGuide) {
+            DevicesGuideDialog(hasPeople = state.users.isNotEmpty(), onDismiss = { showDevicesGuide = false })
         }
 
         if (addPerson) {

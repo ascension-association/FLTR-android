@@ -59,4 +59,17 @@ class ManagedAppsTest {
         assertEquals("YouTube", entryLabel("YouTube"))
         assertEquals("now manages Social media, TikTok", friendlyCategories("now manages category:SocialNetwork, TikTok"))
     }
+
+    @Test
+    fun coverageShowsWhatIsntCounted() {
+        // FLTR's default: every family category, whole.
+        val everything = coverage(listOf("category:Media", "category:SocialNetwork", "category:Children"), cats)
+        assertTrue(everything.all { it.all })
+        // Social media unticked, and only YouTube of video sites.
+        val some = coverage(listOf("YouTube", "category:Children"), cats).associateBy { it.category.name }
+        assertEquals(1, some.getValue("Media").counted)
+        assertFalse(some.getValue("Media").all || some.getValue("Media").none)
+        assertTrue(some.getValue("SocialNetwork").none)
+        assertTrue(some.getValue("Children").all)
+    }
 }

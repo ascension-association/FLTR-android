@@ -54,8 +54,9 @@ fun ManagedAppsSheet(
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Text("Screen time categories", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Only time on these counts toward each person's daily time. Once it runs out they're blocked, " +
-                    "and for anyone with no daily time they're always blocked. Anything not chosen isn't counted or limited.",
+                "Time on the ticked ones counts toward each person's daily time, and they're blocked once it runs out " +
+                    "(always, for anyone with no daily time). FLTR starts with all of them except Calls. " +
+                    "Untick any you don't want counted or limited, or open one to choose its apps one by one.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),

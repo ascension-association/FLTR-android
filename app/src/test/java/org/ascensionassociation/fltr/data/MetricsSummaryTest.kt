@@ -71,6 +71,22 @@ class MetricsSummaryTest {
     }
 
     @Test
+    fun sumsLookupsPerPersonLeavingOutOther() {
+        val hours = listOf(
+            HistoryHour(
+                type = "hour", time = "2026-12-08T19:00:00Z", user = "bill", device = "mac 01",
+                topLookups = listOf(DomainCount("roblox.com", 30), DomainCount("google.com", 12), DomainCount("other", 99)),
+            ),
+            HistoryHour(
+                type = "hour", time = "2026-12-08T20:00:00Z", user = "bill", device = "mac 02",
+                topLookups = listOf(DomainCount("google.com", 20)),
+            ),
+        )
+        val bill = summarizeUsage(hours, MetricsPeriod.Today, categoryIndex(categories), now, zone).single()
+        assertEquals(listOf("google.com" to 32L, "roblox.com" to 30L), bill.lookups)
+    }
+
+    @Test
     fun formats() {
         assertEquals("950 B", formatBytes(950))
         assertEquals("1.5 KB", formatBytes(1_500))

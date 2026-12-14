@@ -107,9 +107,14 @@ data class ProtectionEvent(
     val user: String? = null,
     val minutes: Int = 0,
     val devices: List<String> = emptyList(),
+    /** For [KIND_BYPASS]: the VPN or proxy services looked up (also [user], [from] and [devices]). */
+    val sites: List<String> = emptyList(),
 ) {
     /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
-    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK
+    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_BYPASS
+
+    /** Kinds the appliance updates as they go on (one per person per night or day): their notifications are kept up to date. */
+    val grows: Boolean get() = kind == KIND_NIGHT || kind == KIND_BYPASS
 
     companion object {
         const val KIND_WAITING = "waiting"
@@ -117,6 +122,8 @@ data class ProtectionEvent(
         const val KIND_ROUTER_SIDE = "router_side"
         const val KIND_REQUEST = "request"
         const val KIND_NIGHT = "night_activity"
+        /** A device looked up several VPN or proxy services in a few minutes (FLTR 0.3.11): one per person or device per day. */
+        const val KIND_BYPASS = "bypass_attempt"
         /** The router offers IPv6 ([Protection.ipv6]), and [KIND_IPV6_OFF] when it stopped. */
         const val KIND_IPV6 = "ipv6"
         const val KIND_IPV6_OFF = "ipv6_off"
@@ -504,9 +511,15 @@ data class HistoryHour(
     val bytes: Long = 0,
     /** How long each app (nDPI protocol name) was in use in the hour, from FLTR 0.3.3. */
     @SerialName("app_seconds") val appSeconds: Map<String, Long> = emptyMap(),
+    /** The sites the device looked up most in the hour, from FLTR 0.3.11 ("other" for the rest). */
+    @SerialName("top_lookups") val topLookups: List<DomainCount> = emptyList(),
     /** Time per website no app accounts for (the TLS, QUIC and HTTP of [appSeconds]), from FLTR 0.3.10. */
     @SerialName("site_seconds") val siteSeconds: Map<String, Long> = emptyMap(),
 )
+
+/** How many times a site was looked up in an hour. */
+@Serializable
+data class DomainCount(val domain: String, val count: Long)
 
 /** GET /metrics (FLTR 0.3.3): what's blocked, and the internet's speed. */
 @Serializable

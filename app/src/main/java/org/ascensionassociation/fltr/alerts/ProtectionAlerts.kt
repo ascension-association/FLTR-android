@@ -77,8 +77,8 @@ object ProtectionAlerts {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    /** Whether [e] gets a notification: someone online late at night. */
-    fun pushes(e: ProtectionEvent): Boolean = e.kind == ProtectionEvent.KIND_NIGHT
+    /** Whether [e] gets a notification: someone online late at night, or trying to get around FLTR. */
+    fun pushes(e: ProtectionEvent): Boolean = e.kind == ProtectionEvent.KIND_NIGHT || e.kind == ProtectionEvent.KIND_BYPASS
 
     /** Whether [e] gets a notification: a settings change, going online at bedtime, or an adult site. */
     fun pushes(e: BlockEntry): Boolean =
@@ -96,8 +96,8 @@ object ProtectionAlerts {
         if (events.isEmpty() || !allowed(context) || !AlertPrefs.get(context).protection) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Online late at night", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "When someone without a bedtime is online late at night"
+            NotificationChannel(CHANNEL, "Late at night, and getting around FLTR", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "When someone without a bedtime is online late at night, or a device tries VPN or proxy apps"
             }
         )
         for (e in events) if (!post(context, e, quietly = false)) return
@@ -224,6 +224,7 @@ object ProtectionAlerts {
         ProtectionEvent.KIND_ROUTER_SIDE -> "Something was plugged into FLTR"
         ProtectionEvent.KIND_REQUEST -> "New request"
         ProtectionEvent.KIND_NIGHT -> "Online late at night"
+        ProtectionEvent.KIND_BYPASS -> "Trying to get around FLTR"
         ProtectionEvent.KIND_IPV6 -> "IPv6 gets around FLTR"
         ProtectionEvent.KIND_IPV6_OFF -> "IPv6 no longer gets around FLTR"
         ProtectionEvent.KIND_ONE_WAY -> "FLTR fixed a way around it"
@@ -249,7 +250,7 @@ class ProtectionCheckService : JobService() {
                 val api = FltrApi(pairing)
                 val status = api.status()
                 ProtectionAlerts.notify(app, app.events.takeUnnotified(status.events))
-                ProtectionAlerts.refresh(app, status.events.filter { it.kind == ProtectionEvent.KIND_NIGHT })
+                ProtectionAlerts.refresh(app, status.events.filter { it.grows })
                 val prefs = AlertPrefs.get(app)
                 if (prefs.blocks) {
                     val since = prefs.blocksSince

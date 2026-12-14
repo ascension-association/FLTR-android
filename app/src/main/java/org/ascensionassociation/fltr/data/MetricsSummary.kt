@@ -52,6 +52,8 @@ data class PersonUsage(
     val bytes: List<Long>,
     /** Time per kind of app, most first. */
     val time: List<CategoryTime>,
+    /** Sites looked up, and how many times, most first (FLTR 0.3.11 and later). */
+    val lookups: List<Pair<String, Long>> = emptyList(),
 ) {
     val totalBytes: Long get() = bytes.sum()
 }
@@ -104,6 +106,7 @@ fun summarizeUsage(
     val bytes = mutableMapOf<String?, LongArray>()
     val apps = mutableMapOf<String?, MutableMap<String, Long>>()
     val sites = mutableMapOf<String?, MutableMap<String, Long>>()
+    val lookups = mutableMapOf<String?, MutableMap<String, Long>>()
     for (h in hours) {
         if (h.type != "hour") continue
         val t = parseTime(h.time) ?: continue
@@ -118,14 +121,19 @@ fun summarizeUsage(
         for ((site, s) in h.siteSeconds) {
             if (s > 0) sites.getOrPut(who) { mutableMapOf() }.merge(site, s, Long::plus)
         }
+        // "other" sums an hour's rest: not a site.
+        for (l in h.topLookups) {
+            if (l.count > 0 && l.domain != "other") lookups.getOrPut(who) { mutableMapOf() }.merge(l.domain, l.count, Long::plus)
+        }
     }
-    val people = (bytes.keys + apps.keys).toSet()
+    val people = (bytes.keys + apps.keys + lookups.keys).toSet()
     return people.map { who ->
         PersonUsage(
             who, bytes[who]?.toList() ?: List(buckets.size) { 0L },
             timeByCategory(apps[who].orEmpty(), categoryOf, sites[who].orEmpty()),
+            lookups[who].orEmpty().toList().sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first }),
         )
-    }.filter { it.totalBytes > 0 || it.time.isNotEmpty() }
+    }.filter { it.totalBytes > 0 || it.time.isNotEmpty() || it.lookups.isNotEmpty() }
         .sortedWith(compareBy<PersonUsage> { it.user == null }.thenByDescending { it.totalBytes })
 }
 

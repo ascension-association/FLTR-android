@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -129,6 +130,9 @@ fun MetricsScreen(
             }
             item { UsageCard(usage, buckets.map { it.second }, state.period) }
             item { TimeCard(usage, state.period) }
+            if (usage?.any { it.lookups.isNotEmpty() } == true) {
+                item { LookupsCard(usage, state.period) }
+            }
             state.metrics?.blockedDomains?.let { domains ->
                 item { BlockedCard(domains, state.metrics.blockedDomainsTotal) }
             }
@@ -384,6 +388,65 @@ private fun CategorySheet(user: String?, c: CategoryTime, period: MetricsPeriod,
     }
 }
 
+/**
+ * The sites each person's devices looked up most (FLTR 0.3.11 and later),
+ * the top few per person; tapping one opens them all.
+ */
+@Composable
+private fun LookupsCard(usage: List<PersonUsage>, period: MetricsPeriod) {
+    var open by remember(usage) { mutableStateOf<PersonUsage?>(null) }
+    StickerCard(Modifier.fillMaxWidth()) {
+        CardTitle(
+            Icons.Rounded.TravelExplore,
+            "Most looked-up sites",
+            "How often each site was looked up. Apps and pages look up many sites in the background, so it's what's busy, not time spent. Tap one for all of them.",
+        )
+        usage.filter { it.lookups.isNotEmpty() }.forEach { p ->
+            Spacer(Modifier.height(16.dp))
+            PersonHeader(p.user, lookupCount(p.lookups.sumOf { it.second }))
+            Spacer(Modifier.height(6.dp))
+            val top = p.lookups.take(5)
+            val max = top.maxOf { it.second }.coerceAtLeast(1)
+            top.forEach { (site, n) ->
+                HBar(site, lookupCount(n), n.toFloat() / max, null, onClick = { open = p }, clickLabel = "See all sites")
+            }
+            if (p.lookups.size > 5) {
+                Text(
+                    "${p.lookups.size - 5} more sites",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    open?.let { p -> LookupsSheet(p, period, onDismiss = { open = null }) }
+}
+
+/** Every site one person's devices looked up over the period, most first. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LookupsSheet(p: PersonUsage, period: MetricsPeriod, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+            Text("Most looked-up sites", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "${whoName(p.user)} · ${period.label} · ${p.lookups.size} sites",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+            )
+            val max = p.lookups.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
+            LazyColumn(Modifier.weight(1f, fill = false)) {
+                items(p.lookups, key = { it.first }) { (site, n) ->
+                    HBar(site, lookupCount(n), n.toFloat() / max, null)
+                }
+            }
+        }
+    }
+}
+
+private fun lookupCount(n: Long) = if (n == 1L) "1 lookup" else "${formatCount(n.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())} lookups"
+
 /** nDPI's names for traffic it couldn't put a name to, in words. */
 private fun appLabel(app: String): String = when {
     app == "TLS" || app == "QUIC" -> "Other secure websites"
@@ -427,11 +490,18 @@ private fun TableRow(label: String, value: String, header: Boolean = false) {
 
 /** A labelled horizontal bar: name and value as text, the bar for the comparison. */
 @Composable
-private fun HBar(label: String, value: String, fraction: Float, detail: String?, onClick: (() -> Unit)? = null) {
+private fun HBar(
+    label: String,
+    value: String,
+    fraction: Float,
+    detail: String?,
+    onClick: (() -> Unit)? = null,
+    clickLabel: String = "See all apps",
+) {
     Column(
         Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClickLabel = "See all apps", onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = clickLabel, onClick = onClick) else Modifier)
             .padding(vertical = 4.dp)
             .semantics(mergeDescendants = true) {},
     ) {

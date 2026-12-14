@@ -23,9 +23,11 @@ class PushesTest {
     }
 
     @Test
-    fun onlyLateNightEventsNotify() {
+    fun onlyLateNightAndBypassEventsNotify() {
         fun event(kind: String) = ProtectionEvent(id = kind.hashCode().toLong(), kind = kind)
         assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_NIGHT)))
+        assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_BYPASS)))
+        assertEquals(true, event(ProtectionEvent.KIND_BYPASS).grows)
         for (k in listOf(ProtectionEvent.KIND_OFFLINE, ProtectionEvent.KIND_WAITING, ProtectionEvent.KIND_REQUEST, ProtectionEvent.KIND_STEER_CONFLICT)) {
             assertEquals(false, ProtectionAlerts.pushes(event(k)))
         }

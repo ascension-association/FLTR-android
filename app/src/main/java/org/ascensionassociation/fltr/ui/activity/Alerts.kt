@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -113,6 +114,7 @@ fun EventRow(event: ProtectionEvent, onSetBedtime: (() -> Unit)? = null) {
         Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.14f), modifier = Modifier.size(36.dp)) {
             Icon(
                 when {
+                    event.kind == ProtectionEvent.KIND_BYPASS -> Icons.Rounded.VpnLock
                     event.warning -> Icons.Rounded.Warning
                     event.kind == ProtectionEvent.KIND_REQUEST -> Icons.Rounded.NotificationsActive
                     event.kind == ProtectionEvent.KIND_NIGHT -> Icons.Rounded.Bedtime

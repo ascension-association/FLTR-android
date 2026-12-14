@@ -664,9 +664,19 @@ class FltrViewModel(
         _messages.send(if (blocked) "$what is blocked from the internet" else "$what is back online")
     }
 
-    /** Removes a device that came by once (a guest's, say) from the list; it's listed again if it comes back. */
+    /**
+     * Removes a device from the list (a guest's, say); it's listed again if
+     * it comes back. The appliance keeps someone's device and a blocked one
+     * (409), so it's first signed out, taken off its person and unblocked.
+     */
     fun forgetDevice(device: SeenDevice) = launchCall { api ->
         val what = device.title ?: "The device"
+        _home.value.session(device.session)?.let { api.signOut(it.id) }
+        if (device.user != null) {
+            val bodies = listOfNotNull(device.mac?.let { DeviceBody("mac", it) }, DeviceBody("ip", device.ip))
+            detachFromOtherUsers(api, keep = "", devices = bodies)
+        }
+        if (device.blocked && device.mac != null) api.setBlocked(device.mac, false)
         try {
             api.forgetDevice(device.mac ?: device.ip)
         } catch (e: ApiException.Server) {
@@ -675,14 +685,18 @@ class FltrViewModel(
             _messages.send("Update your FLTR appliance to remove devices")
             return@launchCall
         } catch (_: ApiException.AlreadyPaired) {
-            // 409: someone's, or blocked, on another phone meanwhile.
+            // 409: still someone's, by FLTR's rules file (which the app can't
+            // change), or given to someone or blocked on another phone meanwhile.
+            reloadUsers(api)
             refreshDevicesNow(api)
-            _messages.send("$what can't be removed now: it's someone's, or blocked")
+            _messages.send("$what can't be removed: it's still someone's, maybe in FLTR's rules file")
             return@launchCall
         } catch (_: ApiException.NotFound) {
             // Already gone.
         }
         _home.update { s -> s.copy(devices = s.devices.filterNot { it.ip == device.ip && it.mac == device.mac }) }
+        if (device.session != null) reloadSessions(api)
+        if (device.user != null) reloadUsers(api)
         refreshDevicesNow(api)
         _messages.send("Removed $what from the list")
     }

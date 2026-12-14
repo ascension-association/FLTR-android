@@ -458,9 +458,10 @@ private fun AssignSheet(
 ) {
     var confirmBlock by remember { mutableStateOf(false) }
     var confirmForget by remember { mutableStateOf(false) }
-    // Only a device that's nobody's and not blocked or signed in: one that
-    // came by once. Someone's device would vanish with their limits still on it.
-    val forgettable = device.user == null && !device.blocked && !device.held && session == null
+    // Any device but the router, which is back on the list at once. Someone's
+    // device, a blocked one or a signed-in one is first let go of (see
+    // FltrViewModel.forgetDevice), as the confirmation says.
+    val forgettable = !device.router
     var byMac by remember { mutableStateOf(device.mac != null) }
     var name by rememberSaveable { mutableStateOf(device.name.orEmpty()) }
     val renamed = name.trim() != device.name.orEmpty()
@@ -634,9 +635,16 @@ private fun AssignSheet(
             icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
             title = { Text("Remove ${device.title ?: "this device"}?") },
             text = {
+                val first = listOfNotNull(
+                    device.user?.let { "It's taken off ${displayName(it)}, so their limits no longer apply to it." },
+                    session?.let { "It's signed out of FLTR's sign-in page." },
+                    if (device.blocked) "Its block is lifted." else null,
+                )
                 Text(
-                    "It leaves the list" + (if (device.name != null) ", and its name is forgotten" else "") +
-                        ". It isn't blocked: if it uses your internet again, it shows up as a new device.",
+                    (first.joinToString(" ") + " ").trimStart() +
+                        "It leaves the list" + (if (device.name != null) ", and its name is forgotten" else "") +
+                        ". It isn't blocked: if it uses your internet again, it shows up as a new device" +
+                        (if (device.user != null || device.blocked) ", with FLTR's defaults only." else "."),
                 )
             },
             confirmButton = {

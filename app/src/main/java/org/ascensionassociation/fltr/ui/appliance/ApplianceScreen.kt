@@ -302,7 +302,7 @@ private fun ScreenTimeCard(status: FltrStatus, protocols: ProtocolList?, onChang
                 }
             }
             if (off.isNotEmpty()) {
-                CoverageGroup("Not counted or limited") {
+                CoverageGroup("Untracked") {
                     off.forEach { Pill(it.category.label) }
                 }
             }

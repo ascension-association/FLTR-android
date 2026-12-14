@@ -6,28 +6,28 @@ and choose which devices belong to whom, all from your phone on your home Wi-Fi.
 
 ## What it does
 
-| Tab | What you can do |
-|---|---|
-| **Family** | One card per person with a ring showing today's time left. Pause/resume and +15 min right on the card. Add people. |
-| **Person** (tap a card) | Pause until the daily reset, extra time (+15m … +2h, or take some back), daily allowance (0–24 h in 15-min steps, or FLTR's default), devices (add from what FLTR has seen or by MAC/IP; `rules.txt` devices are shown locked), recent blocks. |
-| **Devices** | Everything FLTR has seen on the network, with its software label, last site, and owner. Tap to assign it to a person (by MAC or IP). |
-| **Activity** | The block log by day, filterable by person, with why each block happened (always blocked, out of time, paused). |
-| **Metrics** | Each person's internet use and time by kind of app (games, video sites, social media ...) for today or the last 7 days, an on-demand speed test of the home internet run from the appliance, and how many sites are blocked by kind. Needs FLTR 0.3.3. |
-| **FLTR** | Filtering mode, fail-closed/fail-open, uptime, next reset, rule counts, managed apps, connection details, and *Forget this appliance*. |
+| Tab                     | What you can do                                                                                                                                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Family**              | One card per person with a ring showing today's time left. Pause/resume and +15 min right on the card. Add people.                                                                                                                                     |
+| **Person** (tap a card) | Pause until the daily reset, extra time (+15m … +2h, or take some back), daily allowance (0–24 h in 15-min steps, or FLTR's default), devices (add from what FLTR has seen or by MAC/IP; `rules.txt` devices are shown locked), recent blocks.         |
+| **Devices**             | Everything FLTR has seen on the network, with its software label, last site, and owner. Tap to assign it to a person (by MAC or IP).                                                                                                                   |
+| **Activity**            | The block log by day, filterable by person, with why each block happened (always blocked, out of time, paused).                                                                                                                                        |
+| **Metrics**             | Each person's internet use and time by kind of app (games, video sites, social media ...) for today or the last 7 days, an on-demand speed test of the home internet run from the appliance, and how many sites are blocked by kind. Needs FLTR 0.3.3. |
+| **FLTR**                | Filtering mode, fail-closed/fail-open, uptime, next reset, rule counts, managed apps, connection details, and _Forget this appliance_.                                                                                                                 |
 
 It uses every endpoint of the FLTR app API v1 (`docs/API.md` upstream).
 
 ### Pairing and security
 
-* Pair by scanning the QR code from `ramekin logs fltr` (in-app scanner, no Google Play Services
+- Pair by scanning the QR code from `ramekin logs fltr` (in-app scanner, no Google Play Services
   needed), by pasting the `fltr://pair?…` link, or by scanning with the phone's camera app (the
   app handles `fltr://pair`). Links that come from outside the app ask for confirmation first.
-* The app checks the pairing by calling `/api/v1/status` before saving it.
-* TLS trusts **only** the paired certificate's public key (SHA-256 SPKI pin) and skips host name
+- The app checks the pairing by calling `/api/v1/status` before saving it.
+- TLS trusts **only** the paired certificate's public key (SHA-256 SPKI pin) and skips host name
   checks, as the API requires. There is no trust-all fallback.
-* The URL, token and pin are encrypted with an AES-GCM key held in the Android Keystore. Backups
+- The URL, token and pin are encrypted with an AES-GCM key held in the Android Keystore. Backups
   are disabled, so the token never leaves the phone.
-* Off the home network (or on a 403) the app says "Connect to your home Wi-Fi"; it tells mobile
+- Off the home network (or on a 403) the app says "Connect to your home Wi-Fi"; it tells mobile
   data apart from an unreachable appliance. A 401 leads you to pair again.
 
 ### How changes map to the API
@@ -41,11 +41,11 @@ previous person's app settings first. While the app is open it polls status and 
 
 ## Design
 
-* **Artwork:** the official FLTR astronaut by [Catalyst Vibes](https://catalystvibes.com/)
+- **Artwork:** the official FLTR astronaut by [Catalyst Vibes](https://catalystvibes.com/)
   (`branding/fltr-astronaut.svg`). `tools/svg2vector.py` turns it into the in-app illustration,
   the adaptive launcher icon and the Android 13+ themed (monochrome) icon. After changing the
   SVG, run `python3 tools/svg2vector.py`. Never edit the generated drawables by hand.
-* **Palette:** the "Soft Relief" theme, in light and dark: neumorphism, kept accessible. In light
+- **Palette:** the "Soft Relief" theme, in light and dark: neumorphism, kept accessible. In light
   mode cards share the cool-grey canvas `#E7EAF0` and are pressed out of it by a paired white
   highlight and soft shadow (a plain drop shadow before Android 9). In dark mode (`#1D1E26`) the
   shadows go, and a faint top highlight plus one step of elevation separate the cards. Violet
@@ -53,9 +53,9 @@ previous person's app settings first. While the app is open it polls status and 
   apricot `#A9500A` for running low and requests, and red for paused or out of time. Corners are
   22dp on cards and 14dp on buttons. The astronaut keeps its own colours and sits on a cool blue-grey
   tint `#DDE3EE` in the launcher icon, the splash screen and the pairing screen.
-* **Type:** [Nunito](https://fonts.google.com/specimen/Nunito) (variable font, bundled; SIL OFL,
+- **Type:** [Nunito](https://fonts.google.com/specimen/Nunito) (variable font, bundled; SIL OFL,
   see `branding/Nunito-OFL.txt`).
-* **UX patterns:** per-person cards with quick pause and bonus time, people who own several
+- **UX patterns:** per-person cards with quick pause and bonus time, people who own several
   devices, and a big daily-time ring.
 
 ## Building

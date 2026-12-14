@@ -1,5 +1,13 @@
 package org.ascensionassociation.fltr.ui.components
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,10 +22,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.ascensionassociation.fltr.ui.FltrViewModel
+import org.ascensionassociation.fltr.data.LOCAL_NETWORK_PERMISSION
 import org.ascensionassociation.fltr.ui.Problem
 
 private fun Problem.title(): String = when (this) {
@@ -34,7 +45,8 @@ private fun Problem.body(): String = when (this) {
         if (onLocalNetwork) "FLTR only answers on your home network. Check that this phone is on your home Wi-Fi " +
             "(not a guest network) and that the FLTR appliance is plugged in."
         else "For safety, FLTR can only be managed from your home network. Join your home Wi-Fi and we'll reconnect."
-    Problem.LocalNetworkBlocked -> FltrViewModel.LOCAL_NETWORK_BLOCKED
+    Problem.LocalNetworkBlocked -> "Android needs your OK for FLTR to reach the appliance on your home Wi-Fi. " +
+        "Tap Allow, then allow Nearby devices."
     Problem.Unpaired -> "Someone reset FLTR's pairing. Show a new code with “ramekin restart fltr”, then scan it."
     Problem.WrongAppliance -> "A different device now answers at your FLTR appliance's address, so we stopped to keep your " +
         "settings safe. If you reinstalled FLTR, pair again."
@@ -43,16 +55,58 @@ private fun Problem.body(): String = when (this) {
     is Problem.Other -> message
 }
 
+/**
+ * Asks again for Android 17's local network permission ("Nearby devices"),
+ * then calls [onAllowed]. Once Android won't show the prompt any more (it
+ * was turned down twice), opens the app's page in Settings instead; coming
+ * back from there refreshes anyway, as the app polls when it's on screen.
+ */
+@Composable
+private fun rememberAllowLocalNetwork(onAllowed: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val allowed by rememberUpdatedState(onAllowed)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) allowed()
+    }
+    return {
+        val activity = context.findActivity()
+        if (activity != null && activity.shouldShowRequestPermissionRationale(LOCAL_NETWORK_PERMISSION)) {
+            launcher.launch(LOCAL_NETWORK_PERMISSION)
+        } else {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+            )
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** The problem's button: pair again, allow the local network, or try again. */
+@Composable
+private fun action(problem: Problem, onRetry: () -> Unit, onPairAgain: () -> Unit): Pair<String, () -> Unit> {
+    val allow = rememberAllowLocalNetwork(onRetry)
+    return when (problem) {
+        Problem.Unpaired, Problem.WrongAppliance -> "Pair again" to onPairAgain
+        Problem.LocalNetworkBlocked -> "Allow" to allow
+        else -> "Try again" to onRetry
+    }
+}
+
 /** Full-screen problem, for when there is nothing loaded to show underneath. */
 @Composable
 fun ProblemState(problem: Problem, onRetry: () -> Unit, onPairAgain: () -> Unit, modifier: Modifier = Modifier) {
-    val needsPairing = problem is Problem.Unpaired || problem is Problem.WrongAppliance
+    val primary = action(problem, onRetry, onPairAgain)
     Illustrated(
         title = problem.title(),
         body = problem.body(),
         modifier = modifier,
-        primary = if (needsPairing) "Pair again" to onPairAgain else "Try again" to onRetry,
-        secondary = if (needsPairing) "Try again" to onRetry else null,
+        primary = primary,
+        secondary = if (primary.first != "Try again") "Try again" to onRetry else null,
     )
 }
 
@@ -60,6 +114,7 @@ fun ProblemState(problem: Problem, onRetry: () -> Unit, onPairAgain: () -> Unit,
 @Composable
 fun ProblemBanner(problem: Problem, onRetry: () -> Unit, onPairAgain: () -> Unit, modifier: Modifier = Modifier) {
     val needsPairing = problem is Problem.Unpaired || problem is Problem.WrongAppliance
+    val (label, onClick) = action(problem, onRetry, onPairAgain)
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -77,8 +132,8 @@ fun ProblemBanner(problem: Problem, onRetry: () -> Unit, onPairAgain: () -> Unit
                 modifier = Modifier.size(20.dp),
             )
             Text(problem.title(), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            TextButton(shape = MaterialTheme.shapes.small, onClick = if (needsPairing) onPairAgain else onRetry) {
-                Text(if (needsPairing) "Pair again" else "Retry")
+            TextButton(shape = MaterialTheme.shapes.small, onClick = onClick) {
+                Text(if (label == "Try again") "Retry" else label)
             }
         }
     }

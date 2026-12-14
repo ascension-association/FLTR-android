@@ -90,7 +90,7 @@ fun FltrApp(vm: FltrViewModel) {
     LaunchedEffect(Unit) {
         vm.messages.collect { snackbar.showSnackbar(it) }
     }
-    AskForLocalNetwork(onAllowed = { if (pairing != null) vm.refreshNow() })
+    AskForLocalNetwork(onAllowed = { if (pairing != null) vm.localNetworkAllowed() })
 
     val current = pairing
     // Not paired yet, or a pairing link arrived while paired: show pairing.

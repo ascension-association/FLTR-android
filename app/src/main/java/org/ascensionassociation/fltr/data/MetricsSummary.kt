@@ -56,8 +56,15 @@ data class PersonUsage(
     val totalBytes: Long get() = bytes.sum()
 }
 
-/** Time spent on one kind of app, and its apps, most first. */
+/**
+ * Time spent on one kind of app, and its apps, most first. For websites, the
+ * sites FLTR named (FLTR 0.3.10 and later) stand in for "a website" among
+ * the apps, with what's left as [OTHER_WEBSITES].
+ */
 data class CategoryTime(val category: String, val seconds: Long, val apps: List<Pair<String, Long>>)
+
+/** Among a [CategoryTime]'s apps: website time FLTR didn't name a site for. */
+const val OTHER_WEBSITES = "Other websites"
 
 /**
  * nDPI categories that are devices' background traffic (updates, push,
@@ -71,7 +78,7 @@ private val BACKGROUND_CATEGORIES = setOf(
 )
 
 /** Apps that are just "a website" to nDPI: grouped as such, whatever their category. */
-private val PLAIN_WEB = setOf("TLS", "QUIC", "HTTP", "HTTP_Proxy")
+val PLAIN_WEB = setOf("TLS", "QUIC", "HTTP", "HTTP_Proxy")
 
 /**
  * Sums [hours] (GET /history) into each person's use over [period]: bytes per
@@ -96,6 +103,7 @@ fun summarizeUsage(
     }
     val bytes = mutableMapOf<String?, LongArray>()
     val apps = mutableMapOf<String?, MutableMap<String, Long>>()
+    val sites = mutableMapOf<String?, MutableMap<String, Long>>()
     for (h in hours) {
         if (h.type != "hour") continue
         val t = parseTime(h.time) ?: continue
@@ -107,16 +115,29 @@ fun summarizeUsage(
         for ((app, s) in h.appSeconds) {
             if (s > 0) apps.getOrPut(who) { mutableMapOf() }.merge(app, s, Long::plus)
         }
+        for ((site, s) in h.siteSeconds) {
+            if (s > 0) sites.getOrPut(who) { mutableMapOf() }.merge(site, s, Long::plus)
+        }
     }
     val people = (bytes.keys + apps.keys).toSet()
     return people.map { who ->
-        PersonUsage(who, bytes[who]?.toList() ?: List(buckets.size) { 0L }, timeByCategory(apps[who].orEmpty(), categoryOf))
+        PersonUsage(
+            who, bytes[who]?.toList() ?: List(buckets.size) { 0L },
+            timeByCategory(apps[who].orEmpty(), categoryOf, sites[who].orEmpty()),
+        )
     }.filter { it.totalBytes > 0 || it.time.isNotEmpty() }
         .sortedWith(compareBy<PersonUsage> { it.user == null }.thenByDescending { it.totalBytes })
 }
 
-/** Groups app seconds by kind, leaving out background traffic; most first. */
-fun timeByCategory(appSeconds: Map<String, Long>, categoryOf: (String) -> String?): List<CategoryTime> {
+/**
+ * Groups app seconds by kind, leaving out background traffic; most first.
+ * [siteSeconds] break plain website time down by site (see [CategoryTime]).
+ */
+fun timeByCategory(
+    appSeconds: Map<String, Long>,
+    categoryOf: (String) -> String?,
+    siteSeconds: Map<String, Long> = emptyMap(),
+): List<CategoryTime> {
     val byCat = mutableMapOf<String, MutableList<Pair<String, Long>>>()
     for ((app, s) in appSeconds) {
         val cat = if (app in PLAIN_WEB) "Web" else categoryOf(app) ?: continue
@@ -125,8 +146,21 @@ fun timeByCategory(appSeconds: Map<String, Long>, categoryOf: (String) -> String
     }
     // Two apps of a kind in use at once (on two devices, say) both count.
     return byCat.map { (cat, list) ->
-        CategoryTime(cat, list.sumOf { it.second }, list.sortedByDescending { it.second })
+        CategoryTime(cat, list.sumOf { it.second }, namedSites(list, siteSeconds).sortedByDescending { it.second })
     }.sortedByDescending { it.seconds }
+}
+
+/**
+ * Puts [siteSeconds] in place of the plain website apps in [list], and what
+ * they don't account for as [OTHER_WEBSITES]. Sites in use at once each
+ * count, so they can add up to more than the websites' time: then nothing
+ * is left over.
+ */
+private fun namedSites(list: List<Pair<String, Long>>, siteSeconds: Map<String, Long>): List<Pair<String, Long>> {
+    val (web, rest) = list.partition { it.first in PLAIN_WEB }
+    if (web.isEmpty() || siteSeconds.isEmpty()) return list
+    val left = web.sumOf { it.second } - siteSeconds.values.sum()
+    return rest + siteSeconds.toList() + listOfNotNull(left.takeIf { it > 0 }?.let { OTHER_WEBSITES to it })
 }
 
 /** An app's nDPI category, from GET /protocols' categories. */

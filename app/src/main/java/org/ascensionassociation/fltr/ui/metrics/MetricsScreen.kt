@@ -59,6 +59,8 @@ import java.time.Instant
 import java.time.ZoneId
 import org.ascensionassociation.fltr.data.CategoryTime
 import org.ascensionassociation.fltr.data.MetricsPeriod
+import org.ascensionassociation.fltr.data.OTHER_WEBSITES
+import org.ascensionassociation.fltr.data.PLAIN_WEB
 import org.ascensionassociation.fltr.data.PersonUsage
 import org.ascensionassociation.fltr.data.SpeedTestState
 import org.ascensionassociation.fltr.data.categoryIndex
@@ -157,11 +159,14 @@ private fun SpeedTestCard(st: SpeedTestState?, testing: Boolean, onSpeedTest: ()
     StickerCard(Modifier.fillMaxWidth()) {
         CardTitle(Icons.Rounded.Speed, "Internet speed")
         val last = st?.last
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat("Download", last?.let { mbps(it.downloadMbps) }, "Mbps", Modifier.weight(1f))
-            Stat("Upload", last?.let { mbps(it.uploadMbps) }, "Mbps", Modifier.weight(1f))
-            Stat("Latency", last?.let { "%.0f".format(it.latencyMs) }, "ms", Modifier.weight(1f))
+        // The numbers only once there's a result to show.
+        if (last != null) {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Stat("Download", mbps(last.downloadMbps), "Mbps", Modifier.weight(1f))
+                Stat("Upload", mbps(last.uploadMbps), "Mbps", Modifier.weight(1f))
+                Stat("Latency", "%.0f".format(last.latencyMs), "ms", Modifier.weight(1f))
+            }
         }
         Text(
             when {
@@ -380,14 +385,15 @@ private fun CategorySheet(user: String?, c: CategoryTime, period: MetricsPeriod,
 }
 
 /** nDPI's names for traffic it couldn't put a name to, in words. */
-private fun appLabel(app: String): String = when (app) {
-    "TLS", "QUIC" -> "Other secure websites"
-    "HTTP", "HTTP_Proxy" -> "Other websites"
+private fun appLabel(app: String): String = when {
+    app == "TLS" || app == "QUIC" -> "Other secure websites"
+    app == "HTTP" || app == "HTTP_Proxy" -> OTHER_WEBSITES
+    '.' in app -> app // a site, e.g. wikipedia.org
     else -> app.replace('_', ' ')
 }
 
 private fun topApps(c: CategoryTime): String? =
-    c.apps.filter { it.first !in setOf("TLS", "QUIC", "HTTP", "HTTP_Proxy") }
+    c.apps.filter { it.first !in PLAIN_WEB && it.first != OTHER_WEBSITES }
         .take(3).takeIf { it.isNotEmpty() }
         ?.joinToString { (app, s) -> "$app ${formatDuration(s)}" }
 

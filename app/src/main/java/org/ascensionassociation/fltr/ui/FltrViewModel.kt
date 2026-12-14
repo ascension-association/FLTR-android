@@ -328,6 +328,28 @@ class FltrViewModel(
         viewModelScope.launch { refresh(showSpinner = true) }
     }
 
+    /**
+     * Android 17's local network permission was just granted: refresh, and
+     * once more shortly after, as connections can take a moment to be let
+     * through.
+     */
+    fun localNetworkAllowed() {
+        viewModelScope.launch {
+            refresh(showSpinner = true)
+            if (_home.value.problem != null) {
+                delay(LOCAL_NETWORK_RETRY_MILLIS)
+                refresh(showSpinner = true)
+            }
+        }
+    }
+
+    // Refreshes overlap (the poll, a pull to refresh, a permission just
+    // granted): a failure from one that started before a later one
+    // succeeded is stale, e.g. a connection Android held back until the
+    // permission was granted, and mustn't replace the fresh data's state.
+    private var refreshStarted = 0L
+    private var refreshSucceeded = 0L
+
     /** Answers a request from FLTR's page; [until] ends a let-in guest's stay (null: midnight). */
     fun decide(request: FltrRequest, decision: String, until: Instant? = null) = launchCall { api ->
         val done = api.decide(request.id, decision, until)
@@ -495,6 +517,7 @@ class FltrViewModel(
 
     private suspend fun refresh(showSpinner: Boolean) {
         val api = api ?: return
+        val started = ++refreshStarted
         if (showSpinner) _home.update { it.copy(refreshing = true) }
         try {
             val status = adoptPhoneTimeZone(api, api.status())
@@ -519,6 +542,7 @@ class FltrViewModel(
             }
             // On screen counts as told: no notification for these later.
             events?.takeUnnotified(status.events)
+            refreshSucceeded = maxOf(refreshSucceeded, started)
             _home.update {
                 it.copy(
                     status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
@@ -526,7 +550,7 @@ class FltrViewModel(
                 )
             }
         } catch (e: ApiException) {
-            _home.update { it.copy(problem = problemFor(e)) }
+            if (started > refreshSucceeded) _home.update { it.copy(problem = problemFor(e)) }
         } finally {
             if (showSpinner) _home.update { it.copy(refreshing = false) }
         }
@@ -862,6 +886,7 @@ class FltrViewModel(
 
     companion object {
         private const val POLL_MILLIS = 30_000L
+        private const val LOCAL_NETWORK_RETRY_MILLIS = 2_000L
         const val LOCAL_NETWORK_BLOCKED =
             "Android needs your OK for FLTR to reach devices on your home Wi-Fi. In the phone's Settings, go to " +
                 "Apps, then FLTR, then Permissions, and allow Nearby devices."

@@ -50,6 +50,27 @@ class MetricsSummaryTest {
     }
 
     @Test
+    fun namesWebsitesFltrSawWithTheRestAsOther() {
+        val hours = listOf(
+            HistoryHour(
+                type = "hour", time = "2026-12-08T20:00:00Z", user = "bill",
+                appSeconds = mapOf("TLS" to 3000, "QUIC" to 600, "Roblox" to 1200),
+                siteSeconds = mapOf("wikipedia.org" to 1800, "bbc.co.uk" to 1200),
+            ),
+        )
+        val web = summarizeUsage(hours, MetricsPeriod.Today, categoryIndex(categories), now, zone)
+            .single().time.single { it.category == "Web" }
+        assertEquals(3600, web.seconds)
+        assertEquals(
+            listOf("wikipedia.org" to 1800L, "bbc.co.uk" to 1200L, OTHER_WEBSITES to 600L),
+            web.apps,
+        )
+        // An appliance from before FLTR 0.3.10 names no sites.
+        val old = timeByCategory(mapOf("TLS" to 3000), categoryIndex(categories)).single()
+        assertEquals(listOf("TLS" to 3000L), old.apps)
+    }
+
+    @Test
     fun formats() {
         assertEquals("950 B", formatBytes(950))
         assertEquals("1.5 KB", formatBytes(1_500))

@@ -504,6 +504,8 @@ data class HistoryHour(
     val bytes: Long = 0,
     /** How long each app (nDPI protocol name) was in use in the hour, from FLTR 0.3.3. */
     @SerialName("app_seconds") val appSeconds: Map<String, Long> = emptyMap(),
+    /** Time per website no app accounts for (the TLS, QUIC and HTTP of [appSeconds]), from FLTR 0.3.10. */
+    @SerialName("site_seconds") val siteSeconds: Map<String, Long> = emptyMap(),
 )
 
 /** GET /metrics (FLTR 0.3.3): what's blocked, and the internet's speed. */

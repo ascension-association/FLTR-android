@@ -22,7 +22,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /** An FLTR appliance that answered on the home network, and the pin of the key it presented. */
-data class FoundBox(val url: String, val pin: String, val name: String, val open: Boolean) {
+data class FoundAppliance(val url: String, val pin: String, val name: String, val open: Boolean) {
     val displayHost: String
         get() = runCatching {
             val u = URI(url)
@@ -39,7 +39,7 @@ data class FoundBox(val url: String, val pin: String, val name: String, val open
  * any certificate and records its pin, and [claim] then talks only to that
  * key, so the token can't go to some other device.
  */
-class BoxFinder(
+class ApplianceFinder(
     private val port: Int = 8443,
     private val probeBase: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(1500, TimeUnit.MILLISECONDS)
@@ -50,21 +50,21 @@ class BoxFinder(
 ) {
 
     /** Appliances on [subnet], trying the gateway address before the rest of the subnet. */
-    suspend fun find(subnet: Subnet): List<FoundBox> {
+    suspend fun find(subnet: Subnet): List<FoundAppliance> {
         val (first, rest) = candidates(subnet)
         val atGateway = probeAll(first)
         if (atGateway.any { it.open }) return atGateway
         return atGateway + probeAll(rest)
     }
 
-    private suspend fun probeAll(hosts: List<String>): List<FoundBox> = coroutineScope {
+    private suspend fun probeAll(hosts: List<String>): List<FoundAppliance> = coroutineScope {
         hosts.map { host -> async(PROBES) { probe("https://${hostPort(host)}") } }.awaitAll().filterNotNull()
     }
 
     private fun hostPort(host: String) = if (':' in host) "[$host]:$port" else "$host:$port"
 
     /** Asks the server at [baseUrl] whether it's FLTR; null if it isn't or doesn't answer. */
-    internal suspend fun probe(baseUrl: String): FoundBox? = withContext(Dispatchers.IO) {
+    internal suspend fun probe(baseUrl: String): FoundAppliance? = withContext(Dispatchers.IO) {
         val request = Request.Builder().url("$baseUrl/api/v1/pair").header("Accept", "application/json").build()
         val recorder = RecordingTrustManager()
         try {
@@ -75,7 +75,7 @@ class BoxFinder(
                 if (!response.isSuccessful || leaf == null) return@withContext null
                 val info = FltrApi.JSON.decodeFromString(PairInfo.serializer(), response.body.string())
                 if (!info.fltr) return@withContext null
-                FoundBox(baseUrl, PinnedTls.spkiPin(leaf.publicKey), info.name, info.open)
+                FoundAppliance(baseUrl, PinnedTls.spkiPin(leaf.publicKey), info.name, info.open)
             }
         } catch (e: IOException) {
             null
@@ -85,14 +85,14 @@ class BoxFinder(
     }
 
     /**
-     * Gets the token from [box], over a connection pinned to the key it
+     * Gets the token from [appliance], over a connection pinned to the key it
      * presented when found. Throws [ApiException.AlreadyPaired] once some
      * app has paired.
      */
-    suspend fun claim(box: FoundBox, client: OkHttpClient = PinnedTls.client(box.pin)): Pairing =
+    suspend fun claim(appliance: FoundAppliance, client: OkHttpClient = PinnedTls.client(appliance.pin)): Pairing =
         withContext(Dispatchers.IO) {
             val request = Request.Builder()
-                .url("${box.url}/api/v1/pair")
+                .url("${appliance.url}/api/v1/pair")
                 .header("Accept", "application/json")
                 .post(ByteArray(0).toRequestBody(null))
                 .build()
@@ -113,7 +113,7 @@ class BoxFinder(
             if (token == null || !TOKEN.matches(token)) {
                 throw ApiException.Server(200, "FLTR sent a damaged pairing token. Try again.")
             }
-            Pairing(url = box.url, token = token.lowercase(), pin = box.pin)
+            Pairing(url = appliance.url, token = token.lowercase(), pin = appliance.pin)
         }
 
     @Serializable
@@ -171,7 +171,7 @@ class BoxFinder(
     }
 }
 
-/** Accepts any server certificate and keeps the leaf, for [BoxFinder.probe] alone. */
+/** Accepts any server certificate and keeps the leaf, for [ApplianceFinder.probe] alone. */
 @SuppressLint("CustomX509TrustManager", "TrustAllX509TrustManager")
 private class RecordingTrustManager : X509TrustManager {
     @Volatile

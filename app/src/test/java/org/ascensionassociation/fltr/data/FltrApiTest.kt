@@ -70,8 +70,8 @@ class FltrApiTest {
         val other = HeldCertificate.Builder().build()
         try {
             api(pin = PinnedTls.spkiPin(other.keyPair.public)).status()
-            fail("expected WrongBox")
-        } catch (e: ApiException.WrongBox) {
+            fail("expected WrongAppliance")
+        } catch (e: ApiException.WrongAppliance) {
             // expected
         }
     }

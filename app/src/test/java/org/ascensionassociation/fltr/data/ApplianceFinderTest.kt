@@ -15,13 +15,13 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 
-class BoxFinderTest {
+class ApplianceFinderTest {
 
     private val token = "cd".repeat(32)
     private val cert = HeldCertificate.Builder().commonName("fltr").build()
     private val pin = PinnedTls.spkiPin(cert.keyPair.public)
     private val server = MockWebServer()
-    private val finder = BoxFinder()
+    private val finder = ApplianceFinder()
     private val url get() = "https://127.0.0.1:${server.port}"
 
     @Before
@@ -42,7 +42,7 @@ class BoxFinderTest {
 
     @Test
     fun candidatesPutTheGatewayFirstAndSkipThePhone() {
-        val (first, rest) = BoxFinder.candidates(Subnet(v4("192.168.1.37"), 24, listOf(v4("192.168.1.1"))))
+        val (first, rest) = ApplianceFinder.candidates(Subnet(v4("192.168.1.37"), 24, listOf(v4("192.168.1.1"))))
         assertEquals(listOf("192.168.1.1"), first)
         assertEquals(252, rest.size) // .1 to .254, less the gateway and the phone
         assertEquals("192.168.1.2", rest.first())
@@ -52,16 +52,16 @@ class BoxFinderTest {
 
     @Test
     fun candidatesScanOnlyTheSlash24AroundThePhoneOnWideNetworks() {
-        val (_, rest) = BoxFinder.candidates(Subnet(v4("10.0.5.9"), 16, emptyList()))
+        val (_, rest) = ApplianceFinder.candidates(Subnet(v4("10.0.5.9"), 16, emptyList()))
         assertEquals("10.0.5.1", rest.first())
         assertEquals("10.0.5.254", rest.last())
     }
 
     @Test
-    fun probeRecordsThePinOfAnOpenBox() = runTest {
+    fun probeRecordsThePinOfAnOpenAppliance() = runTest {
         server.enqueue(json("""{"fltr":true,"name":"fltr-1","open":true}"""))
-        val box = finder.probe(url)!!
-        assertEquals(FoundBox(url, pin, "fltr-1", open = true), box)
+        val appliance = finder.probe(url)!!
+        assertEquals(FoundAppliance(url, pin, "fltr-1", open = true), appliance)
         assertEquals("/api/v1/pair", server.takeRequest().url.encodedPath)
     }
 
@@ -78,7 +78,7 @@ class BoxFinderTest {
     @Test
     fun claimGetsTheTokenOverThePinnedKey() = runTest {
         server.enqueue(json("""{"token":"$token"}"""))
-        val pairing = finder.claim(FoundBox(url, pin, "fltr-1", true))
+        val pairing = finder.claim(FoundAppliance(url, pin, "fltr-1", true))
         assertEquals(Pairing(url, token, pin), pairing)
         val request = server.takeRequest()
         assertEquals("POST", request.method)
@@ -90,9 +90,9 @@ class BoxFinderTest {
         server.enqueue(json("""{"token":"$token"}"""))
         val other = PinnedTls.spkiPin(HeldCertificate.Builder().build().keyPair.public)
         try {
-            finder.claim(FoundBox(url, other, "fltr-1", true))
-            fail("expected WrongBox")
-        } catch (e: ApiException.WrongBox) {
+            finder.claim(FoundAppliance(url, other, "fltr-1", true))
+            fail("expected WrongAppliance")
+        } catch (e: ApiException.WrongAppliance) {
             // expected
         }
     }
@@ -101,7 +101,7 @@ class BoxFinderTest {
     fun claimReportsAnotherAppPairedFirst() = runTest {
         server.enqueue(json("""{"error":"an app has already paired"}""", code = 409))
         try {
-            finder.claim(FoundBox(url, pin, "fltr-1", true))
+            finder.claim(FoundAppliance(url, pin, "fltr-1", true))
             fail("expected AlreadyPaired")
         } catch (e: ApiException.AlreadyPaired) {
             // expected

@@ -1,4 +1,4 @@
-package org.ascensionassociation.fltr.ui.box
+package org.ascensionassociation.fltr.ui.appliance
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -88,7 +88,7 @@ import org.ascensionassociation.fltr.util.formatRelative
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BoxScreen(
+fun ApplianceScreen(
     state: HomeState,
     pairing: Pairing,
     contentPadding: PaddingValues,
@@ -490,9 +490,9 @@ private fun AllowedSitesCard(
 @Composable
 private fun TimeCard(status: FltrStatus, fetched: Instant?, onSetTimeZone: (String) -> Unit) {
     val zone = status.timezone.orEmpty()
-    val boxZone = runCatching { java.time.ZoneId.of(zone) }.getOrNull()
+    val applianceZone = runCatching { java.time.ZoneId.of(zone) }.getOrNull()
     val phoneZone = java.time.ZoneId.systemDefault()
-    val boxNow = parseTime(status.time)
+    val applianceNow = parseTime(status.time)
     var choosing by rememberSaveable { mutableStateOf(false) }
     StickerCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -501,10 +501,10 @@ private fun TimeCard(status: FltrStatus, fetched: Instant?, onSetTimeZone: (Stri
             Text("Time", style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(6.dp))
-        if (boxNow != null && boxZone != null) {
+        if (applianceNow != null && applianceZone != null) {
             Fact(
                 "FLTR's time",
-                java.time.format.DateTimeFormatter.ofPattern("h:mm a, EEE MMM d").format(boxNow.atZone(boxZone)),
+                java.time.format.DateTimeFormatter.ofPattern("h:mm a, EEE MMM d").format(applianceNow.atZone(applianceZone)),
             )
         }
         Fact(
@@ -519,8 +519,8 @@ private fun TimeCard(status: FltrStatus, fetched: Instant?, onSetTimeZone: (Stri
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // FLTR sets its clock over the internet; a big difference means it can't.
-        if (boxNow != null && fetched != null) {
-            val off = java.time.Duration.between(boxNow, fetched).abs()
+        if (applianceNow != null && fetched != null) {
+            val off = java.time.Duration.between(applianceNow, fetched).abs()
             if (off > java.time.Duration.ofMinutes(2)) {
                 Text(
                     "FLTR's clock is ${formatDuration(off.seconds)} off from this phone's. It sets its clock over the " +

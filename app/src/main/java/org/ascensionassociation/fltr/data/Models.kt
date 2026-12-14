@@ -28,7 +28,7 @@ data class FltrStatus(
     val events: List<ProtectionEvent> = emptyList(),
     /** The appliance's timezone (IANA name); missing from appliances before 0.2.23. */
     val timezone: String? = null,
-    /** Where [timezone] came from: [TZ_APP], "box" (FLTR_ARGS) or [TZ_DEFAULT] (nothing set: UTC). */
+    /** Where [timezone] came from: [TZ_APP], "appliance" (FLTR_ARGS; "box" before FLTR 0.3.8) or [TZ_DEFAULT] (nothing set: UTC). */
     @SerialName("timezone_source") val timezoneSource: String? = null,
     /** FLTR's page answers https://my.fltr.us (FLTR 0.2.32 and later, once it has the certificate). */
     @SerialName("page_https") val pageHttps: Boolean = false,

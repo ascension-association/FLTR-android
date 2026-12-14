@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A mock of the FLTR app API v1 for trying the app without a FLTR box.
+"""A mock of the FLTR app API v1 for trying the app without an FLTR appliance.
 
 Serves HTTPS on port 8443 with a self-signed certificate, keeps sample
 people, devices and blocks in memory, and prints a pairing link. The
@@ -103,7 +103,7 @@ def user_obj(name):
     rem = 0 if u["paused"] else max(0, u["allow"] + u["extra"] - u["used"])
     bt, extra = u.get("bedtime"), {}
     if bt:
-        # Box time: the mock's timezone setting, as fltr does.
+        # Appliance time: the mock's timezone setting, as fltr does.
         from zoneinfo import ZoneInfo
         loc = ZoneInfo(TIMEZONE["name"])
         local = now().astimezone(loc)
@@ -186,9 +186,9 @@ class H(BaseHTTPRequestHandler):
                 if tz: ZoneInfo(tz)
             except Exception:
                 return self.reply(400, {"error": f"timezone: unknown {tz!r}"})
-            old = TIMEZONE["name"] if TIMEZONE["source"] == "app" else "the box's own"
+            old = TIMEZONE["name"] if TIMEZONE["source"] == "app" else "the appliance's own"
             TIMEZONE.update(name=tz or "UTC", source="app" if tz else "default")
-            change("timezone", "", f"timezone changed from {old} to {tz or 'the box' + chr(39) + 's own'}")
+            change("timezone", "", f"timezone changed from {old} to {tz or 'the appliance' + chr(39) + 's own'}")
             return self.reply(200, status_obj())
         if p == "/api/v1/allowlist" and m == "GET":
             return self.reply(200, dict(domains=allowlist))
@@ -216,7 +216,7 @@ class H(BaseHTTPRequestHandler):
             add = [x for x in new if x.lower() not in {y.lower() for y in old}]
             rem = [x for x in old if x.lower() not in {y.lower() for y in new}]
             if add or rem:
-                change("protocols", "", "; ".join((["back to the box's default"] if lst is None else []) +
+                change("protocols", "", "; ".join((["back to the appliance's default"] if lst is None else []) +
                     (["now manages " + ", ".join(add)] if add else []) + (["no longer manages " + ", ".join(rem)] if rem else [])))
             protocols = lst
             return self.reply(200, protocols_obj())

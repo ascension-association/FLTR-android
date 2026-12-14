@@ -22,7 +22,7 @@ import org.ascensionassociation.fltr.ui.Problem
 private fun Problem.title(): String = when (this) {
     is Problem.OffHomeNetwork -> if (onLocalNetwork) "Can't reach FLTR" else "Connect to your home Wi-Fi"
     Problem.Unpaired -> "This phone was unpaired"
-    Problem.WrongBox -> "That's not your FLTR appliance"
+    Problem.WrongAppliance -> "That's not your FLTR appliance"
     is Problem.RateLimited -> "Too many tries"
     is Problem.Other -> "Something went wrong"
 }
@@ -33,7 +33,7 @@ private fun Problem.body(): String = when (this) {
             "(not a guest network) and that the FLTR appliance is plugged in."
         else "For safety, FLTR can only be managed from your home network. Join your home Wi-Fi and we'll reconnect."
     Problem.Unpaired -> "Someone reset FLTR's pairing. Show a new code with “ramekin restart fltr”, then scan it."
-    Problem.WrongBox -> "A different device now answers at your FLTR appliance's address, so we stopped to keep your " +
+    Problem.WrongAppliance -> "A different device now answers at your FLTR appliance's address, so we stopped to keep your " +
         "settings safe. If you reinstalled FLTR, pair again."
     is Problem.RateLimited -> "FLTR is pausing logins from this phone" +
         (seconds?.let { " for $it seconds" } ?: "") + ". Try again shortly."
@@ -43,7 +43,7 @@ private fun Problem.body(): String = when (this) {
 /** Full-screen problem, for when there is nothing loaded to show underneath. */
 @Composable
 fun ProblemState(problem: Problem, onRetry: () -> Unit, onPairAgain: () -> Unit, modifier: Modifier = Modifier) {
-    val needsPairing = problem is Problem.Unpaired || problem is Problem.WrongBox
+    val needsPairing = problem is Problem.Unpaired || problem is Problem.WrongAppliance
     Illustrated(
         title = problem.title(),
         body = problem.body(),
@@ -56,7 +56,7 @@ fun ProblemState(problem: Problem, onRetry: () -> Unit, onPairAgain: () -> Unit,
 /** Slim banner above stale data. */
 @Composable
 fun ProblemBanner(problem: Problem, onRetry: () -> Unit, onPairAgain: () -> Unit, modifier: Modifier = Modifier) {
-    val needsPairing = problem is Problem.Unpaired || problem is Problem.WrongBox
+    val needsPairing = problem is Problem.Unpaired || problem is Problem.WrongAppliance
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.tertiaryContainer,

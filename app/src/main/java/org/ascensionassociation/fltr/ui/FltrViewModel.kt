@@ -24,7 +24,7 @@ import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.ApiException
 import org.ascensionassociation.fltr.data.Bedtime
 import org.ascensionassociation.fltr.data.BlockEntry
-import org.ascensionassociation.fltr.data.BoxFinder
+import org.ascensionassociation.fltr.data.ApplianceFinder
 import org.ascensionassociation.fltr.data.CredentialStore
 import org.ascensionassociation.fltr.data.DeviceBody
 import org.ascensionassociation.fltr.data.EventStore
@@ -32,7 +32,7 @@ import org.ascensionassociation.fltr.data.FltrApi
 import org.ascensionassociation.fltr.data.FltrRequest
 import org.ascensionassociation.fltr.data.FltrStatus
 import org.ascensionassociation.fltr.data.FltrUser
-import org.ascensionassociation.fltr.data.FoundBox
+import org.ascensionassociation.fltr.data.FoundAppliance
 import org.ascensionassociation.fltr.data.HomeNetwork
 import org.ascensionassociation.fltr.data.InvalidPairingException
 import org.ascensionassociation.fltr.data.Pairing
@@ -58,7 +58,7 @@ sealed interface Problem {
     /** Unreachable or 403. [onLocalNetwork] is false on mobile data. */
     data class OffHomeNetwork(val onLocalNetwork: Boolean) : Problem
     data object Unpaired : Problem
-    data object WrongBox : Problem
+    data object WrongAppliance : Problem
     data class RateLimited(val seconds: Long?) : Problem
     data class Other(val message: String) : Problem
 }
@@ -119,7 +119,7 @@ sealed interface PairState {
     /** Looking for an appliance on the Wi-Fi that no app has paired with yet. */
     data object Searching : PairState
     /** Found one; ask before taking it over. */
-    data class Found(val box: FoundBox) : PairState
+    data class Found(val appliance: FoundAppliance) : PairState
     /** [canSearchAgain]: the search found nothing usable, so offer it again. */
     data class Failed(
         val message: String,
@@ -135,7 +135,7 @@ class FltrViewModel(
     private val events: EventStore? = null,
     /** Turns the background protection check on (paired) or off. */
     private val backgroundAlerts: (Boolean) -> Unit = {},
-    private val finder: BoxFinder = BoxFinder(),
+    private val finder: ApplianceFinder = ApplianceFinder(),
     /** The parent saw the blocks up to this time: no notification for them later. */
     private val blocksSeen: (Instant) -> Unit = {},
     /** Just paired with an appliance: what it had before counts as read. */
@@ -191,7 +191,7 @@ class FltrViewModel(
     fun confirmPairing(pairing: Pairing) = verifyAndSave(pairing)
 
     /** Looks on the Wi-Fi for an appliance no app has paired with yet, so no QR code is needed. */
-    fun findBox() {
+    fun findAppliance() {
         pairJob?.cancel()
         val subnet = homeNetwork.subnet()
         if (!homeNetwork.onLocalNetwork() || subnet == null) {
@@ -202,11 +202,11 @@ class FltrViewModel(
         }
         _pairState.value = PairState.Searching
         pairJob = viewModelScope.launch {
-            val boxes = finder.find(subnet)
-            val open = boxes.firstOrNull { it.open }
+            val appliances = finder.find(subnet)
+            val open = appliances.firstOrNull { it.open }
             _pairState.value = when {
                 open != null -> PairState.Found(open)
-                boxes.isNotEmpty() -> PairState.Failed(ALREADY_PAIRED, null, false, canSearchAgain = true)
+                appliances.isNotEmpty() -> PairState.Failed(ALREADY_PAIRED, null, false, canSearchAgain = true)
                 else -> PairState.Failed(
                     "Couldn't find an FLTR appliance on this Wi-Fi. Check that it's on and connected to the same " +
                         "network as this phone, or scan the QR code from its log.",
@@ -216,21 +216,21 @@ class FltrViewModel(
         }
     }
 
-    /** Pairs with an appliance [findBox] found, after the person confirmed it. */
-    fun claimBox(box: FoundBox) {
+    /** Pairs with an appliance [findAppliance] found, after the person confirmed it. */
+    fun claimAppliance(appliance: FoundAppliance) {
         pairJob?.cancel()
         _pairState.value = PairState.Checking
         pairJob = viewModelScope.launch {
             try {
                 // The appliance closes pairing as it hands over the token, so a
                 // Cancel mid-way must not drop it: finish and save regardless.
-                savePairing(withContext(NonCancellable) { finder.claim(box) })
+                savePairing(withContext(NonCancellable) { finder.claim(appliance) })
             } catch (e: ApiException) {
                 val message = when (e) {
                     is ApiException.AlreadyPaired -> ALREADY_PAIRED
-                    is ApiException.WrongBox -> "The device at ${box.displayHost} changed while pairing. Search again."
+                    is ApiException.WrongAppliance -> "The device at ${appliance.displayHost} changed while pairing. Search again."
                     is ApiException.Unreachable, is ApiException.NotHome ->
-                        "Lost the connection to FLTR at ${box.displayHost}. Is this phone still on your home Wi-Fi?"
+                        "Lost the connection to FLTR at ${appliance.displayHost}. Is this phone still on your home Wi-Fi?"
                     else -> e.message ?: "Pairing failed."
                 }
                 _pairState.value = PairState.Failed(message, null, false, canSearchAgain = true)
@@ -245,7 +245,7 @@ class FltrViewModel(
         _pairState.value = PairState.Idle
     }
 
-    fun forgetBox() {
+    fun forgetAppliance() {
         credentials.clear()
         events?.clear()
         backgroundAlerts(false)
@@ -804,7 +804,7 @@ class FltrViewModel(
             block(api)
         } catch (e: ApiException) {
             val problem = problemFor(e)
-            if (problem is Problem.Unpaired || problem is Problem.WrongBox) {
+            if (problem is Problem.Unpaired || problem is Problem.WrongAppliance) {
                 _home.update { it.copy(problem = problem) }
             }
             _messages.send(messageFor(e))
@@ -814,7 +814,7 @@ class FltrViewModel(
     private fun problemFor(e: ApiException): Problem = when (e) {
         is ApiException.Unreachable, is ApiException.NotHome -> Problem.OffHomeNetwork(homeNetwork.onLocalNetwork())
         is ApiException.Unauthorized -> Problem.Unpaired
-        is ApiException.WrongBox -> Problem.WrongBox
+        is ApiException.WrongAppliance -> Problem.WrongAppliance
         is ApiException.RateLimited -> Problem.RateLimited(e.retryAfterSeconds)
         else -> Problem.Other(e.message ?: "Something went wrong.")
     }

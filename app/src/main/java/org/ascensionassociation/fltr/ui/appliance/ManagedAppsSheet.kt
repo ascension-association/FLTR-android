@@ -1,4 +1,4 @@
-package org.ascensionassociation.fltr.ui.box
+package org.ascensionassociation.fltr.ui.appliance
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement

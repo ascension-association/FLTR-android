@@ -54,7 +54,7 @@ import androidx.navigation.navArgument
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.DeviceBody
 import org.ascensionassociation.fltr.ui.activity.ActivityScreen
-import org.ascensionassociation.fltr.ui.box.BoxScreen
+import org.ascensionassociation.fltr.ui.appliance.ApplianceScreen
 import org.ascensionassociation.fltr.ui.components.ProblemState
 import org.ascensionassociation.fltr.ui.devices.DevicesScreen
 import org.ascensionassociation.fltr.ui.family.FamilyScreen
@@ -72,7 +72,7 @@ private enum class Tab(val route: String, val label: String, val title: String, 
     Devices("devices", "Devices", "Devices", Icons.Rounded.Devices),
     Activity("activity", "Activity", "Activity", Icons.Rounded.History),
     Metrics("metrics", "Metrics", "Metrics", Icons.Rounded.Insights),
-    Box("box", "Settings", "Settings", Icons.Rounded.Settings),
+    Appliance("appliance", "Settings", "Settings", Icons.Rounded.Settings),
 }
 
 @Composable
@@ -92,8 +92,8 @@ fun FltrApp(vm: FltrViewModel) {
             PairScreen(
                 state = pairState,
                 onCode = vm::pair,
-                onFind = vm::findBox,
-                onClaim = vm::claimBox,
+                onFind = vm::findAppliance,
+                onClaim = vm::claimAppliance,
                 onConfirm = vm::confirmPairing,
                 onSaveAnyway = vm::savePairingAnyway,
                 onDismiss = vm::dismissPairing,
@@ -193,7 +193,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 if (problem == null) {
                     CircularProgressIndicator()
                 } else {
-                    ProblemState(problem, onRetry = vm::refreshNow, onPairAgain = vm::forgetBox)
+                    ProblemState(problem, onRetry = vm::refreshNow, onPairAgain = vm::forgetAppliance)
                 }
             }
             return@Scaffold
@@ -225,7 +225,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     state = state,
                     contentPadding = padding,
                     onRefresh = refreshLists,
-                    onPairAgain = vm::forgetBox,
+                    onPairAgain = vm::forgetAppliance,
                     onOpenUser = { nav.navigate("user/$it") },
                     onAddPerson = { vm.refreshDevices(); addPerson = true },
                     onPause = vm::setPaused,
@@ -247,7 +247,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     contentPadding = padding,
                     refreshing = state.refreshing,
                     onRefresh = refreshLists,
-                    onPairAgain = vm::forgetBox,
+                    onPairAgain = vm::forgetAppliance,
                     onAssign = vm::assignDevice,
                     onRename = vm::renameDevice,
                     onBlock = vm::setDeviceBlocked,
@@ -272,7 +272,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     contentPadding = padding,
                     refreshing = state.refreshing,
                     onRefresh = refreshLists,
-                    onPairAgain = vm::forgetBox,
+                    onPairAgain = vm::forgetAppliance,
                     onAllowSite = { vm.allowSite(it) },
                     onOpenUser = { nav.navigate("user/$it") },
                 )
@@ -288,15 +288,15 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onSpeedTest = vm::runSpeedTest,
                 )
             }
-            composable(Tab.Box.route) {
+            composable(Tab.Appliance.route) {
                 LaunchedEffect(Unit) { vm.refreshDevices() } // for the router's address
-                BoxScreen(
+                ApplianceScreen(
                     state = state,
                     pairing = pairing,
                     contentPadding = padding,
                     onRefresh = vm::refreshNow,
-                    onPairAgain = vm::forgetBox,
-                    onForget = vm::forgetBox,
+                    onPairAgain = vm::forgetAppliance,
+                    onForget = vm::forgetAppliance,
                     onLoadProtocols = vm::loadProtocols,
                     onSaveProtocols = { list, onDone -> vm.saveProtocols(list, onDone) },
                     onLoadAllowlist = vm::loadAllowlist,

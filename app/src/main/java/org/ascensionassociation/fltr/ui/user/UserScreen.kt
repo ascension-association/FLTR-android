@@ -306,7 +306,7 @@ private fun BedtimeCard(user: FltrUser, timeZone: String?, onSet: (Bedtime?) -> 
                     when {
                         bt == null -> "No internet at all on their devices at night."
                         user.bedtimeNow -> "It's bedtime: no internet until " +
-                            (parseTime(user.bedtimeEnds)?.atZone(boxZone(timeZone))?.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
+                            (parseTime(user.bedtimeEnds)?.atZone(applianceZone(timeZone))?.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
                                 ?: formatClockText(bt.to)) + "."
                         else -> "No internet from ${formatClockText(bt.from)} to ${formatClockText(bt.to)}, every day."
                     },
@@ -422,7 +422,7 @@ private fun PinCard(user: FltrUser, signInOn: Boolean, onSet: (String?) -> Unit)
     }
 }
 
-private fun boxZone(name: String?): java.time.ZoneId =
+private fun applianceZone(name: String?): java.time.ZoneId =
     name?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() } ?: java.time.ZoneId.systemDefault()
 
 @OptIn(ExperimentalLayoutApi::class)

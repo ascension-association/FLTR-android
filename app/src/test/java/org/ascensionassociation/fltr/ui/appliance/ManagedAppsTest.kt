@@ -1,4 +1,4 @@
-package org.ascensionassociation.fltr.ui.box
+package org.ascensionassociation.fltr.ui.appliance
 
 import org.ascensionassociation.fltr.data.ProtocolCategory
 import org.junit.Assert.assertEquals

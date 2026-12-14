@@ -64,7 +64,7 @@ import org.ascensionassociation.fltr.data.formatCount
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.data.summarizeUsage
 import org.ascensionassociation.fltr.ui.MetricsState
-import org.ascensionassociation.fltr.ui.box.categoryLabel
+import org.ascensionassociation.fltr.ui.appliance.categoryLabel
 import org.ascensionassociation.fltr.ui.components.Illustrated
 import org.ascensionassociation.fltr.ui.components.PersonAvatar
 import org.ascensionassociation.fltr.ui.components.StickerCard

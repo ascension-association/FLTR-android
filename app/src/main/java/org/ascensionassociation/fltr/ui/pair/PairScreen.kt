@@ -44,7 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
-import org.ascensionassociation.fltr.data.FoundBox
+import org.ascensionassociation.fltr.data.FoundAppliance
 import org.ascensionassociation.fltr.ui.PairState
 import org.ascensionassociation.fltr.ui.components.Astronaut
 import org.ascensionassociation.fltr.ui.components.StickerCard
@@ -55,7 +55,7 @@ fun PairScreen(
     state: PairState,
     onCode: (String) -> Unit,
     onFind: () -> Unit,
-    onClaim: (FoundBox) -> Unit,
+    onClaim: (FoundAppliance) -> Unit,
     onConfirm: (org.ascensionassociation.fltr.data.Pairing) -> Unit,
     onSaveAnyway: (org.ascensionassociation.fltr.data.Pairing) -> Unit,
     onDismiss: () -> Unit,
@@ -166,13 +166,13 @@ fun PairScreen(
             onDismissRequest = onDismiss,
             title = { Text("Pair with this FLTR appliance?") },
             text = {
-                val name = state.box.name.takeIf { it.isNotBlank() }?.let { "“$it” " }.orEmpty()
+                val name = state.appliance.name.takeIf { it.isNotBlank() }?.let { "“$it” " }.orEmpty()
                 Text(
-                    "Found FLTR appliance $name at ${state.box.displayHost}. No phone has paired with it yet, " +
+                    "Found FLTR appliance $name at ${state.appliance.displayHost}. No phone has paired with it yet, " +
                         "so this one will manage it. Only continue if this is your appliance."
                 )
             },
-            confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = { onClaim(state.box) }) { Text("Pair") } },
+            confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = { onClaim(state.appliance) }) { Text("Pair") } },
             dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
         )
         is PairState.Confirm -> AlertDialog(

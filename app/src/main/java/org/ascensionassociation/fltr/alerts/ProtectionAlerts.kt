@@ -29,7 +29,7 @@ import org.ascensionassociation.fltr.data.FltrApi
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.parseTime
-import org.ascensionassociation.fltr.ui.box.friendlyCategories
+import org.ascensionassociation.fltr.ui.appliance.friendlyCategories
 import org.ascensionassociation.fltr.util.displayName
 import java.time.Instant
 

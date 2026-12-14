@@ -48,7 +48,7 @@ import java.time.ZoneId
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.HomeState
-import org.ascensionassociation.fltr.ui.box.friendlyCategories
+import org.ascensionassociation.fltr.ui.appliance.friendlyCategories
 import org.ascensionassociation.fltr.ui.components.Illustrated
 import org.ascensionassociation.fltr.ui.components.ProblemBanner
 import org.ascensionassociation.fltr.ui.components.SectionTitle

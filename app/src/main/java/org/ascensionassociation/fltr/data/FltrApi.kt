@@ -25,7 +25,7 @@ sealed class ApiException(message: String, cause: Throwable? = null) : Exception
     class NotHome(cause: Throwable? = null) : ApiException("FLTR only answers on your home network.", cause)
 
     /** The server's key doesn't match the pin: some other device has this address. */
-    class WrongBox(cause: Throwable?) : ApiException("The device at this address isn't your FLTR appliance.", cause)
+    class WrongAppliance(cause: Throwable?) : ApiException("The device at this address isn't your FLTR appliance.", cause)
 
     /** 401: the token was replaced with -unpair. */
     class Unauthorized : ApiException("This phone is no longer paired with FLTR.")
@@ -254,7 +254,7 @@ class FltrApi(
         internal fun networkError(e: IOException): ApiException {
             var cause: Throwable? = e
             while (cause != null) {
-                if (cause is PinMismatchException) return ApiException.WrongBox(e)
+                if (cause is PinMismatchException) return ApiException.WrongAppliance(e)
                 cause = cause.cause
             }
             // FLTR drops connections from outside the home network before

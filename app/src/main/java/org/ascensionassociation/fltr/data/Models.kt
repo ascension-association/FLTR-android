@@ -515,6 +515,6 @@ data class SpeedTestResult(
     @SerialName("download_mbps") val downloadMbps: Double = 0.0,
     @SerialName("upload_mbps") val uploadMbps: Double = 0.0,
     @SerialName("latency_ms") val latencyMs: Double = 0.0,
-    /** The test server's location code, e.g. "DEN". */
+    /** The test server: its name, e.g. "Denver, USA (Sharktech)" (a location code like "DEN" before FLTR 0.3.8). */
     val server: String? = null,
 )

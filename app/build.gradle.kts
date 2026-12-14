@@ -17,9 +17,9 @@ android {
     defaultConfig {
         applicationId = "org.ascensionassociation.fltr"
         minSdk = 26
-        // Stay on 36 until Android 17's local network permission has been
-        // tested against a real FLTR appliance: the app only talks to the LAN.
-        targetSdk = 36
+        // Android 17: the app needs ACCESS_LOCAL_NETWORK ("Nearby devices")
+        // to reach the appliance, as it only talks to the home network.
+        targetSdk = 37
         versionCode = 31
         versionName = "0.3.6"
     }

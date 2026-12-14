@@ -243,7 +243,7 @@ class ProtectionCheckService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val app = application as FltrApplication
         val pairing = app.credentials.load()
-        if (pairing == null || !app.homeNetwork.onLocalNetwork()) return false
+        if (pairing == null || !app.homeNetwork.onLocalNetwork() || !app.homeNetwork.localNetworkAllowed()) return false
         running = scope.launch {
             try {
                 val api = FltrApi(pairing)

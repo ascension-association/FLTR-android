@@ -53,8 +53,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import org.ascensionassociation.fltr.FltrApplication
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.DeviceBody
+import org.ascensionassociation.fltr.data.LOCAL_NETWORK_PERMISSION
+import org.ascensionassociation.fltr.data.needsLocalNetworkPermission
 import org.ascensionassociation.fltr.ui.activity.ActivityScreen
 import org.ascensionassociation.fltr.ui.appliance.ApplianceScreen
 import org.ascensionassociation.fltr.ui.components.ProblemState
@@ -87,6 +90,7 @@ fun FltrApp(vm: FltrViewModel) {
     LaunchedEffect(Unit) {
         vm.messages.collect { snackbar.showSnackbar(it) }
     }
+    AskForLocalNetwork(onAllowed = { if (pairing != null) vm.refreshNow() })
 
     val current = pairing
     // Not paired yet, or a pairing link arrived while paired: show pairing.
@@ -372,6 +376,28 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 },
                 onDismiss = { addPerson = false; addPersonDevice = null; addPersonDeviceName = null },
             )
+        }
+    }
+}
+
+/**
+ * Asks on Android 17 and later to reach devices on the home network ("Nearby
+ * devices"), without which the app can't find or talk to the appliance. Asked
+ * first, before pairing; if it's turned down, the errors say where to allow it.
+ */
+@Composable
+private fun AskForLocalNetwork(onAllowed: () -> Unit) {
+    if (!needsLocalNetworkPermission()) return
+    val context = LocalContext.current
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) onAllowed()
+    }
+    LaunchedEffect(Unit) {
+        val app = context.applicationContext as FltrApplication
+        if (!asked && !app.homeNetwork.localNetworkAllowed()) {
+            asked = true
+            launcher.launch(LOCAL_NETWORK_PERMISSION)
         }
     }
 }

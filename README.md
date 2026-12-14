@@ -75,8 +75,8 @@ sdkmanager "platforms;android-37" "build-tools;36.0.0" "platform-tools"
 
 Versions: AGP 9.4.1 (built-in Kotlin), Kotlin 2.4.21, Gradle 9.8.2, Compose BOM 2026.09.00,
 OkHttp 5.5.1, kotlinx.serialization 1.12.0. The app is `minSdk 26`, `compileSdk 37` and
-`targetSdk 36`. Raising `targetSdk` to 37 will need Android 17's local-network permission
-tested against a real appliance.
+`targetSdk 37`. On Android 17 the app asks for the local-network permission ("Nearby devices"),
+which it needs to reach the appliance.
 
 ### Trying it without a FLTR appliance
 

@@ -57,6 +57,8 @@ import org.ascensionassociation.fltr.util.formatUntil
 sealed interface Problem {
     /** Unreachable or 403. [onLocalNetwork] is false on mobile data. */
     data class OffHomeNetwork(val onLocalNetwork: Boolean) : Problem
+    /** On Wi-Fi, but Android 17 hasn't let the app reach the home network ("Nearby devices"). */
+    data object LocalNetworkBlocked : Problem
     data object Unpaired : Problem
     data object WrongAppliance : Problem
     data class RateLimited(val seconds: Long?) : Problem
@@ -200,6 +202,10 @@ class FltrViewModel(
             )
             return
         }
+        if (!homeNetwork.localNetworkAllowed()) {
+            _pairState.value = PairState.Failed(LOCAL_NETWORK_BLOCKED, null, false, canSearchAgain = true)
+            return
+        }
         _pairState.value = PairState.Searching
         pairJob = viewModelScope.launch {
             val appliances = finder.find(subnet)
@@ -230,7 +236,8 @@ class FltrViewModel(
                     is ApiException.AlreadyPaired -> ALREADY_PAIRED
                     is ApiException.WrongAppliance -> "The device at ${appliance.displayHost} changed while pairing. Search again."
                     is ApiException.Unreachable, is ApiException.NotHome ->
-                        "Lost the connection to FLTR at ${appliance.displayHost}. Is this phone still on your home Wi-Fi?"
+                        if (!homeNetwork.localNetworkAllowed()) LOCAL_NETWORK_BLOCKED
+                        else "Lost the connection to FLTR at ${appliance.displayHost}. Is this phone still on your home Wi-Fi?"
                     else -> e.message ?: "Pairing failed."
                 }
                 _pairState.value = PairState.Failed(message, null, false, canSearchAgain = true)
@@ -275,6 +282,7 @@ class FltrViewModel(
                 val message = when {
                     offline && !homeNetwork.onLocalNetwork() ->
                         "Connect this phone to your home Wi-Fi, then try again."
+                    offline && !homeNetwork.localNetworkAllowed() -> LOCAL_NETWORK_BLOCKED
                     offline -> "Couldn't reach FLTR at ${pairing.displayHost}. Is this phone on your home Wi-Fi?"
                     e is ApiException.Unauthorized ->
                         "That code has been replaced. Show a fresh one with “ramekin restart fltr”."
@@ -835,7 +843,9 @@ class FltrViewModel(
     }
 
     private fun problemFor(e: ApiException): Problem = when (e) {
-        is ApiException.Unreachable, is ApiException.NotHome -> Problem.OffHomeNetwork(homeNetwork.onLocalNetwork())
+        is ApiException.Unreachable, is ApiException.NotHome ->
+            if (homeNetwork.onLocalNetwork() && !homeNetwork.localNetworkAllowed()) Problem.LocalNetworkBlocked
+            else Problem.OffHomeNetwork(homeNetwork.onLocalNetwork())
         is ApiException.Unauthorized -> Problem.Unpaired
         is ApiException.WrongAppliance -> Problem.WrongAppliance
         is ApiException.RateLimited -> Problem.RateLimited(e.retryAfterSeconds)
@@ -844,13 +854,17 @@ class FltrViewModel(
 
     private fun messageFor(e: ApiException): String = when (e) {
         is ApiException.Unreachable, is ApiException.NotHome ->
-            if (homeNetwork.onLocalNetwork()) "Couldn't reach FLTR. Try again in a moment."
+            if (homeNetwork.onLocalNetwork() && !homeNetwork.localNetworkAllowed()) LOCAL_NETWORK_BLOCKED
+            else if (homeNetwork.onLocalNetwork()) "Couldn't reach FLTR. Try again in a moment."
             else "Connect to your home Wi-Fi to make changes."
         else -> e.message ?: "Something went wrong."
     }
 
     companion object {
         private const val POLL_MILLIS = 30_000L
+        const val LOCAL_NETWORK_BLOCKED =
+            "Android needs your OK for FLTR to reach devices on your home Wi-Fi. In the phone's Settings, go to " +
+                "Apps, then FLTR, then Permissions, and allow Nearby devices."
         private const val ALREADY_PAIRED =
             "Your FLTR appliance is already paired with another phone, so this one needs the QR code from " +
                 "“ramekin logs fltr”. If you didn't pair another phone, someone else on your Wi-Fi may have: " +

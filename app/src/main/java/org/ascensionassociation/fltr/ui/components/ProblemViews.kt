@@ -17,10 +17,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.ascensionassociation.fltr.ui.FltrViewModel
 import org.ascensionassociation.fltr.ui.Problem
 
 private fun Problem.title(): String = when (this) {
     is Problem.OffHomeNetwork -> if (onLocalNetwork) "Can't reach FLTR" else "Connect to your home Wi-Fi"
+    Problem.LocalNetworkBlocked -> "Allow FLTR on your home Wi-Fi"
     Problem.Unpaired -> "This phone was unpaired"
     Problem.WrongAppliance -> "That's not your FLTR appliance"
     is Problem.RateLimited -> "Too many tries"
@@ -32,6 +34,7 @@ private fun Problem.body(): String = when (this) {
         if (onLocalNetwork) "FLTR only answers on your home network. Check that this phone is on your home Wi-Fi " +
             "(not a guest network) and that the FLTR appliance is plugged in."
         else "For safety, FLTR can only be managed from your home network. Join your home Wi-Fi and we'll reconnect."
+    Problem.LocalNetworkBlocked -> FltrViewModel.LOCAL_NETWORK_BLOCKED
     Problem.Unpaired -> "Someone reset FLTR's pairing. Show a new code with “ramekin restart fltr”, then scan it."
     Problem.WrongAppliance -> "A different device now answers at your FLTR appliance's address, so we stopped to keep your " +
         "settings safe. If you reinstalled FLTR, pair again."

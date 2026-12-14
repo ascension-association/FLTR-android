@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
@@ -58,24 +62,45 @@ private fun Problem.body(): String = when (this) {
 /**
  * Asks again for Android 17's local network permission ("Nearby devices"),
  * then calls [onAllowed]. Once Android won't show the prompt any more (it
- * was turned down twice), opens the app's page in Settings instead; coming
- * back from there refreshes anyway, as the app polls when it's on screen.
+ * was turned down twice), says what to tap and opens the app's page in
+ * Settings instead; coming back from there refreshes anyway, as the app
+ * polls when it's on screen.
  */
 @Composable
 private fun rememberAllowLocalNetwork(onAllowed: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val allowed by rememberUpdatedState(onAllowed)
+    var explain by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) allowed()
+    }
+    if (explain) {
+        AlertDialog(
+            onDismissRequest = { explain = false },
+            title = { Text("Allow Nearby devices") },
+            text = {
+                Text(
+                    "Android will open FLTR's App info. Tap Permissions, then Nearby devices, then Allow. " +
+                        "Then come back to FLTR.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    explain = false
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                    )
+                }) { Text("Open settings") }
+            },
+            dismissButton = { TextButton(onClick = { explain = false }) { Text("Cancel") } },
+        )
     }
     return {
         val activity = context.findActivity()
         if (activity != null && activity.shouldShowRequestPermissionRationale(LOCAL_NETWORK_PERMISSION)) {
             launcher.launch(LOCAL_NETWORK_PERMISSION)
         } else {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-            )
+            explain = true
         }
     }
 }

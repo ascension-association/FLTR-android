@@ -116,7 +116,6 @@ fun MetricsScreen(
                 }
                 return@LazyColumn
             }
-            item { SpeedTestCard(state.metrics?.speedTest, state.testing, onSpeedTest) }
             item {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     MetricsPeriod.entries.forEachIndexed { i, p ->
@@ -133,6 +132,7 @@ fun MetricsScreen(
             state.metrics?.blockedDomains?.let { domains ->
                 item { BlockedCard(domains, state.metrics.blockedDomainsTotal) }
             }
+            item { SpeedTestCard(state.metrics?.speedTest, state.testing, onSpeedTest) }
         }
     }
 }

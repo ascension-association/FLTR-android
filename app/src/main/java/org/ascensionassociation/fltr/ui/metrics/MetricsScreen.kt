@@ -2,6 +2,9 @@ package org.ascensionassociation.fltr.ui.metrics
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -124,7 +127,7 @@ fun MetricsScreen(
                 }
             }
             item { UsageCard(usage, buckets.map { it.second }, state.period) }
-            item { TimeCard(usage) }
+            item { TimeCard(usage, state.period) }
             state.metrics?.blockedDomains?.let { domains ->
                 item { BlockedCard(domains, state.metrics.blockedDomainsTotal) }
             }
@@ -162,11 +165,11 @@ private fun SpeedTestCard(st: SpeedTestState?, testing: Boolean, onSpeedTest: ()
         }
         Text(
             when {
-                testing -> "Testing from the appliance, up to a minute…"
+                testing -> "Testing from the appliance. Please wait up to a minute for the test to complete."
                 last != null -> "Tested " + (parseTime(last.time)?.let { formatRelative(it) } ?: "") +
                     (last.server?.takeIf { it.isNotBlank() }?.let { " via $it" } ?: "") +
                     ". Measures your home internet itself, not Wi-Fi."
-                else -> "Measures your home internet from the appliance, not Wi-Fi. Takes up to a minute."
+                else -> "Measures your home internet from the appliance, not Wi-Fi. Once started, please wait up to a minute for the test to complete."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -314,12 +317,14 @@ private fun DrawScope.topRounded(color: androidx.compose.ui.graphics.Color, x: F
 }
 
 @Composable
-private fun TimeCard(usage: List<PersonUsage>?) {
+private fun TimeCard(usage: List<PersonUsage>?, period: MetricsPeriod) {
+    // A kind of app tapped: every app in it, for that person.
+    var open by remember(usage) { mutableStateOf<Pair<String?, CategoryTime>?>(null) }
     StickerCard(Modifier.fillMaxWidth()) {
         CardTitle(
             Icons.Rounded.HourglassTop,
             "Time by kind of app",
-            "Minutes with an app in use, on any of the person's devices. Background traffic isn't counted.",
+            "Minutes with an app in use, on any of the person's devices. Background traffic isn't counted. Tap a kind of app to see all of its apps.",
         )
         val people = usage?.filter { it.time.isNotEmpty() }
         when {
@@ -331,7 +336,9 @@ private fun TimeCard(usage: List<PersonUsage>?) {
                 Spacer(Modifier.height(6.dp))
                 val top = p.time.take(5)
                 val max = top.maxOf { it.seconds }.coerceAtLeast(1)
-                top.forEach { HBar(categoryLabel(it.category), formatDuration(it.seconds), it.seconds.toFloat() / max, topApps(it)) }
+                top.forEach { c ->
+                    HBar(categoryLabel(c.category), formatDuration(c.seconds), c.seconds.toFloat() / max, topApps(c), onClick = { open = p.user to c })
+                }
                 if (p.time.size > 5) {
                     val rest = p.time.drop(5).sumOf { it.seconds }
                     Text(
@@ -343,6 +350,40 @@ private fun TimeCard(usage: List<PersonUsage>?) {
             }
         }
     }
+    open?.let { (user, c) -> CategorySheet(user, c, period, onDismiss = { open = null }) }
+}
+
+/**
+ * Every app of one kind someone used over the period, most first: the
+ * card shows only the top few under each bar.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategorySheet(user: String?, c: CategoryTime, period: MetricsPeriod, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+            Text(categoryLabel(c.category), style = MaterialTheme.typography.titleLarge)
+            Text(
+                "${whoName(user)} · ${period.label} · ${formatDuration(c.seconds)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+            )
+            val max = c.apps.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
+            LazyColumn(Modifier.weight(1f, fill = false)) {
+                items(c.apps, key = { it.first }) { (app, s) ->
+                    HBar(appLabel(app), formatDuration(s), s.toFloat() / max, null)
+                }
+            }
+        }
+    }
+}
+
+/** nDPI's names for traffic it couldn't put a name to, in words. */
+private fun appLabel(app: String): String = when (app) {
+    "TLS", "QUIC" -> "Other secure websites"
+    "HTTP", "HTTP_Proxy" -> "Other websites"
+    else -> app.replace('_', ' ')
 }
 
 private fun topApps(c: CategoryTime): String? =
@@ -353,9 +394,9 @@ private fun topApps(c: CategoryTime): String? =
 @Composable
 private fun BlockedCard(domains: Map<String, Int>, total: Int) {
     StickerCard(Modifier.fillMaxWidth()) {
-        CardTitle(Icons.Rounded.Block, "Blocked sites", "FLTR is protecting you from this many bad sites")
+        CardTitle(Icons.Rounded.Block, "Blocked sites", "FLTR is protecting you from all of these")
         Spacer(Modifier.height(8.dp))
-        TableRow("Kind of site", "Sites", header = true)
+        TableRow("Category", "Sites", header = true)
         domains.entries.sortedByDescending { it.value }.forEach { (cat, n) ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             TableRow(cat, formatCount(n))
@@ -380,8 +421,14 @@ private fun TableRow(label: String, value: String, header: Boolean = false) {
 
 /** A labelled horizontal bar: name and value as text, the bar for the comparison. */
 @Composable
-private fun HBar(label: String, value: String, fraction: Float, detail: String?) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {}) {
+private fun HBar(label: String, value: String, fraction: Float, detail: String?, onClick: (() -> Unit)? = null) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = "See all apps", onClick = onClick) else Modifier)
+            .padding(vertical = 4.dp)
+            .semantics(mergeDescendants = true) {},
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(value, style = MaterialTheme.typography.bodyMedium)

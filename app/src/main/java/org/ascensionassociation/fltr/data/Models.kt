@@ -299,9 +299,24 @@ data class BlockEntry(
      * itself. Blocked on purpose and kept in Activity, but not an alert.
      */
     val routine: Boolean = false,
+    /** The name given to the device in the app, as it is now (FLTR 0.3.9 and later). */
+    @SerialName("client_name") val clientName: String? = null,
 ) {
     /** The device's address for people: IPv4 when known, which they recognise, else [client]. */
     val clientAddress: String get() = clientV4?.takeIf { it.isNotEmpty() } ?: client
+
+    /**
+     * What to call the device, for people: its name (given in the app, or
+     * else FLTR's guess from [devices]), else its IPv4 address, and its IPv6
+     * address only as a last resort.
+     */
+    fun deviceLabel(devices: List<SeenDevice> = emptyList()): String =
+        clientName?.takeIf { it.isNotBlank() }
+            ?: devices.firstOrNull { d ->
+                if (!mac.isNullOrEmpty() && !d.mac.isNullOrEmpty()) d.mac.equals(mac, ignoreCase = true)
+                else d.ip == clientAddress || d.ip == client
+            }?.title
+            ?: clientAddress
 
     /** Not a block: a parent changed what FLTR blocks, from the phone at [client]. */
     val isChange: Boolean get() = reason == REASON_CHANGE

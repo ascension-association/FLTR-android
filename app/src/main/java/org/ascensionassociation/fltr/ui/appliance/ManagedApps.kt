@@ -28,6 +28,8 @@ private val FAMILY_CATEGORIES = linkedMapOf(
 /** Notes for categories whose contents might surprise a parent. */
 private val NOTES = mapOf(
     "Video" to "Includes video calls such as Zoom.",
+    "Chat" to "Untick so they can always message you.",
+    "VoIP" to "Left out at first, so they can always call you.",
     "VPN" to "VPNs can be used to get around FLTR.",
     "Children" to "YouTube Kids is here.",
     "Media" to "YouTube is here.",
@@ -126,6 +128,22 @@ data class ManagedSelection(
             return ManagedSelection(chosen, kept, named)
         }
     }
+}
+
+/** How much of a family category a list counts toward screen time. */
+data class CategoryCoverage(val category: ManagedCategory, val counted: Int) {
+    val all: Boolean get() = counted == category.protocols.size
+    val none: Boolean get() = counted == 0
+}
+
+/**
+ * Each family category's coverage by [list] (the protocols in effect), in
+ * the order shown. FLTR counts nearly everything at first (all but calls),
+ * so the app shows the exceptions: what isn't counted, or only partly.
+ */
+fun coverage(list: List<String>, categories: List<ManagedCategory>): List<CategoryCoverage> {
+    val selection = ManagedSelection.from(list, categories)
+    return categories.map { CategoryCoverage(it, selection.count(it)) }
 }
 
 private fun String.removePrefixIgnoringCase(prefix: String): String? =

@@ -460,9 +460,12 @@ data class DeviceAllowBody(val mac: String, val domains: List<String> = emptyLis
 @Serializable
 data class DecisionBody(val decision: String, val until: String? = null)
 
-/** GET/PUT /signin. */
+/**
+ * GET/PUT /signin. No default for [enabled]: with encodeDefaults off, false
+ * would be left out, and the appliance turns `{}` away.
+ */
 @Serializable
-data class SignInSetting(val enabled: Boolean = false)
+data class SignInSetting(val enabled: Boolean)
 
 /**
  * GET/PUT/DELETE /pause (FLTR 0.3.13): whether the internet is paused for
@@ -480,9 +483,12 @@ data class HomePause(val paused: Boolean = false, val from: String? = null, val 
 @Serializable
 data class PauseBody(val seconds: Long)
 
-/** GET/PUT /ipv6: whether IPv6 is blocked on the home network. */
+/**
+ * GET/PUT /ipv6: whether IPv6 is blocked on the home network. No default
+ * for [blocked], so false is sent too (see [SignInSetting]).
+ */
 @Serializable
-data class Ipv6Setting(val blocked: Boolean = false)
+data class Ipv6Setting(val blocked: Boolean)
 
 @Serializable
 data class PinBody(val pin: String)

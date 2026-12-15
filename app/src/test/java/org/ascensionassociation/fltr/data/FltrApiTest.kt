@@ -170,6 +170,15 @@ class FltrApiTest {
         assertEquals("PUT", request.method)
         assertEquals("/api/v1/signin", request.url.encodedPath)
         assertEquals("""{"enabled":true}""", request.body?.utf8())
+        // false is sent too: the appliance turns {} away.
+        server.enqueue(json("""{"enabled":false}"""))
+        assertFalse(api().setSignIn(false).enabled)
+        assertEquals("""{"enabled":false}""", server.takeRequest().body?.utf8())
+        server.enqueue(json("""{"blocked":false}"""))
+        assertFalse(api().setIpv6Blocked(false).blocked)
+        request = server.takeRequest()
+        assertEquals("/api/v1/ipv6", request.url.encodedPath)
+        assertEquals("""{"blocked":false}""", request.body?.utf8())
 
         server.enqueue(json("""{"name":"kid","has_pin":true,"devices":[{"type":"mac","value":"02:aa:00:00:00:30","source":"signin"}]}"""))
         val kid = api().setPin("kid", "1234")

@@ -133,6 +133,36 @@ class FltrApiTest {
     }
 
     @Test
+    fun homePauseCalls() = runTest {
+        server.enqueue(json("""{"paused":true,"from":"2026-12-15T01:00:00Z","until":"2026-12-15T02:00:00Z"}"""))
+        val paused = api().pauseHome(3600)
+        var request = server.takeRequest()
+        assertEquals("PUT", request.method)
+        assertEquals("/api/v1/pause", request.url.encodedPath)
+        assertEquals("""{"seconds":3600}""", request.body?.utf8())
+        val at = java.time.Instant.parse("2026-12-15T01:30:00Z")
+        assertTrue(paused.pausedAt(at))
+        assertFalse(paused.pausedAt(at.plusSeconds(1800))) // its hour is up
+
+        server.enqueue(json("""{"paused":true,"from":"2026-12-15T01:00:00Z"}"""))
+        assertTrue(api().pauseHome(0).pausedAt(at.plusSeconds(86400))) // until resumed
+        server.takeRequest()
+
+        server.enqueue(json("""{"paused":false}"""))
+        assertFalse(api().resumeHome().paused)
+        request = server.takeRequest()
+        assertEquals("DELETE", request.method)
+        assertEquals("/api/v1/pause", request.url.encodedPath)
+
+        server.enqueue(json("""{"error":"not found"}""", 404))
+        try {
+            api().homePause()
+            fail("an appliance from before 0.3.13 answers 404")
+        } catch (_: ApiException.NotFound) {
+        }
+    }
+
+    @Test
     fun signInCalls() = runTest {
         server.enqueue(json("""{"enabled":true}"""))
         assertTrue(api().setSignIn(true).enabled)

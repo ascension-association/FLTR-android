@@ -142,6 +142,16 @@ class FltrApi(
     /** Whether IPv6 is blocked on the home network. Appliances without the switch answer 404. */
     suspend fun ipv6(): Ipv6Setting = get(url("ipv6"), Ipv6Setting.serializer())
 
+    /** Whether the whole home is paused. Appliances before 0.3.13 answer 404. */
+    suspend fun homePause(): HomePause = get(url("pause"), HomePause.serializer())
+
+    /** Pauses the whole home for [seconds], or with 0 until resumed (FLTR 0.3.13). */
+    suspend fun pauseHome(seconds: Long): HomePause =
+        call("PUT", url("pause"), json(PauseBody.serializer(), PauseBody(seconds)), HomePause.serializer())
+
+    /** Resumes the internet for the whole home (FLTR 0.3.13). */
+    suspend fun resumeHome(): HomePause = call("DELETE", url("pause"), null, HomePause.serializer())
+
     suspend fun setIpv6Blocked(blocked: Boolean): Ipv6Setting =
         call("PUT", url("ipv6"), json(Ipv6Setting.serializer(), Ipv6Setting(blocked)), Ipv6Setting.serializer())
 

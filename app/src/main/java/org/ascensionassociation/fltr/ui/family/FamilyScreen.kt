@@ -93,6 +93,8 @@ fun FamilyScreen(
     onExtra: (FltrUser, Long) -> Unit,
     onDecide: (FltrRequest, String, Instant?) -> Unit = { _, _, _ -> },
     onOpenAlerts: () -> Unit = {},
+    onPauseHome: (Long) -> Unit = {},
+    onResumeHome: () -> Unit = {},
 ) {
     // One Alerts card: important protection events not seen yet (not protected,
     // offline, IPv6, wrong PINs) are pinned on top until the full list is opened,
@@ -130,6 +132,10 @@ fun FamilyScreen(
         ) {
             state.problem?.let { problem ->
                 item { ProblemBanner(problem, onRetry = onRefresh, onPairAgain = onPairAgain) }
+            }
+            // On top: the one button for the whole home, at dinner time.
+            state.homePause?.let { pause ->
+                item(key = "home-pause") { HomePauseCard(pause, onPause = onPauseHome, onResume = onResumeHome) }
             }
             if (state.pendingRequests.isNotEmpty()) {
                 item { RequestsCard(state.pendingRequests, state.devices, onDecide) }

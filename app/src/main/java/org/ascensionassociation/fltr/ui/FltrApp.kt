@@ -252,6 +252,8 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onPause = vm::setPaused,
                     onExtra = vm::addExtra,
                     onDecide = vm::decide,
+                    onPauseHome = vm::pauseHome,
+                    onResumeHome = vm::resumeHome,
                     onOpenAlerts = {
                         nav.navigate(Tab.Activity.route) {
                             popUpTo(nav.graph.findStartDestination().id) { saveState = true }

@@ -464,6 +464,22 @@ data class DecisionBody(val decision: String, val until: String? = null)
 @Serializable
 data class SignInSetting(val enabled: Boolean = false)
 
+/**
+ * GET/PUT/DELETE /pause (FLTR 0.3.13): whether the internet is paused for
+ * the whole home, since [from] and until [until] (null: until resumed).
+ */
+@Serializable
+data class HomePause(val paused: Boolean = false, val from: String? = null, val until: String? = null) {
+    val untilTime: Instant? get() = parseTime(until)
+
+    /** Paused at [now]: a pause whose end has passed is over, before FLTR is asked again. */
+    fun pausedAt(now: Instant): Boolean = paused && untilTime?.isAfter(now) != false
+}
+
+/** PUT /pause's body: how long, or 0 for until resumed. */
+@Serializable
+data class PauseBody(val seconds: Long)
+
 /** GET/PUT /ipv6: whether IPv6 is blocked on the home network. */
 @Serializable
 data class Ipv6Setting(val blocked: Boolean = false)

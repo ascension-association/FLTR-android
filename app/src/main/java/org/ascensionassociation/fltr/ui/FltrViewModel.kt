@@ -31,6 +31,7 @@ import org.ascensionassociation.fltr.data.EventStore
 import org.ascensionassociation.fltr.data.FltrApi
 import org.ascensionassociation.fltr.data.FltrRequest
 import org.ascensionassociation.fltr.data.FltrStatus
+import org.ascensionassociation.fltr.data.HomePause
 import org.ascensionassociation.fltr.data.FltrUser
 import org.ascensionassociation.fltr.data.FoundAppliance
 import org.ascensionassociation.fltr.data.HomeNetwork
@@ -50,6 +51,7 @@ import org.ascensionassociation.fltr.data.markRouter
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.sharedUserName
+import org.ascensionassociation.fltr.util.formatClock
 import org.ascensionassociation.fltr.util.formatClockText
 import org.ascensionassociation.fltr.util.formatDuration
 import org.ascensionassociation.fltr.util.formatUntil
@@ -91,6 +93,8 @@ data class HomeState(
     val sessions: List<SignInSession> = emptyList(),
     /** Whether IPv6 is blocked on the home network; null from an appliance without the switch. */
     val ipv6Blocked: Boolean? = null,
+    /** Whether the whole home is paused; null from an appliance without it (before 0.3.13). */
+    val homePause: HomePause? = null,
 ) {
     fun session(id: String?): SignInSession? = id?.let { sid -> sessions.firstOrNull { it.id == sid } }
 
@@ -541,6 +545,11 @@ class FltrViewModel(
             } catch (e: ApiException.NotFound) {
                 null // an appliance without the switch
             }
+            val homePause = try {
+                api.homePause()
+            } catch (e: ApiException.NotFound) {
+                null // an appliance from before the home pause
+            }
             // On screen counts as told: no notification for these later.
             events?.takeUnnotified(status.events)
             refreshSucceeded = maxOf(refreshSucceeded, started)
@@ -548,6 +557,7 @@ class FltrViewModel(
                 it.copy(
                     status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
                     newEvents = unseen, requests = requests, signIn = signIn, sessions = sessions, ipv6Blocked = ipv6Blocked,
+                    homePause = homePause,
                 )
             }
         } catch (e: ApiException) {
@@ -565,6 +575,23 @@ class FltrViewModel(
             if (paused) "${displayName(user.name)} is paused until the daily reset"
             else "${displayName(user.name)} can continue"
         )
+    }
+
+    /** Pauses the whole home's internet for [seconds], or with 0 until resumed. */
+    fun pauseHome(seconds: Long) = launchCall { api ->
+        val now = api.pauseHome(seconds)
+        _home.update { it.copy(homePause = now) }
+        _messages.send(
+            now.untilTime?.let { "Internet paused for the whole home until ${formatClock(it)}" }
+                ?: "Internet paused for the whole home until you resume it"
+        )
+    }
+
+    /** Resumes the whole home's internet. */
+    fun resumeHome() = launchCall { api ->
+        val now = api.resumeHome()
+        _home.update { it.copy(homePause = now) }
+        _messages.send("Internet is back on for the whole home")
     }
 
     /** Sets or (with null) removes [user]'s bedtime. */

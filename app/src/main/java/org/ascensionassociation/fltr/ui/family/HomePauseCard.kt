@@ -64,15 +64,17 @@ internal fun HomePauseCard(pause: HomePause, onPause: (Long) -> Unit, onResume: 
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (paused) "Internet paused" else "Pause the internet",
+                    if (paused) "Internet paused" else "Pause All Internet",
                     style = MaterialTheme.typography.titleMedium,
                     color = if (paused) colors.onTertiaryContainer else colors.onSurface,
                 )
-                Text(
-                    homePauseLine(pause, now),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (paused) colors.onTertiaryContainer else colors.onSurfaceVariant,
-                )
+                if (paused) {
+                    Text(
+                        homePauseLine(pause, now),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onTertiaryContainer,
+                    )
+                }
             }
             Spacer(Modifier.width(10.dp))
             if (paused) {
@@ -95,9 +97,9 @@ internal fun HomePauseCard(pause: HomePause, onPause: (Long) -> Unit, onResume: 
     }
 }
 
-/** The card's second line: until when it's paused, or what pausing does. */
+/** The card's second line while paused: until when. */
 internal fun homePauseLine(pause: HomePause, now: Instant): String = when {
-    !pause.pausedAt(now) -> "Everyone's devices at home, for dinner or family time"
+    !pause.pausedAt(now) -> ""
     pause.untilTime != null -> "For the whole home until ${formatClock(pause.untilTime!!)}"
     else -> "For the whole home until you resume it"
 }
@@ -107,7 +109,7 @@ private fun PauseHomeDialog(onPause: (Long) -> Unit, onDismiss: () -> Unit) {
     var picked by rememberSaveable { mutableIntStateOf(1) } // an hour: dinner
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Pause the internet") },
+        title = { Text("Pause All Internet") },
         text = {
             Column {
                 Text(

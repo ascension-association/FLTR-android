@@ -388,8 +388,9 @@ private fun SignInCard(on: Boolean, anyPin: Boolean, onSet: (Boolean) -> Unit) {
 }
 
 /**
- * Block IPv6: off by default, FLTR filters IPv6 like IPv4; on, it blocks
- * IPv6 on the whole home network, and devices use IPv4.
+ * Block IPv6: on by default (appliance 0.4.0 and newer), FLTR blocks IPv6
+ * on the whole home network, and devices use IPv4; off, it filters IPv6
+ * like IPv4.
  */
 @Composable
 private fun Ipv6BlockCard(blocked: Boolean, onSet: (Boolean) -> Unit) {

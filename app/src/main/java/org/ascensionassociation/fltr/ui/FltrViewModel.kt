@@ -665,6 +665,66 @@ class FltrViewModel(
     }
 
     /**
+     * Marks [device] as smart home gear, or with false makes it an ordinary
+     * device. Marked, it's taken off its person (the appliance does that,
+     * and signs it out). Marked again, the appliance trusts what it now says
+     * about itself: "It's really this device" after an impostor alert.
+     */
+    fun setSmartHome(device: SeenDevice, on: Boolean, again: Boolean = false) = launchCall { api ->
+        val mac = device.mac ?: return@launchCall
+        try {
+            api.setSmartHome(mac, on)
+        } catch (e: ApiException.NotFound) {
+            _messages.send("Update your FLTR appliance to mark smart home devices")
+            return@launchCall
+        } catch (e: ApiException.BadRequest) {
+            _messages.send(e.message ?: "FLTR said no")
+            return@launchCall
+        }
+        if (device.user != null) reloadUsers(api)
+        if (device.session != null) reloadSessions(api)
+        refreshDevicesNow(api)
+        val what = device.title ?: "The device"
+        _messages.send(
+            when {
+                again -> "Got it: FLTR now knows $what as it is"
+                on -> "$what is a smart home device"
+                else -> "$what is an ordinary device again"
+            }
+        )
+    }
+
+    /**
+     * The latest blocks, for one device's sheet: unlike [refreshBlocks], it
+     * leaves the Activity list and what counts as seen alone.
+     */
+    suspend fun recentBlocks(): List<BlockEntry> {
+        val api = api ?: return emptyList()
+        return try {
+            api.blocks(limit = 500)
+        } catch (_: ApiException) {
+            emptyList()
+        }
+    }
+
+    /** Allows [domain] on the device with [mac] only, or with false takes it back. */
+    fun allowOnDevice(mac: String, what: String, domain: String, allow: Boolean, onDone: () -> Unit = {}) = launchCall { api ->
+        val d = domain.trim().lowercase()
+        try {
+            api.allowOnDevice(mac, d, allow)
+        } catch (e: ApiException.NotFound) {
+            _messages.send("Update your FLTR appliance to allow sites on one device")
+            return@launchCall
+        } catch (e: ApiException.BadRequest) {
+            _messages.send(e.message ?: "FLTR said no")
+            return@launchCall
+        }
+        refreshDevicesNow(api)
+        onDone()
+        _messages.send(if (allow) "Allowed $d on $what" else "$d is blocked on $what again")
+    }
+
+    /**
      * Removes a device from the list (a guest's, say); it's listed again if
      * it comes back. The appliance keeps someone's device and a blocked one
      * (409), so it's first signed out, taken off its person and unblocked.

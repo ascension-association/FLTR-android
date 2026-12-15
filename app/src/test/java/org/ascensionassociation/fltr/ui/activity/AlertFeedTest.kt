@@ -16,6 +16,28 @@ class AlertFeedTest {
         BlockEntry(time = time, user = user, reason = BlockEntry.REASON_BEDTIME)
 
     @Test
+    fun sameBlocksAreOneAlertPerDayWithACount() {
+        fun doh(time: String, mac: String = "aa:bb:cc:00:00:09") = BlockEntry(
+            time = time, mac = mac, client = "192.168.1.9", host = "doh.cox.net",
+            reason = BlockEntry.REASON_BLOCKLIST, list = "FLTR's own list",
+        )
+        val blocks = listOf(
+            doh("2026-12-02T16:00:00Z"),
+            doh("2026-12-02T18:30:00Z"),
+            doh("2026-12-02T17:00:00Z"),
+            doh("2026-12-02T17:05:00Z", mac = "aa:bb:cc:00:00:10"), // another device
+            doh("2026-12-03T16:00:00Z"), // the next day
+            BlockEntry(time = "2026-12-02T17:10:00Z", reason = BlockEntry.REASON_CHANGE, detail = "a"),
+            BlockEntry(time = "2026-12-02T17:11:00Z", reason = BlockEntry.REASON_CHANGE, detail = "a"),
+        )
+        val feed = alertFeed(blocks, emptyList(), phoenix).filterIsInstance<AlertItem.Block>()
+        assertEquals(5, feed.size)
+        val rolled = feed.single { it.count == 3 }
+        assertEquals("2026-12-02T18:30:00Z", rolled.entry.time) // the newest stands for them
+        assertEquals(listOf(1, 1, 1, 1), feed.filter { it !== rolled }.map { it.count }) // changes stay apart
+    }
+
+    @Test
     fun bedtimeTriesAreOneAlertPerPersonPerNight() {
         val blocks = listOf(
             bedtime("2026-12-02T08:30:00Z", "ben"), // 1:30 AM Phoenix

@@ -44,9 +44,15 @@ enum class MetricsPeriod(val label: String) {
     }
 }
 
-/** One person's (or the unassigned devices') internet use over a [MetricsPeriod]. */
+/**
+ * Stands in for a person's name in [PersonUsage.user] for smart home
+ * devices: it can't be one (names have no control characters).
+ */
+const val SMART_HOME = "\u0000smart home"
+
+/** One person's (or the smart home or unassigned devices') internet use over a [MetricsPeriod]. */
 data class PersonUsage(
-    /** The person's name, or null for devices that aren't anyone's. */
+    /** The person's name, [SMART_HOME], or null for other devices that aren't anyone's. */
     val user: String?,
     /** Bytes per bucket of the period, in order. */
     val bytes: List<Long>,
@@ -85,9 +91,11 @@ val PLAIN_WEB = setOf("TLS", "QUIC", "HTTP", "HTTP_Proxy")
 /**
  * Sums [hours] (GET /history) into each person's use over [period]: bytes per
  * bucket, from their devices' entries, and time per kind of app, from their
- * own entries ([categoryOf] maps an app to its nDPI category). Devices that
- * aren't anyone's come last as one, with user null. People with no use are
- * left out; the rest are ordered by bytes, most first.
+ * own entries ([categoryOf] maps an app to its nDPI category). Smart home
+ * devices ([smartHome], by history device key, "mac ...") come after the
+ * people as one, with user [SMART_HOME], and other devices that aren't
+ * anyone's last as one, with user null. People with no use are left out;
+ * the rest are ordered by bytes, most first.
  */
 fun summarizeUsage(
     hours: List<HistoryHour>,
@@ -95,6 +103,7 @@ fun summarizeUsage(
     categoryOf: (String) -> String?,
     now: Instant = Instant.now(),
     zone: ZoneId = ZoneId.systemDefault(),
+    smartHome: Set<String> = emptySet(),
 ): List<PersonUsage> {
     val buckets = period.buckets(now, zone).map { it.first }
     val start = buckets.first()
@@ -111,7 +120,7 @@ fun summarizeUsage(
         if (h.type != "hour") continue
         val t = parseTime(h.time) ?: continue
         val i = bucketOf(t) ?: continue
-        val who = h.user?.takeIf { it.isNotEmpty() }
+        val who = h.user?.takeIf { it.isNotEmpty() } ?: SMART_HOME.takeIf { h.device in smartHome }
         if (h.bytes > 0 && h.device != null) {
             bytes.getOrPut(who) { LongArray(buckets.size) }[i] += h.bytes
         }
@@ -134,7 +143,7 @@ fun summarizeUsage(
             lookups[who].orEmpty().toList().sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first }),
         )
     }.filter { it.totalBytes > 0 || it.time.isNotEmpty() || it.lookups.isNotEmpty() }
-        .sortedWith(compareBy<PersonUsage> { it.user == null }.thenByDescending { it.totalBytes })
+        .sortedWith(compareBy<PersonUsage> { if (it.user == null) 2 else if (it.user == SMART_HOME) 1 else 0 }.thenByDescending { it.totalBytes })
 }
 
 /**

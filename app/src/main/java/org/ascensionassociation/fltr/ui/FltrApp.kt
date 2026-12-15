@@ -276,6 +276,11 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onExtend = vm::extendSession,
                     onAddPerson = { device, name -> addPersonDevice = device; addPersonDeviceName = name; addPerson = true },
                     onForget = vm::forgetDevice,
+                    onSmartHome = vm::setSmartHome,
+                    onAllowOnDevice = { device, domain, allow ->
+                        device.mac?.let { vm.allowOnDevice(it, device.title ?: "this device", domain, allow) }
+                    },
+                    loadBlocks = vm::recentBlocks,
                     guideHidden = uiPrefs.devicesGuideHidden,
                     onHideGuide = { uiPrefs.hideDevicesGuide() },
                 )
@@ -299,17 +304,21 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onPairAgain = vm::forgetAppliance,
                     onAllowSite = { vm.allowSite(it) },
                     onOpenUser = { nav.navigate("user/$it") },
+                    onAllowOnDevice = { mac, what, domain -> vm.allowOnDevice(mac, what, domain, true) },
                 )
             }
             composable(Tab.Metrics.route) {
                 val metrics by vm.metrics.collectAsStateWithLifecycle()
-                LaunchedEffect(Unit) { vm.loadMetrics() }
+                LaunchedEffect(Unit) { vm.loadMetrics(); vm.refreshDevices() } // devices: which are smart home
                 org.ascensionassociation.fltr.ui.metrics.MetricsScreen(
                     state = metrics,
                     contentPadding = padding,
                     onRefresh = vm::loadMetrics,
                     onPeriod = vm::setMetricsPeriod,
                     onSpeedTest = vm::runSpeedTest,
+                    smartHome = remember(state.devices) {
+                        state.devices.filter { it.smartHome }.mapNotNull { d -> d.mac?.let { "mac " + it.lowercase() } }.toSet()
+                    },
                 )
             }
             composable(Tab.Appliance.route) {

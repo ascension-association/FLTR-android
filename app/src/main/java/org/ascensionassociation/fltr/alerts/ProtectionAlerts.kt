@@ -78,7 +78,8 @@ object ProtectionAlerts {
             PackageManager.PERMISSION_GRANTED
 
     /** Whether [e] gets a notification: someone online late at night, or trying to get around FLTR. */
-    fun pushes(e: ProtectionEvent): Boolean = e.kind == ProtectionEvent.KIND_NIGHT || e.kind == ProtectionEvent.KIND_BYPASS
+    fun pushes(e: ProtectionEvent): Boolean =
+        e.kind == ProtectionEvent.KIND_NIGHT || e.kind == ProtectionEvent.KIND_BYPASS || e.kind == ProtectionEvent.KIND_IMPOSTOR
 
     /** Whether [e] gets a notification: a settings change, going online at bedtime, or an adult site. */
     fun pushes(e: BlockEntry): Boolean =
@@ -225,6 +226,7 @@ object ProtectionAlerts {
         ProtectionEvent.KIND_REQUEST -> "New request"
         ProtectionEvent.KIND_NIGHT -> "Online late at night"
         ProtectionEvent.KIND_BYPASS -> "Trying to get around FLTR"
+        ProtectionEvent.KIND_IMPOSTOR -> "Something may be posing as ${e.devices.firstOrNull() ?: "a smart home device"}"
         ProtectionEvent.KIND_IPV6 -> "IPv6 gets around FLTR"
         ProtectionEvent.KIND_IPV6_OFF -> "IPv6 no longer gets around FLTR"
         ProtectionEvent.KIND_ONE_WAY -> "FLTR fixed a way around it"

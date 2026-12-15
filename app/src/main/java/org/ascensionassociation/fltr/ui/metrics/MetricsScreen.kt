@@ -61,6 +61,7 @@ import java.time.ZoneId
 import org.ascensionassociation.fltr.data.CategoryTime
 import org.ascensionassociation.fltr.data.MetricsPeriod
 import org.ascensionassociation.fltr.data.OTHER_WEBSITES
+import org.ascensionassociation.fltr.data.SMART_HOME
 import org.ascensionassociation.fltr.data.PLAIN_WEB
 import org.ascensionassociation.fltr.data.PersonUsage
 import org.ascensionassociation.fltr.data.SpeedTestState
@@ -91,11 +92,13 @@ fun MetricsScreen(
     onRefresh: () -> Unit,
     onPeriod: (MetricsPeriod) -> Unit,
     onSpeedTest: () -> Unit,
+    /** Smart home devices' history keys ("mac ..."), shown apart from the unassigned devices. */
+    smartHome: Set<String> = emptySet(),
 ) {
     val zone = remember { ZoneId.systemDefault() }
     val now = remember(state.hours) { Instant.now() }
-    val usage = remember(state.hours, state.period, state.protocols) {
-        state.hours?.let { summarizeUsage(it, state.period, categoryIndex(state.protocols), now, zone) }
+    val usage = remember(state.hours, state.period, state.protocols, smartHome) {
+        state.hours?.let { summarizeUsage(it, state.period, categoryIndex(state.protocols), now, zone, smartHome) }
     }
     val buckets = remember(state.period, now) { state.period.buckets(now, zone) }
     PullToRefreshBox(
@@ -214,7 +217,11 @@ private fun Stat(label: String, value: String?, unit: String, modifier: Modifier
     }
 }
 
-private fun whoName(user: String?) = user?.let(::displayName) ?: "Unassigned devices"
+private fun whoName(user: String?) = when (user) {
+    null -> "Unassigned devices"
+    SMART_HOME -> "Smart home"
+    else -> displayName(user)
+}
 
 @Composable
 private fun UsageCard(usage: List<PersonUsage>?, labels: List<String>, period: MetricsPeriod) {
@@ -240,7 +247,7 @@ private fun UsageCard(usage: List<PersonUsage>?, labels: List<String>, period: M
 @Composable
 private fun PersonHeader(user: String?, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (user != null) PersonAvatar(user, size = 28.dp) else Spacer(Modifier.size(28.dp))
+        if (user != null && user != SMART_HOME) PersonAvatar(user, size = 28.dp) else Spacer(Modifier.size(28.dp))
         Spacer(Modifier.size(10.dp))
         Text(whoName(user), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyLarge)

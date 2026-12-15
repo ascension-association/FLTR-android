@@ -111,7 +111,7 @@ data class ProtectionEvent(
     val sites: List<String> = emptyList(),
 ) {
     /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
-    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_BYPASS
+    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_BYPASS || kind == KIND_IMPOSTOR
 
     /** Kinds the appliance updates as they go on (one per person per night or day): their notifications are kept up to date. */
     val grows: Boolean get() = kind == KIND_NIGHT || kind == KIND_BYPASS
@@ -124,6 +124,8 @@ data class ProtectionEvent(
         const val KIND_NIGHT = "night_activity"
         /** A device looked up several VPN or proxy services in a few minutes (FLTR 0.3.11): one per person or device per day. */
         const val KIND_BYPASS = "bypass_attempt"
+        /** Something using a smart home device's address says it's another device (FLTR 0.3.12): one per device per day. */
+        const val KIND_IMPOSTOR = "smart_home_impostor"
         /** The router offers IPv6 ([Protection.ipv6]), and [KIND_IPV6_OFF] when it stopped. */
         const val KIND_IPV6 = "ipv6"
         const val KIND_IPV6_OFF = "ipv6_off"
@@ -243,6 +245,19 @@ data class SeenDevice(
     @SerialName("dhcp_vendor_class") val dhcpVendorClass: String? = null,
     /** When its current stretch of activity began (FLTR 0.2.33 and later). */
     val since: String? = null,
+    /**
+     * Smart home gear (FLTR 0.3.12 and later): nobody's, so no limits. It
+     * learns the sites it uses ([learnedSites]) until [lockFrom], then is
+     * [locked] to them and [allowedSites]. [impostor]: something using its
+     * address says different things about itself.
+     */
+    @SerialName("smart_home") val smartHome: Boolean = false,
+    @SerialName("lock_from") val lockFrom: String? = null,
+    val locked: Boolean = false,
+    @SerialName("learned_sites") val learnedSites: List<String> = emptyList(),
+    val impostor: Boolean = false,
+    /** Sites a parent allowed on this device only (FLTR 0.3.12 and later). */
+    @SerialName("allowed_sites") val allowedSites: List<String> = emptyList(),
 ) {
     /** Active now: FLTR saw its traffic in the last 15 minutes. */
     val isActive: Boolean
@@ -428,6 +443,14 @@ data class NameBody(val type: String, val value: String, val name: String)
 /** PUT/DELETE /blocked/{mac}: the device's MAC address, normalized, and whether it's blocked now. */
 @Serializable
 data class BlockedBody(val mac: String, val blocked: Boolean)
+
+/** PUT/DELETE /smart-home/{mac} (FLTR 0.3.12). */
+@Serializable
+data class SmartHomeBody(val mac: String, @SerialName("smart_home") val smartHome: Boolean)
+
+/** PUT/DELETE /devices/{mac}/allow/{domain} (FLTR 0.3.12): the device's allowed sites now. */
+@Serializable
+data class DeviceAllowBody(val mac: String, val domains: List<String> = emptyList())
 
 /** POST /requests/{id}; [until] is when a let-in guest's stay ends (null: midnight). */
 @Serializable

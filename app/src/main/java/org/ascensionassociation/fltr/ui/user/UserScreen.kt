@@ -285,7 +285,7 @@ private fun PauseCard(user: FltrUser, onToggle: () -> Unit) {
 
 /**
  * When the person's devices get no internet at all, every day. Off until
- * the parent turns it on; it starts at 10 PM to 5 AM. Times are the FLTR
+ * the parent turns it on; it starts at 10:30 PM to 4:30 AM. Times are the FLTR
  * appliance's, in its time zone, whatever the devices' clocks say.
  */
 @OptIn(ExperimentalMaterial3Api::class)

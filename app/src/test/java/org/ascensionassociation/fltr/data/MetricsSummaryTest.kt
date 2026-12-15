@@ -87,6 +87,20 @@ class MetricsSummaryTest {
     }
 
     @Test
+    fun smartHomeDevicesAreTheirOwnGroup() {
+        val hours = listOf(
+            hour("2026-12-08T20:00:00Z", "bill", "mac 01", bytes = 1_000),
+            hour("2026-12-08T20:00:00Z", null, "mac 09", bytes = 9_000), // the TV
+            hour("2026-12-08T20:00:00Z", null, "mac 33", bytes = 300), // the doorbell
+            hour("2026-12-08T21:00:00Z", null, "mac 34", bytes = 400), // the thermostat
+        )
+        val week = summarizeUsage(hours, MetricsPeriod.Week, categoryIndex(categories), now, zone, smartHome = setOf("mac 33", "mac 34"))
+        assertEquals(listOf("bill", SMART_HOME, null), week.map { it.user })
+        assertEquals(700L, week[1].totalBytes)
+        assertEquals(9_000L, week[2].totalBytes)
+    }
+
+    @Test
     fun formats() {
         assertEquals("950 B", formatBytes(950))
         assertEquals("1.5 KB", formatBytes(1_500))

@@ -92,6 +92,14 @@ class FltrApi(
     suspend fun setBlocked(mac: String, blocked: Boolean): BlockedBody =
         call(if (blocked) "PUT" else "DELETE", url("blocked", mac), null, BlockedBody.serializer())
 
+    /** Marks the device with [mac] as smart home gear, or with false makes it an ordinary device (FLTR 0.3.12). */
+    suspend fun setSmartHome(mac: String, on: Boolean): SmartHomeBody =
+        call(if (on) "PUT" else "DELETE", url("smart-home", mac), null, SmartHomeBody.serializer())
+
+    /** Allows [domain] on the device with [mac] only, or with false takes it back (FLTR 0.3.12). */
+    suspend fun allowOnDevice(mac: String, domain: String, allow: Boolean): DeviceAllowBody =
+        call(if (allow) "PUT" else "DELETE", url("devices", mac, "allow", domain), null, DeviceAllowBody.serializer())
+
     /**
      * Removes a device from FLTR's list (by MAC address, else IP address),
      * with its name: for a guest's device that won't be back.

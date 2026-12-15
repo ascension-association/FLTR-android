@@ -69,6 +69,8 @@ fun ActivityScreen(
     onPairAgain: () -> Unit,
     onAllowSite: (domain: String) -> Unit,
     onOpenUser: (String) -> Unit = {},
+    /** Allows a site on one device only, by its MAC address (FLTR 0.3.12 and later). */
+    onAllowOnDevice: (mac: String, what: String, domain: String) -> Unit = { _, _, _ -> },
 ) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var allowing by remember { mutableStateOf<BlockEntry?>(null) }
@@ -125,7 +127,7 @@ fun ActivityScreen(
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.TouchApp, contentDescription = null)
                             Spacer(Modifier.size(12.dp))
-                            Text("Tap a blocked site to allow it on every device.", style = MaterialTheme.typography.titleSmall)
+                            Text("Tap a blocked site to allow it.", style = MaterialTheme.typography.titleSmall)
                         }
                     }
                 }
@@ -151,19 +153,28 @@ fun ActivityScreen(
     }
 
     allowing?.let { e ->
-        AllowSiteDialog(e, onAllow = { d -> allowing = null; onAllowSite(d) }, onDismiss = { allowing = null })
+        val what = e.deviceLabel(state.devices)
+        AllowSiteDialog(
+            e, what,
+            onAllow = { d, mac -> allowing = null; if (mac != null) onAllowOnDevice(mac, what, d) else onAllowSite(d) },
+            onDismiss = { allowing = null },
+        )
     }
 }
 
 /**
- * Asks before allowing a site a domain list blocked, on every device. Offers
- * the name looked up and, when the list matched a parent domain, that too.
+ * Asks before allowing a site a domain list blocked: on the device it was
+ * blocked on ([what]), when its MAC address is known, or on every device.
+ * Offers the name looked up and, when the list matched a parent domain, that
+ * too. [onAllow] gets the MAC address for one device, null for all.
  */
 @Composable
-private fun AllowSiteDialog(entry: BlockEntry, onAllow: (String) -> Unit, onDismiss: () -> Unit) {
+private fun AllowSiteDialog(entry: BlockEntry, what: String, onAllow: (domain: String, mac: String?) -> Unit, onDismiss: () -> Unit) {
     val host = entry.host.orEmpty()
     val listed = entry.entry?.takeIf { it.isNotBlank() && it != host }
     var choice by remember { mutableStateOf(host) }
+    val mac = entry.mac?.takeIf { it.isNotBlank() }
+    var onlyHere by remember { mutableStateOf(mac != null) }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
@@ -171,9 +182,22 @@ private fun AllowSiteDialog(entry: BlockEntry, onAllow: (String) -> Unit, onDism
         text = {
             Column {
                 Text(
-                    "It will no longer be blocked on any device in your home" +
-                        (entry.list?.let { ", although it's on the $it list" } ?: "") + ". You can block it again from the Settings tab.",
+                    (if (onlyHere) "It will no longer be blocked on $what" else "It will no longer be blocked on any device in your home") +
+                        (entry.list?.let { ", although it's on the $it list" } ?: "") +
+                        (if (onlyHere) ". You can block it again from the device, in Devices." else ". You can block it again from the Settings tab."),
                 )
+                if (mac != null) {
+                    Spacer(Modifier.size(8.dp))
+                    listOf(true to "Only on $what", false to "On every device").forEach { (only, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onlyHere = only },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = onlyHere == only, onClick = { onlyHere = only })
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
                 if (listed != null) {
                     Spacer(Modifier.size(8.dp))
                     listOf(host to "Just $host", listed to "All of $listed").forEach { (d, label) ->
@@ -192,7 +216,7 @@ private fun AllowSiteDialog(entry: BlockEntry, onAllow: (String) -> Unit, onDism
             }
         },
         confirmButton = {
-            Button(shape = MaterialTheme.shapes.small, onClick = { onAllow(choice) }, enabled = choice.isNotBlank()) { Text("Allow") }
+            Button(shape = MaterialTheme.shapes.small, onClick = { onAllow(choice, mac.takeIf { onlyHere }) }, enabled = choice.isNotBlank()) { Text("Allow") }
         },
         dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
     )
@@ -203,7 +227,7 @@ private fun AllowSiteDialog(entry: BlockEntry, onAllow: (String) -> Unit, onDism
  * shows as information, not a block. [onClick] offers to allow the site.
  */
 @Composable
-fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null, devices: List<SeenDevice> = emptyList()) {
+fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null, devices: List<SeenDevice> = emptyList(), count: Int = 1) {
     val extra = FltrTheme.colors
     val (icon, tint, why) = when {
         entry.routine -> Triple(Icons.Rounded.Public, MaterialTheme.colorScheme.outline, "Routine: a device checking for encrypted DNS by itself")
@@ -251,8 +275,21 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        parseTime(entry.time)?.let {
-            Text(formatClock(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(horizontalAlignment = Alignment.End) {
+            parseTime(entry.time)?.let {
+                Text(
+                    (if (count > 1) "Last " else "") + formatClock(it),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (count > 1) {
+                Text(
+                    "$count times",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

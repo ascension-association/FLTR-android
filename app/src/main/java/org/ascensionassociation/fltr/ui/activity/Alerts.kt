@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VpnLock
+import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +53,8 @@ sealed interface AlertItem {
     /** Names this alert across refreshes, unlike [key], for remembering it was cleared. */
     val stableKey: String
 
-    data class Block(val entry: BlockEntry, val index: Int) : AlertItem {
+    /** A block, the newest of [count] alike that day (see [alertFeed]). */
+    data class Block(val entry: BlockEntry, val index: Int, val count: Int = 1) : AlertItem {
         override val time get() = parseTime(entry.time)
         override val key get() = "b$index-${entry.time}"
         override val stableKey get() = with(entry) { "b$time|$reason|$client|$clientPort|$server|$serverPort|$host|$detail".hashCode().toString() }
@@ -73,7 +75,11 @@ sealed interface AlertItem {
     }
 }
 
-/** Blocks and protection events together, newest first. Each person's tries at bedtime are one alert a night. */
+/**
+ * Blocks and protection events together, newest first. Each person's tries
+ * at bedtime are one alert a night, and the same block on the same device
+ * (the same site, or app, and why) is one alert a day, with how many times.
+ */
 fun alertFeed(blocks: List<BlockEntry>, events: List<ProtectionEvent>, zone: ZoneId = ZoneId.systemDefault()): List<AlertItem> {
     val (tries, others) = blocks.withIndex().partition { (_, b) ->
         b.reason == BlockEntry.REASON_BEDTIME && b.user != null && parseTime(b.time) != null
@@ -81,8 +87,20 @@ fun alertFeed(blocks: List<BlockEntry>, events: List<ProtectionEvent>, zone: Zon
     val nights = tries.map { it.value }
         .groupBy { b -> b.user to nightOf(parseTime(b.time)!!, zone) }
         .values.map { AlertItem.Bedtime(it.sortedByDescending { b -> parseTime(b.time) }) }
-    return (others.map { (i, b) -> AlertItem.Block(b, i) } + nights + events.map { AlertItem.Event(it) })
+    val rolled = others.groupBy { (i, b) -> sameBlock(b, zone) ?: "#$i" }.values.map { alike ->
+        val newest = alike.maxBy { (_, b) -> parseTime(b.time) ?: Instant.EPOCH }
+        AlertItem.Block(newest.value, newest.index, alike.size)
+    }
+    return (rolled + nights + events.map { AlertItem.Event(it) })
         .sortedByDescending { it.time ?: Instant.EPOCH }
+}
+
+/** What makes blocks alike for [alertFeed], or null for one that stands alone (a settings change). */
+private fun sameBlock(b: BlockEntry, zone: ZoneId): String? {
+    if (b.isChange) return null
+    val day = parseTime(b.time)?.atZone(zone)?.toLocalDate() ?: return null
+    val device = b.mac?.lowercase() ?: b.clientV4 ?: b.client
+    return listOf(day, b.reason, b.user, device, b.host, b.classification, b.list, b.routine).joinToString("|")
 }
 
 /** The night [t] falls in, named by its evening: before noon counts as the night before. */
@@ -115,6 +133,7 @@ fun EventRow(event: ProtectionEvent, onSetBedtime: (() -> Unit)? = null) {
             Icon(
                 when {
                     event.kind == ProtectionEvent.KIND_BYPASS -> Icons.Rounded.VpnLock
+                    event.kind == ProtectionEvent.KIND_IMPOSTOR -> Icons.Rounded.GppMaybe
                     event.warning -> Icons.Rounded.Warning
                     event.kind == ProtectionEvent.KIND_REQUEST -> Icons.Rounded.NotificationsActive
                     event.kind == ProtectionEvent.KIND_NIGHT -> Icons.Rounded.Bedtime
@@ -188,7 +207,7 @@ fun AlertRow(
     onSetBedtime: (ProtectionEvent) -> (() -> Unit)? = { null },
     devices: List<SeenDevice> = emptyList(),
 ) = when (item) {
-    is AlertItem.Block -> BlockRow(item.entry, showUser, onClick, devices)
+    is AlertItem.Block -> BlockRow(item.entry, showUser, onClick, devices, item.count)
     is AlertItem.Bedtime -> BedtimeRow(item, showUser)
     is AlertItem.Event -> EventRow(item.event, onSetBedtime(item.event))
 }

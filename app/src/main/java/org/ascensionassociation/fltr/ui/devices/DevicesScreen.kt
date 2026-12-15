@@ -50,6 +50,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.Sensors
+import org.ascensionassociation.fltr.data.BlockEntry
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -111,6 +113,12 @@ fun DevicesScreen(
     onBlock: (SeenDevice, Boolean) -> Unit = { _, _ -> },
     /** Removes a device that came by once from the list. */
     onForget: (SeenDevice) -> Unit = {},
+    /** Marks a device as smart home gear, or not; again = true: "It's really this device". */
+    onSmartHome: (SeenDevice, on: Boolean, again: Boolean) -> Unit = { _, _, _ -> },
+    /** Allows a site on one device only, or takes it back. */
+    onAllowOnDevice: (SeenDevice, domain: String, allow: Boolean) -> Unit = { _, _, _ -> },
+    /** The latest blocks, for a smart home device's sheet. */
+    loadBlocks: suspend () -> List<BlockEntry> = { emptyList() },
     /** The parent tapped "Got it" on the guide: it's then behind the info button by the title. */
     guideHidden: Boolean = false,
     onHideGuide: () -> Unit = {},
@@ -122,15 +130,18 @@ fun DevicesScreen(
     val devices = state.devices.filterNot { it.router }
         .sortedWith(compareByDescending<SeenDevice> { it.justConnected(now) }.thenByDescending { it.isActive })
     val suggestions = devices.associateWith { it.suggestedOwner(state.users) }
-    // What needs a parent: waiting to sign in, blocked, or nobody's yet but just connected or likely someone's.
+    // What needs a parent: waiting to sign in, blocked, maybe posing as a smart
+    // home device, or nobody's yet but just connected or likely someone's.
     val attention = devices.filter {
-        it.held || it.blocked || (it.user == null && (it.justConnected(now) || suggestions[it] != null))
+        it.held || it.blocked || it.impostor ||
+            (it.user == null && !it.smartHome && (it.justConnected(now) || suggestions[it] != null))
     }
     val byPerson = state.users.mapNotNull { u ->
         devices.filter { it.user == u.name && it !in attention }.takeIf { it.isNotEmpty() }?.let { u to it }
     }
     val assigned = byPerson.flatMap { it.second }.toSet()
-    val others = devices.filter { it !in attention && it !in assigned }
+    val smartHome = devices.filter { it.smartHome && it !in attention && it !in assigned }
+    val others = devices.filter { it !in attention && it !in assigned && it !in smartHome }
     val assign = { device: SeenDevice, user: FltrUser ->
         onAssign(device, device.toBody(preferMac = device.mac != null), user.name, device.name.orEmpty())
     }
@@ -176,6 +187,21 @@ fun DevicesScreen(
                     DeviceCard(device, state.session(device.session), now, onClick = { assigning = device })
                 }
             }
+            if (smartHome.isNotEmpty()) {
+                item(key = "h-smart") {
+                    Column(Modifier.padding(top = 8.dp, bottom = 2.dp)) {
+                        Text("Smart home", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "No bedtime or limits. Each can reach only the sites it used in its first week, so copying its address gets no one anywhere.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                items(smartHome, key = { "s" + it.ip + (it.mac ?: "") }) { device ->
+                    DeviceCard(device, state.session(device.session), now, onClick = { assigning = device })
+                }
+            }
             if (others.isNotEmpty()) {
                 item(key = "h-others") {
                     Row(
@@ -185,7 +211,7 @@ fun DevicesScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Other household devices (${others.size})", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Not anyone's, so no screen time limits apply. That's fine for TVs, printers and grown-ups' devices.",
+                                "Not anyone's, so no screen time limits apply. That's fine for printers and grown-ups' devices.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -217,6 +243,9 @@ fun DevicesScreen(
             onRename = { name -> assigning = null; onRename(device, name) },
             onBlock = { on -> assigning = null; onBlock(device, on) },
             onForget = { assigning = null; onForget(device) },
+            onSmartHome = { on, again -> assigning = null; onSmartHome(device, on, again) },
+            onAllowOnDevice = { domain, allow -> onAllowOnDevice(device, domain, allow) },
+            loadBlocks = loadBlocks,
             onDismiss = { assigning = null },
         )
     }
@@ -361,6 +390,12 @@ private fun DeviceCard(
                     container = MaterialTheme.colorScheme.errorContainer,
                     content = MaterialTheme.colorScheme.onErrorContainer,
                 )
+                device.impostor -> Pill(
+                    "Not itself?",
+                    container = MaterialTheme.colorScheme.errorContainer,
+                    content = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                device.smartHome -> Pill(if (device.locked) "Locked to its sites" else "Learning its sites")
                 device.held -> Pill(
                     "Waiting to sign in",
                     container = FltrTheme.colors.warnContainer,
@@ -454,9 +489,13 @@ private fun AssignSheet(
     onRename: (name: String) -> Unit,
     onBlock: (Boolean) -> Unit,
     onForget: () -> Unit,
+    onSmartHome: (on: Boolean, again: Boolean) -> Unit,
+    onAllowOnDevice: (domain: String, allow: Boolean) -> Unit,
+    loadBlocks: suspend () -> List<BlockEntry>,
     onDismiss: () -> Unit,
 ) {
     var confirmBlock by remember { mutableStateOf(false) }
+    var confirmSmartHome by remember { mutableStateOf(false) }
     var confirmForget by remember { mutableStateOf(false) }
     // Any device but the router, which is back on the list at once. Someone's
     // device, a blocked one or a signed-in one is first let go of (see
@@ -530,8 +569,11 @@ private fun AssignSheet(
                     )
                 }
             }
+            if (device.smartHome) {
+                SmartHomeSection(device, loadBlocks, onAllowOnDevice, onTrust = { onSmartHome(true, true) })
+            }
             Spacer(Modifier.height(16.dp))
-            if (users.isNotEmpty()) {
+            if (users.isNotEmpty() && !device.smartHome) {
                 Text(
                     if (renamed && name.isNotBlank()) "Tap a person to save the name and give it to them" else "Tap a person to give it to them",
                     style = MaterialTheme.typography.titleSmall,
@@ -539,7 +581,7 @@ private fun AssignSheet(
                 Spacer(Modifier.height(6.dp))
             }
             val likely = device.suggestedOwner(users)
-            users.forEach { user ->
+            if (!device.smartHome) users.forEach { user ->
                 val current = device.user == user.name
                 ListItem(
                     headlineContent = { Text(displayName(user.name)) },
@@ -563,15 +605,37 @@ private fun AssignSheet(
                         ),
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            Button(
-                shape = MaterialTheme.shapes.small,
-                onClick = { onAddPerson(device.toBody(preferMac = byMac), name.trim().takeIf { renamed && it.isNotEmpty() }) },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                Icon(Icons.Rounded.PersonAdd, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text("Someone new")
+            if (!device.smartHome) {
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { onAddPerson(device.toBody(preferMac = byMac), name.trim().takeIf { renamed && it.isNotEmpty() }) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Icon(Icons.Rounded.PersonAdd, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text("Someone new")
+                }
+            }
+            // Smart home gear goes by MAC address, like blocking.
+            if (device.mac != null && !device.router) {
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { if (device.smartHome) onSmartHome(false, false) else confirmSmartHome = true },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Icon(Icons.Rounded.Sensors, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(if (device.smartHome) "Not a smart home device" else "It's a smart home device")
+                }
+                Text(
+                    if (device.smartHome) "Makes it an ordinary device again, and forgets the sites it learned."
+                    else "For a thermostat, camera, doorbell or speaker: no bedtime or limits, and after a week it can reach only its usual sites.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
             // Blocking goes by MAC address: without one there's nothing to block.
             if (device.mac != null) {
@@ -651,6 +715,27 @@ private fun AssignSheet(
                 Button(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false; onForget() }) { Text("Remove") }
             },
             dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false }) { Text("Cancel") } },
+        )
+    }
+    if (confirmSmartHome) {
+        AlertDialog(
+            onDismissRequest = { confirmSmartHome = false },
+            icon = { Icon(Icons.Rounded.Sensors, contentDescription = null) },
+            title = { Text("Is ${device.title ?: "this device"} a smart home device?") },
+            text = {
+                Text(
+                    listOfNotNull(
+                        device.user?.let { "It's taken off ${displayName(it)}, so their limits no longer apply to it." },
+                        "It gets no bedtime or limits. For a week FLTR learns the sites it uses, then it can reach only those and any you allow, " +
+                            "so no one can copy its address to get around FLTR. FLTR also tells you if something else seems to be posing as it.",
+                        "Not for TVs, consoles or computers: people use those.",
+                    ).joinToString(" "),
+                )
+            },
+            confirmButton = {
+                Button(shape = MaterialTheme.shapes.small, onClick = { confirmSmartHome = false; onSmartHome(true, false) }) { Text("Yes, it is") }
+            },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmSmartHome = false }) { Text("Cancel") } },
         )
     }
     if (confirmBlock) {

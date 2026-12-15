@@ -152,6 +152,14 @@ class FltrApi(
     /** Resumes the internet for the whole home (FLTR 0.3.13). */
     suspend fun resumeHome(): HomePause = call("DELETE", url("pause"), null, HomePause.serializer())
 
+    /**
+     * Resets the appliance to factory settings (FLTR 0.4.1), for a new owner:
+     * it restarts, and forgets every paired phone and all its settings.
+     * Older appliances answer 404.
+     */
+    suspend fun resetAppliance(): ResetState =
+        call("POST", url("reset"), json(ResetBody.serializer(), ResetBody("reset")), ResetState.serializer())
+
     suspend fun setIpv6Blocked(blocked: Boolean): Ipv6Setting =
         call("PUT", url("ipv6"), json(Ipv6Setting.serializer(), Ipv6Setting(blocked)), Ipv6Setting.serializer())
 

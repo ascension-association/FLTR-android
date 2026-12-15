@@ -105,12 +105,14 @@ fun ApplianceScreen(
     onSetTimeZone: (name: String) -> Unit,
     onSetSignIn: (Boolean) -> Unit = {},
     onSetIpv6Blocked: (Boolean) -> Unit = {},
+    onResetAppliance: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
         onLoadAllowlist()
         onLoadProtocols() // what's in each screen time category, for its summary
     }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     // Pull down to load the appliance's status again (e.g. its version after an update).
     PullToRefreshBox(
@@ -195,21 +197,52 @@ fun ApplianceScreen(
         AlertDialog(
             onDismissRequest = { confirmForget = false },
             icon = { Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Are you sure?") },
+            title = { Text("Forget this FLTR appliance?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Forget on this phone: this phone stops managing FLTR until you pair it again. FLTR keeps all of its settings."
+                    )
+                    Text(
+                        "Reset for a new owner: FLTR erases its people, rules and activity, and unpairs every phone. " +
+                            "Use this before you sell or give it away."
+                    )
+                    OutlinedButton(
+                        shape = MaterialTheme.shapes.small,
+                        onClick = { confirmForget = false; onForget() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Forget on this phone") }
+                    Button(
+                        shape = MaterialTheme.shapes.small,
+                        onClick = { confirmForget = false; confirmReset = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Reset for a new owner") }
+                }
+            },
+            confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            icon = { Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Erase FLTR for a new owner?") },
             text = {
                 Text(
-                    "Forget this FLTR appliance? This phone stops managing FLTR until you scan its pairing code again. FLTR keeps all of its " +
-                        "settings. To unpair every phone, set FLTR_ARGS=-unpair=<today's date> on the appliance."
+                    "FLTR erases its people, rules, device names, allowed sites, allowance use and activity, and unpairs every phone, " +
+                        "other parents' too. This can't be undone. FLTR then restarts, ready for its new owner to pair."
                 )
             },
             confirmButton = {
                 Button(
                     shape = MaterialTheme.shapes.small,
-                    onClick = { confirmForget = false; onForget() },
+                    onClick = { confirmReset = false; onResetAppliance() },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) { Text("Yes, forget it") }
+                ) { Text("Erase and reset") }
             },
-            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmReset = false }) { Text("Cancel") } },
         )
     }
 }

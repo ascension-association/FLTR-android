@@ -180,6 +180,13 @@ class FltrApiTest {
         assertEquals("/api/v1/ipv6", request.url.encodedPath)
         assertEquals("""{"blocked":false}""", request.body?.utf8())
 
+        server.enqueue(json("""{"resetting":true}"""))
+        assertTrue(api().resetAppliance().resetting)
+        request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/reset", request.url.encodedPath)
+        assertEquals("""{"confirm":"reset"}""", request.body?.utf8())
+
         server.enqueue(json("""{"name":"kid","has_pin":true,"devices":[{"type":"mac","value":"02:aa:00:00:00:30","source":"signin"}]}"""))
         val kid = api().setPin("kid", "1234")
         assertTrue(kid.hasPin)

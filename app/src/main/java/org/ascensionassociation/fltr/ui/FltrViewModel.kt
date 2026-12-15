@@ -267,6 +267,27 @@ class FltrViewModel(
         _pairState.value = PairState.Idle
     }
 
+    /**
+     * Resets the appliance to factory settings for a new owner, then forgets
+     * it here: the reset unpairs every phone anyway.
+     */
+    fun resetAppliance() {
+        val api = api ?: return
+        viewModelScope.launch {
+            try {
+                api.resetAppliance()
+            } catch (_: ApiException.NotFound) {
+                _messages.send("This FLTR appliance is too old to reset from the app. Hold its RST button while it powers on instead.")
+                return@launch
+            } catch (e: ApiException) {
+                _messages.send(messageFor(e))
+                return@launch
+            }
+            forgetAppliance()
+            _messages.send("FLTR is resetting. It's ready for its new owner in about a minute.")
+        }
+    }
+
     private inline fun parseThen(raw: String, next: (Pairing) -> Unit) {
         try {
             next(Pairing.parse(raw))

@@ -483,6 +483,14 @@ data class HomePause(val paused: Boolean = false, val from: String? = null, val 
 @Serializable
 data class PauseBody(val seconds: Long)
 
+/** POST /reset's body (FLTR 0.4.1): the confirmation, always "reset". */
+@Serializable
+data class ResetBody(val confirm: String)
+
+/** POST /reset's answer. */
+@Serializable
+data class ResetState(val resetting: Boolean = false)
+
 /**
  * GET/PUT /ipv6: whether IPv6 is blocked on the home network. No default
  * for [blocked], so false is sent too (see [SignInSetting]).

@@ -334,6 +334,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onRefresh = vm::refreshNow,
                     onPairAgain = vm::forgetAppliance,
                     onForget = vm::forgetAppliance,
+                    onResetAppliance = vm::resetAppliance,
                     onLoadProtocols = vm::loadProtocols,
                     onSaveProtocols = { list, onDone -> vm.saveProtocols(list, onDone) },
                     onLoadAllowlist = vm::loadAllowlist,

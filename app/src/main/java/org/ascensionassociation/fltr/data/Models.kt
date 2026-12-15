@@ -158,6 +158,8 @@ data class FltrUser(
     @SerialName("bedtime_ends") val bedtimeEnds: String? = null,
     /** Has a sign-in PIN, so they can sign in a new device on FLTR's page. */
     @SerialName("has_pin") val hasPin: Boolean = false,
+    /** Not a person but a device the household shares, such as the living room TV (FLTR 0.3.12 and later). */
+    val shared: Boolean = false,
 ) {
     /** Today's total: the daily allowance plus any extra time granted. */
     val totalSeconds: Long get() = allowanceSeconds + extraSeconds
@@ -428,6 +430,8 @@ data class FltrRequest(
 data class PutUserBody(
     @SerialName("allowance_seconds") val allowanceSeconds: Long? = null,
     val devices: List<DeviceBody>? = null,
+    /** True makes the user a shared device (FLTR 0.3.12); it stays shared once set. */
+    val shared: Boolean? = null,
 )
 
 @Serializable

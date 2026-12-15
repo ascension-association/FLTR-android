@@ -54,6 +54,33 @@ fun blocksOf(device: SeenDevice, entries: List<BlockEntry>): List<DeviceBlock> {
     return counts.values.toList()
 }
 
+/**
+ * Something using a smart home or shared device's address doesn't seem to be
+ * it. [limits] says what it gets all the same; [onTrust] is for after a
+ * reset or update.
+ */
+@Composable
+fun ImpostorNotice(limits: String, onTrust: () -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(Icons.Rounded.GppMaybe, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.size(8.dp))
+            Text(
+                "Something using its network address doesn't seem to be it: someone may be posing as it to get around FLTR. " +
+                    "$limits If you just reset or updated it, tell FLTR it's really it.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Button(
+            shape = MaterialTheme.shapes.small,
+            onClick = onTrust,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp),
+        ) { Text("It's really this device") }
+    }
+}
+
 /** What a smart home device's sheet adds: learning or locked, its sites, and what was blocked on it. */
 @Composable
 fun SmartHomeSection(
@@ -67,22 +94,7 @@ fun SmartHomeSection(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(top = 12.dp)) {
         if (device.impostor) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Rounded.GppMaybe, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                Spacer(Modifier.size(8.dp))
-                Text(
-                    "Something using its network address doesn't seem to be it: someone may be posing as it to get around FLTR. " +
-                        "It can still reach only this device's usual sites. If you just reset or updated it, tell FLTR it's really it.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            Button(
-                shape = MaterialTheme.shapes.small,
-                onClick = onTrust,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp),
-            ) { Text("It's really this device") }
+            ImpostorNotice("It can still reach only this device's usual sites.", onTrust)
             Spacer(Modifier.height(12.dp))
         }
         val lockFrom = parseTime(device.lockFrom)

@@ -153,13 +153,27 @@ fun FamilyScreen(
                     )
                 }
             }
-            items(state.users, key = { it.name }) { user ->
+            val (shared, people) = state.users.partition { it.shared }
+            items(people, key = { it.name }) { user ->
                 UserCard(
                     user = user,
                     onClick = { onOpenUser(user.name) },
                     onPause = { onPause(user, !user.paused) },
                     onExtra = { onExtra(user, 15 * 60L) },
                 )
+            }
+            if (shared.isNotEmpty()) {
+                item(key = "h-shared") {
+                    Text("Shared devices", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                }
+                items(shared, key = { it.name }) { user ->
+                    UserCard(
+                        user = user,
+                        onClick = { onOpenUser(user.name) },
+                        onPause = { onPause(user, !user.paused) },
+                        onExtra = { onExtra(user, 15 * 60L) },
+                    )
+                }
             }
             // At the end of the list rather than floating, so it never covers a card.
             if (state.users.isNotEmpty()) {

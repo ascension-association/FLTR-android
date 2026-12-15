@@ -51,7 +51,16 @@ fun formatDay(day: LocalDate, today: LocalDate): String = when (day) {
 }
 
 /** "alice" -> "Alice". FLTR user names are ASCII identifiers. */
-fun displayName(name: String): String = name.replaceFirstChar { it.titlecase() }
+/** A user's name as shown: capitalized, with '_' as spaces (shared devices' names: "Living_room_TV"). */
+fun displayName(name: String): String = name.replace('_', ' ').replaceFirstChar { it.titlecase() }
+
+/**
+ * A user name FLTR accepts for a shared device called [label]: spaces as
+ * '_', other characters it doesn't take dropped, at most 32. "" if nothing
+ * is left.
+ */
+fun sharedUserName(label: String): String =
+    label.trim().replace(Regex("\\s+"), "_").replace(Regex("[^A-Za-z0-9_.-]"), "").take(32).trim('_')
 
 /** FLTR accepts user names of letters, digits, '_', '.' and '-'. */
 private val USER_NAME = Regex("[A-Za-z0-9_.-]{1,32}")

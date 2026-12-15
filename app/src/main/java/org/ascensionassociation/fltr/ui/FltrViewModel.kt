@@ -49,6 +49,7 @@ import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.data.markRouter
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.util.displayName
+import org.ascensionassociation.fltr.util.sharedUserName
 import org.ascensionassociation.fltr.util.formatClockText
 import org.ascensionassociation.fltr.util.formatDuration
 import org.ascensionassociation.fltr.util.formatUntil
@@ -695,6 +696,39 @@ class FltrViewModel(
     }
 
     /**
+     * Makes [device] a shared device called [label] (the living room TV,
+     * say): a user of its own, with the default bedtime and no daily limit
+     * to start with, both changeable on its page.
+     */
+    fun makeShared(device: SeenDevice, label: String) = launchCall { api ->
+        val mac = device.mac ?: return@launchCall
+        val base = sharedUserName(label).ifEmpty { "Shared" }
+        val taken = _home.value.users.map { it.name.lowercase() }.toSet()
+        val name = generateSequence(1) { it + 1 }.map { if (it == 1) base else "${base.take(29)}_$it" }.first { it.lowercase() !in taken }
+        val body = DeviceBody("mac", mac)
+        detachFromOtherUsers(api, name, listOf(body))
+        try {
+            api.putUser(name, PutUserBody(allowanceSeconds = 24 * 3600L, devices = listOf(body), shared = true))
+        } catch (e: ApiException.BadRequest) {
+            _messages.send(e.message ?: "FLTR said no")
+            return@launchCall
+        }
+        api.setBedtime(name, Bedtime.DEFAULT)
+        if (device.name.isNullOrBlank() && label.isNotBlank()) api.setName("mac", mac, label.trim())
+        reloadUsers(api)
+        refreshDevicesNow(api)
+        _messages.send("${displayName(name)} is a shared device, offline 10:30 PM to 4:30 AM")
+    }
+
+    /** Says [device] is really itself after an impostor alert (a reset or update changed it). */
+    fun trustDevice(device: SeenDevice) = launchCall { api ->
+        val mac = device.mac ?: return@launchCall
+        if (device.smartHome) api.setSmartHome(mac, true) else api.trust(mac)
+        refreshDevicesNow(api)
+        _messages.send("Got it: FLTR now knows ${device.title ?: "the device"} as it is")
+    }
+
+    /**
      * The latest blocks, for one device's sheet: unlike [refreshBlocks], it
      * leaves the Activity list and what counts as seen alone.
      */
@@ -843,6 +877,7 @@ class FltrViewModel(
     private fun bodyWithDevices(user: FltrUser, devices: List<DeviceBody>) = PutUserBody(
         allowanceSeconds = if (user.managed) user.allowanceSeconds else null,
         devices = devices,
+        shared = user.shared.takeIf { it },
     )
 
     /** A device should belong to one person: take it out of anyone else's app settings first. */

@@ -281,6 +281,8 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                         device.mac?.let { vm.allowOnDevice(it, device.title ?: "this device", domain, allow) }
                     },
                     loadBlocks = vm::recentBlocks,
+                    onShared = vm::makeShared,
+                    onTrust = vm::trustDevice,
                     guideHidden = uiPrefs.devicesGuideHidden,
                     onHideGuide = { uiPrefs.hideDevicesGuide() },
                 )

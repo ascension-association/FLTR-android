@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Sensors
 import org.ascensionassociation.fltr.data.BlockEntry
+import org.ascensionassociation.fltr.util.sharedUserName
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -119,6 +120,10 @@ fun DevicesScreen(
     onAllowOnDevice: (SeenDevice, domain: String, allow: Boolean) -> Unit = { _, _, _ -> },
     /** The latest blocks, for a smart home device's sheet. */
     loadBlocks: suspend () -> List<BlockEntry> = { emptyList() },
+    /** Makes a device a shared one (the living room TV), called the label given. */
+    onShared: (SeenDevice, label: String) -> Unit = { _, _ -> },
+    /** Says a smart home or shared device is really itself, after an impostor alert. */
+    onTrust: (SeenDevice) -> Unit = {},
     /** The parent tapped "Got it" on the guide: it's then behind the info button by the title. */
     guideHidden: Boolean = false,
     onHideGuide: () -> Unit = {},
@@ -182,7 +187,9 @@ fun DevicesScreen(
                 }
             }
             byPerson.forEach { (user, list) ->
-                item(key = "h-" + user.name) { GroupTitle("${displayName(user.name)}'s devices") }
+                item(key = "h-" + user.name) {
+                    GroupTitle(if (user.shared) "${displayName(user.name)} · shared" else "${displayName(user.name)}'s devices")
+                }
                 items(list, key = { "u" + it.ip + (it.mac ?: "") }) { device ->
                     DeviceCard(device, state.session(device.session), now, onClick = { assigning = device })
                 }
@@ -244,6 +251,9 @@ fun DevicesScreen(
             onBlock = { on -> assigning = null; onBlock(device, on) },
             onForget = { assigning = null; onForget(device) },
             onSmartHome = { on, again -> assigning = null; onSmartHome(device, on, again) },
+            onShared = { label -> assigning = null; onShared(device, label) },
+            onTrust = { assigning = null; onTrust(device) },
+            owner = state.users.firstOrNull { it.name == device.user },
             onAllowOnDevice = { domain, allow -> onAllowOnDevice(device, domain, allow) },
             loadBlocks = loadBlocks,
             onDismiss = { assigning = null },
@@ -492,8 +502,13 @@ private fun AssignSheet(
     onSmartHome: (on: Boolean, again: Boolean) -> Unit,
     onAllowOnDevice: (domain: String, allow: Boolean) -> Unit,
     loadBlocks: suspend () -> List<BlockEntry>,
+    onShared: (label: String) -> Unit,
+    onTrust: () -> Unit,
+    /** Who it belongs to, if anyone: a person or a shared device. */
+    owner: FltrUser?,
     onDismiss: () -> Unit,
 ) {
+    var confirmShared by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
     var confirmSmartHome by remember { mutableStateOf(false) }
     var confirmForget by remember { mutableStateOf(false) }
@@ -570,7 +585,13 @@ private fun AssignSheet(
                 }
             }
             if (device.smartHome) {
-                SmartHomeSection(device, loadBlocks, onAllowOnDevice, onTrust = { onSmartHome(true, true) })
+                SmartHomeSection(device, loadBlocks, onAllowOnDevice, onTrust = onTrust)
+            } else if (device.impostor) {
+                Spacer(Modifier.height(12.dp))
+                ImpostorNotice(
+                    owner?.takeIf { it.shared }?.let { "It still gets ${displayName(it.name)}'s bedtime and limits." } ?: "",
+                    onTrust,
+                )
             }
             Spacer(Modifier.height(16.dp))
             if (users.isNotEmpty() && !device.smartHome) {
@@ -617,8 +638,26 @@ private fun AssignSheet(
                     Text("Someone new")
                 }
             }
-            // Smart home gear goes by MAC address, like blocking.
-            if (device.mac != null && !device.router) {
+            // Shared devices and smart home gear go by MAC address, like blocking.
+            if (device.mac != null && !device.router && !device.smartHome && owner?.shared != true) {
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { confirmShared = true },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Icon(Icons.Rounded.Tv, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text("It's a shared device")
+                }
+                Text(
+                    "For the living room TV or a family computer: a bedtime and limits of its own, whoever uses it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            if (device.mac != null && !device.router && owner?.shared != true) {
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
                     shape = MaterialTheme.shapes.small,
@@ -715,6 +754,35 @@ private fun AssignSheet(
                 Button(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false; onForget() }) { Text("Remove") }
             },
             dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false }) { Text("Cancel") } },
+        )
+    }
+    if (confirmShared) {
+        var label by rememberSaveable { mutableStateOf(device.title.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { confirmShared = false },
+            icon = { Icon(Icons.Rounded.Tv, contentDescription = null) },
+            title = { Text("Make it a shared device?") },
+            text = {
+                Column {
+                    Text(
+                        listOfNotNull(
+                            device.user?.let { "It's taken off ${displayName(it)}." },
+                            "It gets its own bedtime, 10:30 PM to 4:30 AM to start, and no daily limit: change either on its page in Family. " +
+                                "Copying its address gets no one past that bedtime, and FLTR tells you if something seems to be posing as it.",
+                        ).joinToString(" "),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    DeviceNameField(label, onChange = { label = it }, label = "Call it")
+                }
+            },
+            confirmButton = {
+                Button(
+                    shape = MaterialTheme.shapes.small,
+                    enabled = sharedUserName(label).isNotEmpty(),
+                    onClick = { confirmShared = false; onShared(label) },
+                ) { Text("Make it shared") }
+            },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmShared = false }) { Text("Cancel") } },
         )
     }
     if (confirmSmartHome) {

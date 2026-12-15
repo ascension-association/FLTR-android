@@ -153,7 +153,7 @@ fun UserScreen(
             item { AllowanceCard(user, onEdit = { editAllowance = true }) }
             item { BedtimeCard(user, timeZone = state.status?.timezone, onSet = { onSetBedtime(user, it) }) }
             // Only on appliances with sign-in.
-            if (state.signIn != null) item { PinCard(user, signInOn = state.signIn, onSet = { onSetPin(user, it) }) }
+            if (state.signIn != null && !user.shared) item { PinCard(user, signInOn = state.signIn, onSet = { onSetPin(user, it) }) }
             item {
                 DevicesCard(
                     user = user,

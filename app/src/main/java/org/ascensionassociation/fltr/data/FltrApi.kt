@@ -96,6 +96,11 @@ class FltrApi(
     suspend fun setSmartHome(mac: String, on: Boolean): SmartHomeBody =
         call(if (on) "PUT" else "DELETE", url("smart-home", mac), null, SmartHomeBody.serializer())
 
+    /** Says the smart home or shared device with [mac] is really itself, after an impostor alert (FLTR 0.3.12). */
+    suspend fun trust(mac: String) {
+        execute("PUT", url("devices", mac, "trust"), null)
+    }
+
     /** Allows [domain] on the device with [mac] only, or with false takes it back (FLTR 0.3.12). */
     suspend fun allowOnDevice(mac: String, domain: String, allow: Boolean): DeviceAllowBody =
         call(if (allow) "PUT" else "DELETE", url("devices", mac, "allow", domain), null, DeviceAllowBody.serializer())

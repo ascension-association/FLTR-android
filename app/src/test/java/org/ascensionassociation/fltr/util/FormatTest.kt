@@ -48,4 +48,14 @@ class FormatTest {
         assertFalse(isIpRange("ip", "192.168.1.23/32"))
         assertFalse(isIpRange("mac", "aa:bb:cc:dd:ee:ff"))
     }
+
+    @Test
+    fun sharedDeviceNames() {
+        assertEquals("Living_room_TV", sharedUserName("  Living room  TV "))
+        assertEquals("Moms_iPad", sharedUserName("Mom's iPad"))
+        assertEquals("", sharedUserName("📺"))
+        assertEquals(32, sharedUserName("a".repeat(40)).length)
+        assertEquals("Living room TV", displayName("Living_room_TV"))
+        assertEquals("Ben", displayName("ben"))
+    }
 }

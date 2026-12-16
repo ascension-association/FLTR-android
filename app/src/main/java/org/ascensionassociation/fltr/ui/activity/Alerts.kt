@@ -16,7 +16,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material.icons.rounded.GppMaybe
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -106,8 +106,13 @@ fun alertFeed(blocks: List<BlockEntry>, events: List<ProtectionEvent>, zone: Zon
         .sortedByDescending { it.time ?: Instant.EPOCH }
 }
 
-/** What makes blocks alike for [alertFeed], or null for one that stands alone (a settings change). */
-private fun sameBlock(b: BlockEntry, zone: ZoneId): String? {
+/**
+ * What makes blocks alike for [alertFeed] and the blocks notification, or
+ * null for one that stands alone (a settings change): the same day, why,
+ * whose, device (by MAC, else IPv4 address, so its IPv4 and IPv6 lookups
+ * are one) and site.
+ */
+fun sameBlock(b: BlockEntry, zone: ZoneId): String? {
     if (b.isChange) return null
     val day = parseTime(b.time)?.atZone(zone)?.toLocalDate() ?: return null
     val device = b.mac?.lowercase() ?: b.clientV4 ?: b.client
@@ -378,7 +383,13 @@ fun AlertDetailsDialog(item: AlertItem.Block, devices: List<SeenDevice>, onSeeAl
     )
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(if (e.isChange) Icons.Rounded.Tune else Icons.Rounded.Info, contentDescription = null) },
+        icon = {
+            if (e.isChange) {
+                Icon(Icons.Rounded.Tune, contentDescription = null)
+            } else {
+                Icon(Icons.Rounded.Error, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            }
+        },
         title = { Text(if (e.isChange) "Settings changed" else e.user?.let { "${displayName(it)} · ${e.app}" } ?: e.app) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -109,6 +109,15 @@ class AlertPrefs private constructor(context: Context) {
         get() = prefs.getString(KEY_BLOCKS_SINCE, null)?.let { runCatching { Instant.parse(it) }.getOrNull() }
         set(value) = prefs.edit { if (value == null) remove(KEY_BLOCKS_SINCE) else putString(KEY_BLOCKS_SINCE, value.toString()) }
 
+    /**
+     * The blocks notified (by [org.ascensionassociation.fltr.ui.activity.sameBlock]),
+     * so the same one isn't notified again that day: a device's lookups over
+     * IPv4 and IPv6, or a retry, are separate blocks.
+     */
+    var notifiedBlocks: Set<String>
+        get() = prefs.getStringSet(KEY_NOTIFIED_BLOCKS, null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit { putStringSet(KEY_NOTIFIED_BLOCKS, value) }
+
     /** The parent saw blocks up to [time] in the app: no notification for them later. */
     fun markBlocksSeen(time: Instant) {
         val since = blocksSince
@@ -121,6 +130,7 @@ class AlertPrefs private constructor(context: Context) {
         private const val KEY_DEVICES = "devices"
         private const val KEY_KNOWN_DEVICES = "known_devices"
         private const val KEY_BLOCKS_SINCE = "blocks_since"
+        private const val KEY_NOTIFIED_BLOCKS = "notified_blocks"
         private const val KEY_ALERTS_SEEN = "alerts_seen"
         private const val KEY_HOME_CLEARED_BEFORE = "home_cleared_before"
         private const val KEY_HOME_CLEARED = "home_cleared"

@@ -60,4 +60,25 @@ class PushesTest {
         assertEquals(night.message, night.text)
         assertEquals("VPN or proxy blocked", ProtectionAlerts.title(old))
     }
+
+    @Test
+    fun alikeBlocksNotifyOnceADay() {
+        val zone = java.time.ZoneOffset.UTC
+        val now = java.time.Instant.now().toString()
+        fun adult(client: String, v4: String? = null) = BlockEntry(
+            time = now, reason = BlockEntry.REASON_BLOCKLIST, category = "Adult content",
+            host = "exampleadultsite.com", client = client, clientV4 = v4, user = "jill",
+        )
+        // One visit: looked up over IPv4 and over IPv6.
+        val visit = listOf(adult("192.168.1.20"), adult("fd00::20", v4 = "192.168.1.20"))
+        val (first, keys) = ProtectionAlerts.newBlocks(visit, emptySet(), zone)
+        assertEquals(1, first.size)
+        // The browser tries again by the next check: already notified.
+        val (again, _) = ProtectionAlerts.newBlocks(listOf(adult("192.168.1.20")), keys, zone)
+        assertEquals(0, again.size)
+        // Another device is news; yesterday's keys are dropped.
+        val (other, kept) = ProtectionAlerts.newBlocks(listOf(adult("192.168.1.30")), keys + "2001-01-01|x", zone)
+        assertEquals(1, other.size)
+        assertEquals(false, kept.any { it.startsWith("2001-01-01") })
+    }
 }

@@ -31,9 +31,12 @@ import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.description
 import org.ascensionassociation.fltr.data.parseTime
+import org.ascensionassociation.fltr.ui.activity.sameBlock
 import org.ascensionassociation.fltr.ui.appliance.friendlyCategories
 import org.ascensionassociation.fltr.util.displayName
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Tells the parent what happened while the app is closed: a job checks FLTR
@@ -163,12 +166,32 @@ object ProtectionAlerts {
     }
 
     /**
+     * The [pushes] entries in [all] not yet notified, by [sameBlock] key in
+     * [notified]: one per alike block (a device's IPv4 and IPv6 lookups, a
+     * retry). Returns them, and the keys to remember: today's only, so the
+     * list stays short.
+     */
+    fun newBlocks(all: List<BlockEntry>, notified: Set<String>, zone: ZoneId = ZoneId.systemDefault()): Pair<List<BlockEntry>, Set<String>> {
+        val today = LocalDate.now(zone).toString()
+        val keys = notified.filterTo(mutableSetOf()) { it.startsWith(today) }
+        val out = all.filter(::pushes).filter { e ->
+            val k = sameBlock(e, zone) ?: return@filter true
+            keys.add(k)
+        }
+        return out to keys
+    }
+
+    /**
      * One notification summing up the new [pushes] entries in [all], oldest
-     * first. [devices] name the devices that aren't anyone's (see [needsDevices]).
+     * first, each alike block once (see [newBlocks]). [devices] name the
+     * devices that aren't anyone's (see [needsDevices]).
      */
     fun notifyBlocks(context: Context, all: List<BlockEntry>, devices: List<SeenDevice> = emptyList()) {
-        val entries = all.filter(::pushes)
-        if (entries.isEmpty() || !allowed(context) || !AlertPrefs.get(context).blocks) return
+        val prefs = AlertPrefs.get(context)
+        if (!allowed(context) || !prefs.blocks) return
+        val (entries, keys) = newBlocks(all, prefs.notifiedBlocks)
+        prefs.notifiedBlocks = keys
+        if (entries.isEmpty()) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
             NotificationChannel(BLOCKS_CHANNEL, "Settings, bedtime and adult sites", NotificationManager.IMPORTANCE_DEFAULT).apply {

@@ -139,7 +139,7 @@ object ProtectionAlerts {
             PendingIntent.FLAG_IMMUTABLE or (if (user != null) PendingIntent.FLAG_UPDATE_CURRENT else 0),
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title(e))
             .setContentText(e.message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(e.message))
@@ -185,7 +185,7 @@ object ProtectionAlerts {
             else -> "${entries.size} new blocks"
         }
         val n = NotificationCompat.Builder(context, BLOCKS_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(
                 when {
@@ -243,7 +243,7 @@ object ProtectionAlerts {
         )
         val lines = new.map(::deviceLine)
         val n = NotificationCompat.Builder(context, DEVICES_CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(if (new.size == 1) "New device: ${lines[0]}" else "${new.size} new devices")
             .setContentText(if (new.size == 1) "Joined your home network. Tap to say whose it is." else lines.joinToString(", "))
             .setStyle(NotificationCompat.InboxStyle().also { s -> lines.take(6).forEach { s.addLine(it) } })

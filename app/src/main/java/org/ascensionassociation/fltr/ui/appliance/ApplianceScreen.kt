@@ -64,7 +64,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -177,8 +176,6 @@ fun ApplianceScreen(
             }
             item {
                 ConnectionCard(
-                    pairing,
-                    state.status?.tlsKeyExchange,
                     onPairPhone = {
                         // The code carries the token: ask for the phone's unlock again before showing it.
                         val activity = context as? FragmentActivity
@@ -295,6 +292,10 @@ private fun StatusCard(status: FltrStatus, router: String?, appliance: String) {
         }
         router?.let { Fact("Your router", it) }
         Fact("Your FLTR appliance", appliance)
+        status.tlsKeyExchange?.let { kx ->
+            val pq = kx.contains("MLKEM", ignoreCase = true)
+            Fact("Encryption", if (pq) "Post-quantum ($kx)" else kx, warn = !pq)
+        }
         Fact("Running for", formatDuration(status.uptimeSeconds))
         parseTime(status.nextReset)?.let { Fact("Daily time resets", formatClock(it)) }
     }
@@ -775,21 +776,10 @@ private fun Toggle(title: String, detail: String, checked: Boolean, onChange: (B
 }
 
 @Composable
-private fun ConnectionCard(pairing: Pairing, keyExchange: String?, onPairPhone: () -> Unit) {
+private fun ConnectionCard(onPairPhone: () -> Unit) {
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Pairing", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
-        Fact("Address", pairing.url)
-        keyExchange?.let { kx ->
-            val pq = kx.contains("MLKEM", ignoreCase = true)
-            Fact("Encryption", if (pq) "Post-quantum ($kx)" else kx, warn = !pq)
-        }
-        Text("Certificate pin", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            pairing.pin,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
-        )
+        Spacer(Modifier.height(12.dp))
         // The card's one everyday action: filled, in the brand color, and a size up from other buttons.
         Button(
             shape = MaterialTheme.shapes.small,
@@ -816,7 +806,7 @@ private fun DangerZoneCard(onForget: () -> Unit) {
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "Stop managing FLTR from this phone, or erase the appliance for a new owner.",
+            "Disconnect this app from the FLTR appliance or factory reset",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

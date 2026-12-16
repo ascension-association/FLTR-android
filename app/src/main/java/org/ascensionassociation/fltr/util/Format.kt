@@ -8,6 +8,15 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** "0m", "<1m", "45m", "2h", "1h 30m". */
+/** A long span, such as how long the appliance has been on: "2 days 3h" past a day, else as [formatDuration]. */
+fun formatUptime(seconds: Long): String {
+    val days = seconds / 86_400
+    if (days == 0L) return formatDuration(seconds)
+    val h = (seconds % 86_400) / 3_600
+    val d = if (days == 1L) "1 day" else "$days days"
+    return if (h == 0L) d else "$d ${h}h"
+}
+
 fun formatDuration(seconds: Long): String {
     if (seconds <= 0) return "0m"
     if (seconds < 60) return "<1m"

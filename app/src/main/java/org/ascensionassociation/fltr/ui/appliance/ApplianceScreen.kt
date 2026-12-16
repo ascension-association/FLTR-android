@@ -88,6 +88,7 @@ import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.formatClock
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatDuration
+import org.ascensionassociation.fltr.util.formatUptime
 import org.ascensionassociation.fltr.util.formatRelative
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -296,7 +297,14 @@ private fun StatusCard(status: FltrStatus, router: String?, appliance: String) {
             val pq = kx.contains("MLKEM", ignoreCase = true)
             Fact("Encryption", if (pq) "Post-quantum ($kx)" else kx, warn = !pq)
         }
-        Fact("Running for", formatDuration(status.uptimeSeconds))
+        val onFor = status.applianceUptimeSeconds
+        if (onFor != null) {
+            // FLTR restarts with each update, so its own uptime isn't how long the appliance has been on.
+            Fact("On for", formatUptime(onFor))
+            Fact("FLTR started", "${formatUptime(status.uptimeSeconds)} ago")
+        } else {
+            Fact("Running for", formatUptime(status.uptimeSeconds))
+        }
         parseTime(status.nextReset)?.let { Fact("Daily time resets", formatClock(it)) }
     }
 }

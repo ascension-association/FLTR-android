@@ -10,6 +10,15 @@ import org.junit.Test
 class FormatTest {
 
     @Test
+    fun uptimes() {
+        assertEquals("57m", formatUptime(57 * 60))
+        assertEquals("23h 59m", formatUptime(86_399))
+        assertEquals("1 day", formatUptime(86_400 + 59 * 60))
+        assertEquals("1 day 2h", formatUptime(26 * 3_600 + 30))
+        assertEquals("3 days 5h", formatUptime(3 * 86_400 + 5 * 3_600))
+    }
+
+    @Test
     fun durations() {
         assertEquals("0m", formatDuration(0))
         assertEquals("0m", formatDuration(-5))

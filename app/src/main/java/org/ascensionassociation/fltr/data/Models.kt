@@ -19,6 +19,8 @@ data class FltrStatus(
     val started: String? = null,
     val time: String? = null,
     @SerialName("uptime_seconds") val uptimeSeconds: Long = 0,
+    /** How long the appliance itself has been on; FLTR 0.4.3 and later. A new release doesn't reset it. */
+    @SerialName("appliance_uptime_seconds") val applianceUptimeSeconds: Long? = null,
     @SerialName("next_reset") val nextReset: String? = null,
     val rules: Map<String, Int> = emptyMap(),
     val users: Int = 0,

@@ -227,7 +227,7 @@ fun AlertRow(
 /**
  * The newest alerts, for the Family tab, with how many the parent hasn't
  * seen in the full list. Tapping a block or settings change shows it whole
- * ([AlertDetailsDialog]); tapping anywhere else opens the full list (the
+ * ([AlertDetailsDialog]), where it can be cleared too; tapping anywhere else opens the full list (the
  * Activity tab), which marks them read; swiping one either way clears it
  * from here.
  */
@@ -271,12 +271,23 @@ fun AlertsCard(
             }
         }
     }
-    details?.let { AlertDetailsDialog(it, devices, onSeeAll = { details = null; onOpen() }, onDismiss = { details = null }) }
+    details?.let {
+        AlertDetailsDialog(
+            it, devices,
+            onSeeAll = { details = null; onOpen() },
+            onClear = { details = null; onClear(it) },
+            onDismiss = { details = null },
+        )
+    }
 }
 
-/** The whole of one alert from the Family tab: what happened, on which device, whose, and when. */
+/**
+ * The whole of one alert from the Family tab: what happened, on which
+ * device, whose, and when. [onClear] takes it off the Family tab, as a swipe
+ * does; it stays in the Activity tab.
+ */
 @Composable
-fun AlertDetailsDialog(item: AlertItem.Block, devices: List<SeenDevice>, onSeeAll: () -> Unit, onDismiss: () -> Unit) {
+fun AlertDetailsDialog(item: AlertItem.Block, devices: List<SeenDevice>, onSeeAll: () -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
     val e = item.entry
     val zone = ZoneId.systemDefault()
     val time = parseTime(e.time)
@@ -306,7 +317,12 @@ fun AlertDetailsDialog(item: AlertItem.Block, devices: List<SeenDevice>, onSeeAl
                 }
             }
         },
-        confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("OK") } },
+        confirmButton = {
+            Row {
+                TextButton(shape = MaterialTheme.shapes.small, onClick = onClear) { Text("Clear") }
+                TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("OK") }
+            }
+        },
         dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onSeeAll) { Text("See all") } },
     )
 }

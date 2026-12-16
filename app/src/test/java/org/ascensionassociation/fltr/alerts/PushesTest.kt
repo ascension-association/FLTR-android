@@ -23,13 +23,41 @@ class PushesTest {
     }
 
     @Test
-    fun onlyLateNightAndBypassEventsNotify() {
+    fun onlyLateNightAndImpostorEventsNotify() {
         fun event(kind: String) = ProtectionEvent(id = kind.hashCode().toLong(), kind = kind)
         assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_NIGHT)))
-        assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_BYPASS)))
+        assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_IMPOSTOR)))
         assertEquals(true, event(ProtectionEvent.KIND_BYPASS).grows)
-        for (k in listOf(ProtectionEvent.KIND_OFFLINE, ProtectionEvent.KIND_WAITING, ProtectionEvent.KIND_REQUEST, ProtectionEvent.KIND_STEER_CONFLICT)) {
+        assertEquals(false, event(ProtectionEvent.KIND_BYPASS).warning)
+        for (k in listOf(ProtectionEvent.KIND_BYPASS, ProtectionEvent.KIND_OFFLINE, ProtectionEvent.KIND_WAITING, ProtectionEvent.KIND_REQUEST, ProtectionEvent.KIND_STEER_CONFLICT)) {
             assertEquals(false, ProtectionAlerts.pushes(event(k)))
         }
+    }
+
+    @Test
+    fun olderBypassMessagesReadCalmly() {
+        val old = ProtectionEvent(
+            id = 1, kind = ProtectionEvent.KIND_BYPASS,
+            message = "Jill, on Pixel 8, looked up VPN or proxy services (a.example, b.example, c.example): " +
+                "an app may be trying to get around FLTR. FLTR blocked them.",
+        )
+        assertEquals(
+            "Jill, on Pixel 8, looked up VPN or proxy services (a.example, b.example, c.example). " +
+                "FLTR blocked them, as it does for everyone. Phones and apps often do this on their own, " +
+                "such as a built-in privacy feature, so it's usually nothing to worry about.",
+            old.text,
+        )
+        val smart = old.copy(
+            message = "Doorbell, a smart home device, looked up VPN or proxy services (a.example). That's unusual for it: " +
+                "someone may be posing as it, or it may have been tampered with. FLTR blocked them.",
+        )
+        assertEquals(
+            "Doorbell, a smart home device, looked up VPN or proxy services (a.example). FLTR blocked them. " +
+                "Smart home devices don't usually do that, so you may want to check its settings.",
+            smart.text,
+        )
+        val night = ProtectionEvent(id = 2, kind = ProtectionEvent.KIND_NIGHT, message = "trying to get around FLTR")
+        assertEquals(night.message, night.text)
+        assertEquals("VPN or proxy blocked", ProtectionAlerts.title(old))
     }
 }

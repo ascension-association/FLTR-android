@@ -20,8 +20,8 @@ android {
         // Android 17: the app needs ACCESS_LOCAL_NETWORK ("Nearby devices")
         // to reach the appliance, as it only talks to the home network.
         targetSdk = 37
-        versionCode = 50
-        versionName = "0.3.25"
+        versionCode = 51
+        versionName = "0.3.26"
     }
 
     // Release signing comes from Gradle properties kept outside the repo

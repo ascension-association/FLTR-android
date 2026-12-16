@@ -39,7 +39,8 @@ import java.time.Instant
  * Tells the parent what happened while the app is closed: a job checks FLTR
  * about every 15 minutes while the phone is on Wi-Fi (FLTR only answers on
  * the home network, and can't push). Only what a parent needs to hear about
- * right away is notified ([pushes]): someone online late at night, one
+ * right away is notified ([pushes]): someone online late at night, something
+ * posing as a smart home device, one
  * notification summing up settings changes, going online at bedtime and
  * adult sites, and one for devices new on the home network ([newDevices]).
  * Everything else is in the app's Alerts and Activity.
@@ -84,9 +85,14 @@ object ProtectionAlerts {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    /** Whether [e] gets a notification: someone online late at night, or trying to get around FLTR. */
+    /**
+     * Whether [e] gets a notification: someone online late at night, or
+     * something posing as a smart home device. VPN or proxy lookups FLTR
+     * blocked ([ProtectionEvent.KIND_BYPASS]) don't: they're usually a
+     * phone's own privacy feature, and there's nothing to do about them.
+     */
     fun pushes(e: ProtectionEvent): Boolean =
-        e.kind == ProtectionEvent.KIND_NIGHT || e.kind == ProtectionEvent.KIND_BYPASS || e.kind == ProtectionEvent.KIND_IMPOSTOR
+        e.kind == ProtectionEvent.KIND_NIGHT || e.kind == ProtectionEvent.KIND_IMPOSTOR
 
     /** Whether [e] gets a notification: a settings change, going online at bedtime, or an adult site. */
     fun pushes(e: BlockEntry): Boolean =
@@ -104,8 +110,8 @@ object ProtectionAlerts {
         if (events.isEmpty() || !allowed(context) || !AlertPrefs.get(context).protection) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Late at night, and getting around FLTR", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "When someone without a bedtime is online late at night, or a device tries VPN or proxy apps"
+            NotificationChannel(CHANNEL, "Late at night, and smart home devices", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "When someone without a bedtime is online late at night, or something may be posing as a smart home device"
             }
         )
         for (e in events) if (!post(context, e, quietly = false)) return
@@ -124,7 +130,7 @@ object ProtectionAlerts {
             val shown = showing[e.id.hashCode()] ?: continue
             if (shown.notification.channelId != CHANNEL) continue
             val text = shown.notification.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
-            if (text != e.message && !post(context, e, quietly = true)) return
+            if (text != e.text && !post(context, e, quietly = true)) return
         }
     }
 
@@ -141,8 +147,8 @@ object ProtectionAlerts {
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title(e))
-            .setContentText(e.message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(e.message))
+            .setContentText(e.text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(e.text))
             .setPriority(if (e.warning) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(open)
             .setOnlyAlertOnce(quietly)
@@ -281,7 +287,7 @@ object ProtectionAlerts {
         ProtectionEvent.KIND_ROUTER_SIDE -> "Something was plugged into FLTR"
         ProtectionEvent.KIND_REQUEST -> "New request"
         ProtectionEvent.KIND_NIGHT -> "Online late at night"
-        ProtectionEvent.KIND_BYPASS -> "Trying to get around FLTR"
+        ProtectionEvent.KIND_BYPASS -> "VPN or proxy blocked"
         ProtectionEvent.KIND_IMPOSTOR -> "Something may be posing as ${e.devices.firstOrNull() ?: "a smart home device"}"
         ProtectionEvent.KIND_IPV6 -> "IPv6 gets around FLTR"
         ProtectionEvent.KIND_IPV6_OFF -> "IPv6 no longer gets around FLTR"

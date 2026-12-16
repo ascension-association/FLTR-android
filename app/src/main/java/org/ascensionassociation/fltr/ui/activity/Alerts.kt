@@ -129,37 +129,44 @@ fun bedtimeAction(users: List<FltrUser>, onOpenUser: (String) -> Unit): (Protect
         ?.let { name -> { onOpenUser(name) } }
 }
 
-/** A protection event as a row of the alerts, like [BlockRow]. */
+/** The icon for [event], in its rows and details. */
+private fun eventIcon(event: ProtectionEvent) = when {
+    event.kind == ProtectionEvent.KIND_BYPASS -> Icons.Rounded.VpnLock
+    event.kind == ProtectionEvent.KIND_IMPOSTOR -> Icons.Rounded.GppMaybe
+    event.warning -> Icons.Rounded.Warning
+    event.kind == ProtectionEvent.KIND_REQUEST -> Icons.Rounded.NotificationsActive
+    event.kind == ProtectionEvent.KIND_NIGHT -> Icons.Rounded.Bedtime
+    else -> Icons.Rounded.Shield
+}
+
+/**
+ * A protection event as a row of the alerts, like [BlockRow]. Tapping it
+ * calls [onClick] (its details); [onSetBedtime] set adds a "Set a bedtime"
+ * hint, and is what a tap does when there's no [onClick].
+ */
 @Composable
-fun EventRow(event: ProtectionEvent, onSetBedtime: (() -> Unit)? = null) {
+fun EventRow(event: ProtectionEvent, onClick: (() -> Unit)? = null, onSetBedtime: (() -> Unit)? = null) {
     val tint = if (event.warning) FltrTheme.colors.warn else MaterialTheme.colorScheme.primary
+    val tap = onClick ?: onSetBedtime
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onSetBedtime != null) Modifier.clickable(onClickLabel = "Set a bedtime", onClick = onSetBedtime) else Modifier)
+            .then(
+                if (tap != null) {
+                    Modifier.clickable(onClickLabel = if (onClick != null) "Show details" else "Set a bedtime", onClick = tap)
+                } else Modifier,
+            )
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.14f), modifier = Modifier.size(36.dp)) {
-            Icon(
-                when {
-                    event.kind == ProtectionEvent.KIND_BYPASS -> Icons.Rounded.VpnLock
-                    event.kind == ProtectionEvent.KIND_IMPOSTOR -> Icons.Rounded.GppMaybe
-                    event.warning -> Icons.Rounded.Warning
-                    event.kind == ProtectionEvent.KIND_REQUEST -> Icons.Rounded.NotificationsActive
-                    event.kind == ProtectionEvent.KIND_NIGHT -> Icons.Rounded.Bedtime
-                    else -> Icons.Rounded.Shield
-                },
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.padding(7.dp),
-            )
+            Icon(eventIcon(event), contentDescription = null, tint = tint, modifier = Modifier.padding(7.dp))
         }
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             Text(ProtectionAlerts.title(event), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                event.message,
+                event.text,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 3,
@@ -209,7 +216,10 @@ fun BedtimeRow(item: AlertItem.Bedtime, showUser: Boolean) {
     }
 }
 
-/** One alert. [onSetBedtime] (see [bedtimeAction]) makes a late-night alert offer a bedtime. */
+/**
+ * One alert. [onClick] is what tapping a block or an event does.
+ * [onSetBedtime] (see [bedtimeAction]) makes a late-night alert offer a bedtime.
+ */
 @Composable
 fun AlertRow(
     item: AlertItem,
@@ -221,13 +231,14 @@ fun AlertRow(
 ) = when (item) {
     is AlertItem.Block -> BlockRow(item.entry, showUser, onClick, devices, item.count, onClickLabel)
     is AlertItem.Bedtime -> BedtimeRow(item, showUser)
-    is AlertItem.Event -> EventRow(item.event, onSetBedtime(item.event))
+    is AlertItem.Event -> EventRow(item.event, onClick, onSetBedtime(item.event))
 }
 
 /**
  * The newest alerts, for the Family tab, with how many the parent hasn't
- * seen in the full list. Tapping a block or settings change shows it whole
- * ([AlertDetailsDialog]), where it can be cleared too; tapping anywhere else opens the full list (the
+ * seen in the full list. Tapping a block, settings change or protection
+ * event shows it whole ([AlertDetailsDialog], [EventDetailsDialog]), where
+ * it can be cleared too; tapping anywhere else opens the full list (the
  * Activity tab), which marks them read; swiping one either way clears it
  * from here.
  */
@@ -240,7 +251,7 @@ fun AlertsCard(
     onSetBedtime: (ProtectionEvent) -> (() -> Unit)? = { null },
     devices: List<SeenDevice> = emptyList(),
 ) {
-    var details by remember { mutableStateOf<AlertItem.Block?>(null) }
+    var details by remember { mutableStateOf<AlertItem?>(null) }
     StickerCard(Modifier.fillMaxWidth(), onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Alerts", style = MaterialTheme.typography.titleMedium)
@@ -261,7 +272,7 @@ fun AlertsCard(
                     SwipeToClear(onClear = { onClear(item) }) {
                         AlertRow(
                             item,
-                            onClick = (item as? AlertItem.Block)?.let { { details = it } },
+                            onClick = if (item is AlertItem.Bedtime) null else ({ details = item }),
                             onSetBedtime = onSetBedtime,
                             devices = devices,
                             onClickLabel = "Show details",
@@ -271,14 +282,79 @@ fun AlertsCard(
             }
         }
     }
-    details?.let {
-        AlertDetailsDialog(
+    when (val it = details) {
+        is AlertItem.Block -> AlertDetailsDialog(
             it, devices,
             onSeeAll = { details = null; onOpen() },
             onClear = { details = null; onClear(it) },
             onDismiss = { details = null },
         )
+        is AlertItem.Event -> EventDetailsDialog(
+            it.event,
+            onSetBedtime = onSetBedtime(it.event)?.let { set -> { details = null; set() } },
+            onSeeAll = { details = null; onOpen() },
+            onClear = { details = null; onClear(it) },
+            onDismiss = { details = null },
+        )
+        else -> {}
     }
+}
+
+/**
+ * The whole of one protection event: what happened, who, on which devices,
+ * and when. [onClear] (the Family tab only) takes it off the Family tab, as
+ * a swipe does; [onSeeAll] opens the Activity tab; [onSetBedtime], for a
+ * late-night alert, the person's page.
+ */
+@Composable
+fun EventDetailsDialog(
+    event: ProtectionEvent,
+    onSetBedtime: (() -> Unit)? = null,
+    onSeeAll: (() -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    fun at(t: Instant) = "${formatDay(t.atZone(zone).toLocalDate(), today)}, ${formatClock(t)}"
+    val from = parseTime(event.from)
+    val to = parseTime(event.to)
+    val time = parseTime(event.time)
+    val facts = listOfNotNull(
+        event.user?.let { "Person" to displayName(it) },
+        event.devices.takeIf { it.isNotEmpty() }?.let { (if (it.size > 1) "Devices" else "Device") to it.joinToString(", ") },
+        event.sites.takeIf { it.isNotEmpty() }?.let { "Services" to it.joinToString(", ") },
+        when {
+            from != null && to != null -> "When" to "${at(from)} to ${formatClock(to)}"
+            from != null -> "Since" to at(from)
+            time != null -> "When" to at(time)
+            else -> null
+        },
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(eventIcon(event), contentDescription = null) },
+        title = { Text(ProtectionAlerts.title(event)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(event.text, style = MaterialTheme.typography.bodyLarge)
+                facts.forEach { (label, value) ->
+                    Row {
+                        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
+                        Text(value, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row {
+                if (onSetBedtime != null) TextButton(shape = MaterialTheme.shapes.small, onClick = onSetBedtime) { Text("Set a bedtime") }
+                if (onClear != null) TextButton(shape = MaterialTheme.shapes.small, onClick = onClear) { Text("Clear") }
+                TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("OK") }
+            }
+        },
+        dismissButton = onSeeAll?.let { { TextButton(shape = MaterialTheme.shapes.small, onClick = it) { Text("See all") } } },
+    )
 }
 
 /**

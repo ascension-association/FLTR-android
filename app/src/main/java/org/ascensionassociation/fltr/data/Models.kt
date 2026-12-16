@@ -113,7 +113,24 @@ data class ProtectionEvent(
     val sites: List<String> = emptyList(),
 ) {
     /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
-    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_BYPASS || kind == KIND_IMPOSTOR
+    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_IMPOSTOR
+
+    /**
+     * [message], for showing. Appliances before 0.4.4 worded [KIND_BYPASS]
+     * as if someone were trying to get around FLTR, though it's usually a
+     * phone's or app's own privacy feature: this words those calmly, as
+     * newer appliances do.
+     */
+    val text: String get() = if (kind != KIND_BYPASS) message else message
+        .replace(
+            ": an app may be trying to get around FLTR. FLTR blocked them.",
+            ". FLTR blocked them, as it does for everyone. Phones and apps often do this on their own, " +
+                "such as a built-in privacy feature, so it's usually nothing to worry about.",
+        )
+        .replace(
+            ". That's unusual for it: someone may be posing as it, or it may have been tampered with. FLTR blocked them.",
+            ". FLTR blocked them. Smart home devices don't usually do that, so you may want to check its settings.",
+        )
 
     /** Kinds the appliance updates as they go on (one per person per night or day): their notifications are kept up to date. */
     val grows: Boolean get() = kind == KIND_NIGHT || kind == KIND_BYPASS

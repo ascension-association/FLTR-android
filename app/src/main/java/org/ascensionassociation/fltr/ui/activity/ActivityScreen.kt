@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.ZoneId
 import org.ascensionassociation.fltr.data.BlockEntry
+import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.HomeState
@@ -74,6 +75,7 @@ fun ActivityScreen(
 ) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var allowing by remember { mutableStateOf<BlockEntry?>(null) }
+    var eventDetails by remember { mutableStateOf<ProtectionEvent?>(null) }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val shown = state.blocks.filter { filter == null || it.user == filter }
@@ -141,7 +143,11 @@ fun ActivityScreen(
                             AlertRow(
                                 item,
                                 showUser = filter == null,
-                                onClick = if (e?.canAllow == true) ({ allowing = e }) else null,
+                                onClick = when {
+                                    e?.canAllow == true -> ({ allowing = e })
+                                    item is AlertItem.Event -> ({ eventDetails = item.event })
+                                    else -> null
+                                },
                                 onSetBedtime = bedtimeAction(state.users, onOpenUser),
                                 devices = state.devices,
                             )
@@ -150,6 +156,14 @@ fun ActivityScreen(
                 }
             }
         }
+    }
+
+    eventDetails?.let { ev ->
+        EventDetailsDialog(
+            ev,
+            onSetBedtime = bedtimeAction(state.users, onOpenUser)(ev)?.let { set -> { eventDetails = null; set() } },
+            onDismiss = { eventDetails = null },
+        )
     }
 
     allowing?.let { e ->

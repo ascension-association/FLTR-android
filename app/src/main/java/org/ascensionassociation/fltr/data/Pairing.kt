@@ -2,6 +2,7 @@ package org.ascensionassociation.fltr.data
 
 import java.net.URI
 import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.Base64
 import kotlinx.serialization.Serializable
 
@@ -26,6 +27,12 @@ data class Pairing(val url: String, val token: String, val pin: String) {
     /** The appliance's address alone, without port or IPv6 brackets, e.g. `192.168.1.1`. */
     val address: String
         get() = runCatching { URI(url).host?.removeSurrounding("[", "]") }.getOrNull() ?: displayHost
+
+    /**
+     * The pairing link again, as FLTR logs it (Go's url.Values.Encode: keys
+     * sorted, values query-escaped), so another phone can pair from it.
+     */
+    fun toLink(): String = "$SCHEME://pair?pin=${encode(pin)}&token=${encode(token)}&url=${encode(url)}"
 
     companion object {
         private val TOKEN = Regex("[0-9a-fA-F]{64}")
@@ -73,6 +80,8 @@ data class Pairing(val url: String, val token: String, val pin: String) {
         }
 
         private fun decode(s: String): String = URLDecoder.decode(s, Charsets.UTF_8.name())
+
+        private fun encode(s: String): String = URLEncoder.encode(s, Charsets.UTF_8.name())
 
         private fun decodedLength(b64: String): Int =
             runCatching { Base64.getDecoder().decode(b64).size }.getOrDefault(-1)

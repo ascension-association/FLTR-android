@@ -24,6 +24,9 @@ import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.fragment.app.FragmentActivity
+import org.ascensionassociation.fltr.ui.lock.AppLock
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Groups
@@ -114,6 +117,9 @@ fun ApplianceScreen(
     var confirmForget by rememberSaveable { mutableStateOf(false) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    // Not saveable: after the app has been away, the unlock is asked for again.
+    var showPairCode by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     // Pull down to load the appliance's status again (e.g. its version after an update).
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -179,7 +185,24 @@ fun ApplianceScreen(
             }
             item { NotificationsCard() }
             item { AppearanceCard() }
-            item { ConnectionCard(pairing, state.status?.tlsKeyExchange, onForget = { confirmForget = true }) }
+            item {
+                ConnectionCard(
+                    pairing,
+                    state.status?.tlsKeyExchange,
+                    onPairPhone = {
+                        // The code carries the token: ask for the phone's unlock again before showing it.
+                        val activity = context as? FragmentActivity
+                        if (activity == null) {
+                            showPairCode = true
+                        } else {
+                            AppLock.get(activity).authenticate(activity, "Show the pairing code") { error ->
+                                if (error == null) showPairCode = true
+                            }
+                        }
+                    },
+                    onForget = { confirmForget = true },
+                )
+            }
             item { AboutCard() }
         }
     }
@@ -191,6 +214,10 @@ fun ApplianceScreen(
             onSave = { list -> onSaveProtocols(list) { choosing = false } },
             onDismiss = { choosing = false },
         )
+    }
+
+    if (showPairCode) {
+        PairPhoneDialog(pairing, onDismiss = { showPairCode = false })
     }
 
     if (confirmForget) {
@@ -746,7 +773,7 @@ private fun Toggle(title: String, detail: String, checked: Boolean, onChange: (B
 }
 
 @Composable
-private fun ConnectionCard(pairing: Pairing, keyExchange: String?, onForget: () -> Unit) {
+private fun ConnectionCard(pairing: Pairing, keyExchange: String?, onPairPhone: () -> Unit, onForget: () -> Unit) {
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Pairing", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
@@ -761,6 +788,16 @@ private fun ConnectionCard(pairing: Pairing, keyExchange: String?, onForget: () 
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
         )
+        OutlinedButton(
+            shape = MaterialTheme.shapes.small,
+            onClick = onPairPhone,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("Pair another admin phone")
+        }
+        Spacer(Modifier.height(8.dp))
         // Destructive: red, with a warning sign, so it isn't mistaken for an everyday action.
         val danger = MaterialTheme.colorScheme.error
         OutlinedButton(

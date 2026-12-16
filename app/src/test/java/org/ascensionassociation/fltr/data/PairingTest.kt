@@ -25,6 +25,17 @@ class PairingTest {
     }
 
     @Test
+    fun toLinkGivesBackTheLinkFltrLogs() {
+        assertEquals(fromFltr, Pairing.parse(fromFltr).toLink())
+    }
+
+    @Test
+    fun toLinkRoundTripsAnIpv6Address() {
+        val p = Pairing("https://[fd00::1]:8443", token, "sha256/$pinB64")
+        assertEquals(p, Pairing.parse(p.toLink()))
+    }
+
+    @Test
     fun toleratesWhitespaceTrailingSlashUppercaseAndUnescapedPlus() {
         val raw = "  FLTR://pair?url=https://fltr.lan/&token=${token.uppercase()}&pin=sha256/$pinB64\n"
         val p = Pairing.parse(raw)

@@ -173,18 +173,8 @@ fun ApplianceScreen(
                 // The router isn't listed with the devices; its address is here for reference.
                 val router = state.devices.firstOrNull { it.router }?.ip
                 status.protection?.ipv6?.let { offer -> item { Ipv6Card(offer, state.devices, router) } }
-                item { ScreenTimeCard(status, state.protocols, onChange = { onLoadProtocols(); choosing = true }) }
                 item { StatusCard(status, router, pairing.address) }
             }
-            item { HouseholdPageCard(https = state.status?.pageHttps == true) }
-            state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
-            state.ipv6Blocked?.let { blocked -> item { Ipv6BlockCard(blocked, onSetIpv6Blocked) } }
-            state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
-            state.status?.takeIf { it.timezone != null }?.let { status ->
-                item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
-            }
-            item { NotificationsCard() }
-            item { AppearanceCard() }
             item {
                 ConnectionCard(
                     pairing,
@@ -200,10 +190,22 @@ fun ApplianceScreen(
                             }
                         }
                     },
-                    onForget = { confirmForget = true },
                 )
             }
+            item { HouseholdPageCard(https = state.status?.pageHttps == true) }
+            state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
+            state.ipv6Blocked?.let { blocked -> item { Ipv6BlockCard(blocked, onSetIpv6Blocked) } }
+            state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
+            state.status?.takeIf { it.timezone != null }?.let { status ->
+                item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
+            }
+            item { NotificationsCard() }
+            item { AppearanceCard() }
+            state.status?.let { status ->
+                item { ScreenTimeCard(status, state.protocols, onChange = { onLoadProtocols(); choosing = true }) }
+            }
             item { AboutCard() }
+            item { DangerZoneCard(onForget = { confirmForget = true }) }
         }
     }
 
@@ -773,7 +775,7 @@ private fun Toggle(title: String, detail: String, checked: Boolean, onChange: (B
 }
 
 @Composable
-private fun ConnectionCard(pairing: Pairing, keyExchange: String?, onPairPhone: () -> Unit, onForget: () -> Unit) {
+private fun ConnectionCard(pairing: Pairing, keyExchange: String?, onPairPhone: () -> Unit) {
     StickerCard(Modifier.fillMaxWidth()) {
         Text("Pairing", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
@@ -788,18 +790,38 @@ private fun ConnectionCard(pairing: Pairing, keyExchange: String?, onPairPhone: 
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
         )
-        OutlinedButton(
+        // The card's one everyday action: filled, in the brand color, and a size up from other buttons.
+        Button(
             shape = MaterialTheme.shapes.small,
             onClick = onPairPhone,
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.size(8.dp))
-            Text("Pair another admin phone")
+            Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.size(10.dp))
+            Text("Pair another admin phone", style = MaterialTheme.typography.titleMedium)
         }
-        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** Actions that can't be undone, apart from everything else at the bottom of Settings. */
+@Composable
+private fun DangerZoneCard(onForget: () -> Unit) {
+    val danger = MaterialTheme.colorScheme.error
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Warning, contentDescription = null, tint = danger, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("Danger Zone", style = MaterialTheme.typography.titleMedium, color = danger)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Stop managing FLTR from this phone, or erase the appliance for a new owner.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
         // Destructive: red, with a warning sign, so it isn't mistaken for an everyday action.
-        val danger = MaterialTheme.colorScheme.error
         OutlinedButton(
             shape = MaterialTheme.shapes.small,
             onClick = onForget,

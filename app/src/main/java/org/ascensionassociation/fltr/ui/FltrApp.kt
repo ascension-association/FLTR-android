@@ -223,10 +223,10 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
         val openActivity by vm.openActivity.collectAsStateWithLifecycle()
         LaunchedEffect(openActivity) {
             if (openActivity) {
+                // From a notification: the whole list, not the person last picked there.
                 nav.navigate(Tab.Activity.route) {
                     popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                     launchSingleTop = true
-                    restoreState = true
                 }
                 vm.activityOpened()
             }
@@ -266,10 +266,10 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onPauseHome = vm::pauseHome,
                     onResumeHome = vm::resumeHome,
                     onOpenAlerts = {
+                        // Everyone's alerts, as on the card, not the person last picked there.
                         nav.navigate(Tab.Activity.route) {
                             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                             launchSingleTop = true
-                            restoreState = true
                         }
                     },
                 )

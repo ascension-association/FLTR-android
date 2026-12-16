@@ -222,25 +222,45 @@ private fun AllowSiteDialog(entry: BlockEntry, what: String, onAllow: (domain: S
     )
 }
 
+/** Why FLTR blocked (or noted) [entry], in words, as [BlockRow] and the alert details say it. */
+fun blockWhy(entry: BlockEntry): String = when {
+    entry.routine -> "Routine: a device checking for encrypted DNS by itself"
+    else -> when (entry.reason) {
+        BlockEntry.REASON_CHANGE -> "Settings changed"
+        BlockEntry.REASON_BEDTIME -> "Tried to go online at bedtime"
+        BlockEntry.REASON_ALLOWED -> "Allowed by you" + (entry.list?.let { " (on $it)" } ?: "")
+        BlockEntry.REASON_ALLOWANCE -> "Out of time"
+        BlockEntry.REASON_PAUSED -> "Paused"
+        BlockEntry.REASON_BLOCKLIST -> entry.list?.let { "On $it" } ?: "On a block list"
+        else -> "Always blocked"
+    }
+}
+
 /**
  * One blocked connection: who, what, why and when. A lookup a parent allowed
  * shows as information, not a block. [onClick] offers to allow the site.
  */
 @Composable
-fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null, devices: List<SeenDevice> = emptyList(), count: Int = 1) {
+fun BlockRow(
+    entry: BlockEntry,
+    showUser: Boolean,
+    onClick: (() -> Unit)? = null,
+    devices: List<SeenDevice> = emptyList(),
+    count: Int = 1,
+    onClickLabel: String = "Allow this site",
+) {
     val extra = FltrTheme.colors
-    val (icon, tint, why) = when {
-        entry.routine -> Triple(Icons.Rounded.Public, MaterialTheme.colorScheme.outline, "Routine: a device checking for encrypted DNS by itself")
+    val why = blockWhy(entry)
+    val (icon, tint) = when {
+        entry.routine -> Icons.Rounded.Public to MaterialTheme.colorScheme.outline
         else -> when (entry.reason) {
-        BlockEntry.REASON_CHANGE -> Triple(Icons.Rounded.Tune, extra.warn, "Settings changed")
-        BlockEntry.REASON_BEDTIME -> Triple(Icons.Rounded.Bedtime, MaterialTheme.colorScheme.primary, "Tried to go online at bedtime")
-        BlockEntry.REASON_ALLOWED ->
-            Triple(Icons.Rounded.Info, MaterialTheme.colorScheme.primary, "Allowed by you" + (entry.list?.let { " (on $it)" } ?: ""))
-        BlockEntry.REASON_ALLOWANCE -> Triple(Icons.Rounded.HourglassBottom, extra.warn, "Out of time")
-        BlockEntry.REASON_PAUSED -> Triple(Icons.Rounded.PauseCircle, MaterialTheme.colorScheme.tertiary, "Paused")
-        BlockEntry.REASON_BLOCKLIST ->
-            Triple(Icons.Rounded.Public, MaterialTheme.colorScheme.tertiary, entry.list?.let { "On $it" } ?: "On a block list")
-        else -> Triple(Icons.Rounded.Block, MaterialTheme.colorScheme.tertiary, "Always blocked")
+        BlockEntry.REASON_CHANGE -> Icons.Rounded.Tune to extra.warn
+        BlockEntry.REASON_BEDTIME -> Icons.Rounded.Bedtime to MaterialTheme.colorScheme.primary
+        BlockEntry.REASON_ALLOWED -> Icons.Rounded.Info to MaterialTheme.colorScheme.primary
+        BlockEntry.REASON_ALLOWANCE -> Icons.Rounded.HourglassBottom to extra.warn
+        BlockEntry.REASON_PAUSED -> Icons.Rounded.PauseCircle to MaterialTheme.colorScheme.tertiary
+        BlockEntry.REASON_BLOCKLIST -> Icons.Rounded.Public to MaterialTheme.colorScheme.tertiary
+        else -> Icons.Rounded.Block to MaterialTheme.colorScheme.tertiary
         }
     }
     val device = entry.deviceLabel(devices)
@@ -248,7 +268,7 @@ fun BlockRow(entry: BlockEntry, showUser: Boolean, onClick: (() -> Unit)? = null
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClickLabel = "Allow this site", onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

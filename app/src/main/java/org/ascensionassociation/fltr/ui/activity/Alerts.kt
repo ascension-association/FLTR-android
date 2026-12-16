@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bedtime
@@ -15,7 +16,10 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material.icons.rounded.GppMaybe
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,9 +27,14 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,10 +48,12 @@ import org.ascensionassociation.fltr.data.FltrUser
 import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.parseTime
+import org.ascensionassociation.fltr.ui.appliance.friendlyCategories
 import org.ascensionassociation.fltr.ui.components.StickerCard
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatClock
+import org.ascensionassociation.fltr.util.formatDay
 import org.ascensionassociation.fltr.util.formatRelative
 
 /** One line of the alerts: something FLTR blocked or noted, or a change to its protection. */
@@ -206,16 +217,19 @@ fun AlertRow(
     onClick: (() -> Unit)? = null,
     onSetBedtime: (ProtectionEvent) -> (() -> Unit)? = { null },
     devices: List<SeenDevice> = emptyList(),
+    onClickLabel: String = "Allow this site",
 ) = when (item) {
-    is AlertItem.Block -> BlockRow(item.entry, showUser, onClick, devices, item.count)
+    is AlertItem.Block -> BlockRow(item.entry, showUser, onClick, devices, item.count, onClickLabel)
     is AlertItem.Bedtime -> BedtimeRow(item, showUser)
     is AlertItem.Event -> EventRow(item.event, onSetBedtime(item.event))
 }
 
 /**
  * The newest alerts, for the Family tab, with how many the parent hasn't
- * seen in the full list. Tapping anywhere opens the full list (the Activity
- * tab), which marks them read; swiping one either way clears it from here.
+ * seen in the full list. Tapping a block or settings change shows it whole
+ * ([AlertDetailsDialog]); tapping anywhere else opens the full list (the
+ * Activity tab), which marks them read; swiping one either way clears it
+ * from here.
  */
 @Composable
 fun AlertsCard(
@@ -226,6 +240,7 @@ fun AlertsCard(
     onSetBedtime: (ProtectionEvent) -> (() -> Unit)? = { null },
     devices: List<SeenDevice> = emptyList(),
 ) {
+    var details by remember { mutableStateOf<AlertItem.Block?>(null) }
     StickerCard(Modifier.fillMaxWidth(), onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Alerts", style = MaterialTheme.typography.titleMedium)
@@ -241,9 +256,59 @@ fun AlertsCard(
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 6.dp)) {
-            items.forEach { item -> key(item.stableKey) { SwipeToClear(onClear = { onClear(item) }) { AlertRow(item, onSetBedtime = onSetBedtime, devices = devices) } } }
+            items.forEach { item ->
+                key(item.stableKey) {
+                    SwipeToClear(onClear = { onClear(item) }) {
+                        AlertRow(
+                            item,
+                            onClick = (item as? AlertItem.Block)?.let { { details = it } },
+                            onSetBedtime = onSetBedtime,
+                            devices = devices,
+                            onClickLabel = "Show details",
+                        )
+                    }
+                }
+            }
         }
     }
+    details?.let { AlertDetailsDialog(it, devices, onSeeAll = { details = null; onOpen() }, onDismiss = { details = null }) }
+}
+
+/** The whole of one alert from the Family tab: what happened, on which device, whose, and when. */
+@Composable
+fun AlertDetailsDialog(item: AlertItem.Block, devices: List<SeenDevice>, onSeeAll: () -> Unit, onDismiss: () -> Unit) {
+    val e = item.entry
+    val zone = ZoneId.systemDefault()
+    val time = parseTime(e.time)
+    val day = time?.let { formatDay(it.atZone(zone).toLocalDate(), LocalDate.now(zone)) }
+    val facts = listOfNotNull(
+        if (e.isChange) null else e.host?.let { "Site" to it },
+        if (e.isChange) null else "Why" to blockWhy(e),
+        "Device" to e.deviceLabel(devices),
+        e.user?.let { "Person" to displayName(it) },
+        time?.let { (if (item.count > 1) "Last" else "When") to "$day, ${formatClock(it)}" },
+        if (item.count > 1) "Times" to "${item.count} that day" else null,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(if (e.isChange) Icons.Rounded.Tune else Icons.Rounded.Info, contentDescription = null) },
+        title = { Text(if (e.isChange) "Settings changed" else e.user?.let { "${displayName(it)} · ${e.app}" } ?: e.app) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (e.isChange) {
+                    e.detail?.let { Text(friendlyCategories(it).replaceFirstChar { c -> c.uppercase() }, style = MaterialTheme.typography.bodyLarge) }
+                }
+                facts.forEach { (label, value) ->
+                    Row {
+                        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
+                        Text(value, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("OK") } },
+        dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onSeeAll) { Text("See all") } },
+    )
 }
 
 /** [content], which slides away when swiped left or right and then calls [onClear]. */

@@ -225,6 +225,7 @@ class FltrViewModel(
             val open = appliances.firstOrNull { it.open }
             _pairState.value = when {
                 open != null -> PairState.Found(open)
+                appliances.any { it.expired } -> PairState.Failed(PAIRING_CLOSED, null, false, canSearchAgain = true)
                 appliances.isNotEmpty() -> PairState.Failed(ALREADY_PAIRED, null, false, canSearchAgain = true)
                 else -> PairState.Failed(
                     "Couldn't find an FLTR appliance on this Wi-Fi. Check that it's on and connected to the same " +
@@ -1057,9 +1058,15 @@ class FltrViewModel(
             "Android needs your OK for FLTR to reach devices on your home Wi-Fi. In the phone's Settings, go to " +
                 "Apps, then FLTR, then Permissions, and allow Nearby devices."
         private const val ALREADY_PAIRED =
-            "Your FLTR appliance is already paired with another phone, so this one needs the QR code from " +
-                "“ramekin logs fltr”. If you didn't pair another phone, someone else on your Wi-Fi may have: " +
-                "unpair every app with FLTR's -unpair setting, then search again."
+            "Your FLTR appliance is already paired with another phone, so this one needs its QR code: on that " +
+                "phone, open Settings, then Pair another admin phone. If you didn't pair another phone, someone " +
+                "else on your Wi-Fi may have: reset the appliance, which erases its settings (hold its RST button while " +
+                "you plug it in), then search again."
+
+        private const val PAIRING_CLOSED =
+            "No phone paired with your FLTR appliance in the days after it was set up, so it no longer pairs " +
+                "this way, to keep others on your Wi-Fi from taking it over. To start again, unplug it, hold its " +
+                "RST button while you plug it back in, and let go when its SYS light goes out. Then search again."
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

@@ -22,7 +22,14 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /** An FLTR appliance that answered on the home network, and the pin of the key it presented. */
-data class FoundAppliance(val url: String, val pin: String, val name: String, val open: Boolean) {
+data class FoundAppliance(
+    val url: String,
+    val pin: String,
+    val name: String,
+    val open: Boolean,
+    /** Nobody paired in the days after setup, so it pairs only with the QR code now (FLTR 0.4.2 and later). */
+    val expired: Boolean = false,
+) {
     val displayHost: String
         get() = runCatching {
             val u = URI(url)
@@ -75,7 +82,7 @@ class ApplianceFinder(
                 if (!response.isSuccessful || leaf == null) return@withContext null
                 val info = FltrApi.JSON.decodeFromString(PairInfo.serializer(), response.body.string())
                 if (!info.fltr) return@withContext null
-                FoundAppliance(baseUrl, PinnedTls.spkiPin(leaf.publicKey), info.name, info.open)
+                FoundAppliance(baseUrl, PinnedTls.spkiPin(leaf.publicKey), info.name, info.open, info.expired)
             }
         } catch (e: IOException) {
             null
@@ -117,7 +124,12 @@ class ApplianceFinder(
         }
 
     @Serializable
-    private data class PairInfo(val fltr: Boolean = false, val name: String = "", val open: Boolean = false)
+    private data class PairInfo(
+        val fltr: Boolean = false,
+        val name: String = "",
+        val open: Boolean = false,
+        val expired: Boolean = false,
+    )
 
     @Serializable
     private data class TokenBody(val token: String)

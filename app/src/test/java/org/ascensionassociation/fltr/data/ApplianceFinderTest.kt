@@ -66,6 +66,18 @@ class ApplianceFinderTest {
     }
 
     @Test
+    fun probeRecordsAClosedPairingWindow() = runTest {
+        server.enqueue(json("""{"fltr":true,"name":"fltr-1","open":false,"expired":true}"""))
+        assertEquals(FoundAppliance(url, pin, "fltr-1", open = false, expired = true), finder.probe(url))
+    }
+
+    @Test
+    fun probeTakesAnOlderApplianceAsNotExpired() = runTest {
+        server.enqueue(json("""{"fltr":true,"name":"fltr-1","open":false}"""))
+        assertEquals(FoundAppliance(url, pin, "fltr-1", open = false, expired = false), finder.probe(url))
+    }
+
+    @Test
     fun probeIgnoresOtherServers() = runTest {
         server.enqueue(json("""{"hello":"world"}"""))
         assertNull(finder.probe(url))

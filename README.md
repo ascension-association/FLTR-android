@@ -20,6 +20,7 @@ It uses every endpoint of the FLTR app API v1 (`docs/API.md` upstream).
 ### Pairing and security
 
 - Pair with _Find my FLTR appliance_, which finds a new appliance on the home network and pairs with it, or by scanning the QR code from `ramekin logs fltr` (in-app scanner, no Google Play Services needed), by pasting the `fltr://pair?…` link, or by scanning with the phone's camera app (the app handles `fltr://pair`). Links that come from outside the app ask for confirmation first.
+- _Find my FLTR appliance_ pairs only within 72 hours of the appliance's setup (FLTR 0.4.2 and later). After that it says pairing has closed and how to reset the appliance for a fresh start; an appliance already paired with another phone points to _Pair another admin phone_ on that phone.
 - _Pair another admin phone_ (Settings → Pairing) shows this phone's pairing QR code, for another parent's phone to scan, after the phone's own unlock (fingerprint or PIN). The dialog is kept out of screenshots and the recent apps screen. Every paired phone shares the one token, so removing one phone means unpairing them all (`-unpair` on the appliance).
 - The app checks the pairing by calling `/api/v1/status` before saving it.
 - TLS trusts **only** the paired certificate's public key (SHA-256 SPKI pin) and skips host name

@@ -204,8 +204,8 @@ fun ApplianceScreen(
             state.status?.let { status ->
                 item { ScreenTimeCard(status, state.protocols, onChange = { onLoadProtocols(); choosing = true }) }
             }
-            item { AboutCard() }
             item { DangerZoneCard(onForget = { confirmForget = true }) }
+            item { AboutCard() }
         }
     }
 

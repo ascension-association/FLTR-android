@@ -682,6 +682,7 @@ private fun NotificationsCard() {
         }
         Toggle("Settings, bedtime and adult sites", "When someone changes FLTR's settings, goes online at bedtime, or tries an adult site", prefs.blocks, prefs::turnBlocks)
         Toggle("Online late at night", "When someone without a bedtime is online late at night", prefs.protection, prefs::turnProtection)
+        Toggle("New devices", "When a device joins your home network for the first time", prefs.devices, prefs::turnDevices)
         Text(
             "Everything else, such as other blocks and requests, is in Alerts and Activity.",
             style = MaterialTheme.typography.bodySmall,

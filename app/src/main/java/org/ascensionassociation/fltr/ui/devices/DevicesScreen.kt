@@ -129,7 +129,6 @@ fun DevicesScreen(
     onHideGuide: () -> Unit = {},
 ) {
     var assigning by remember { mutableStateOf<SeenDevice?>(null) }
-    var showOthers by rememberSaveable { mutableStateOf(false) }
     val now = Instant.now()
     // Just connected first (that's the one a parent just switched on), then active, then most recent.
     val devices = state.devices.filterNot { it.router }
@@ -186,6 +185,22 @@ fun DevicesScreen(
                     )
                 }
             }
+            // Not anyone's yet, right below what needs a look: a parent sorts these out first.
+            if (others.isNotEmpty()) {
+                item(key = "h-others") {
+                    Column(Modifier.padding(top = 8.dp, bottom = 2.dp)) {
+                        Text("Not anyone's yet (${others.size})", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "No screen time limits apply. That's fine for printers and grown-ups' devices; tap one to give it to someone.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                items(others, key = { "o" + it.ip + (it.mac ?: "") }) { device ->
+                    DeviceCard(device, state.session(device.session), now, onClick = { assigning = device })
+                }
+            }
             byPerson.forEach { (user, list) ->
                 item(key = "h-" + user.name) {
                     GroupTitle(if (user.shared) "${displayName(user.name)} · shared" else "${displayName(user.name)}'s devices")
@@ -207,32 +222,6 @@ fun DevicesScreen(
                 }
                 items(smartHome, key = { "s" + it.ip + (it.mac ?: "") }) { device ->
                     DeviceCard(device, state.session(device.session), now, onClick = { assigning = device })
-                }
-            }
-            if (others.isNotEmpty()) {
-                item(key = "h-others") {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { showOthers = !showOthers }.padding(top = 8.dp, bottom = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Other household devices (${others.size})", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "Not anyone's, so no screen time limits apply. That's fine for printers and grown-ups' devices.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            if (showOthers) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = if (showOthers) "Hide" else "Show",
-                        )
-                    }
-                }
-                if (showOthers) {
-                    items(others, key = { "o" + it.ip + (it.mac ?: "") }) { device ->
-                        DeviceCard(device, state.session(device.session), now, onClick = { assigning = device })
-                    }
                 }
             }
         }
@@ -757,11 +746,13 @@ private fun AssignSheet(
         )
     }
     if (confirmShared) {
-        var label by rememberSaveable { mutableStateOf(device.title.orEmpty()) }
+        // The name typed in the sheet, if any: it isn't asked for again.
+        val typed = name.trim()
+        var label by rememberSaveable { mutableStateOf(typed.ifEmpty { device.title.orEmpty() }) }
         AlertDialog(
             onDismissRequest = { confirmShared = false },
             icon = { Icon(Icons.Rounded.Tv, contentDescription = null) },
-            title = { Text("Make it a shared device?") },
+            title = { Text(if (typed.isEmpty()) "Make it a shared device?" else "Make $typed a shared device?") },
             text = {
                 Column {
                     Text(
@@ -771,8 +762,10 @@ private fun AssignSheet(
                                 "Copying its address gets no one past that bedtime, and FLTR tells you if something seems to be posing as it.",
                         ).joinToString(" "),
                     )
-                    Spacer(Modifier.height(12.dp))
-                    DeviceNameField(label, onChange = { label = it }, label = "Call it")
+                    if (typed.isEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        DeviceNameField(label, onChange = { label = it }, label = "Call it")
+                    }
                 }
             },
             confirmButton = {

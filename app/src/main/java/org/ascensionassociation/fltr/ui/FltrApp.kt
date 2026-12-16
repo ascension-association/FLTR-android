@@ -231,6 +231,17 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 vm.activityOpened()
             }
         }
+        val openDevices by vm.openDevices.collectAsStateWithLifecycle()
+        LaunchedEffect(openDevices) {
+            if (openDevices) {
+                nav.navigate(Tab.Devices.route) {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+                vm.devicesOpened()
+            }
+        }
         val openUser by vm.openUser.collectAsStateWithLifecycle()
         LaunchedEffect(openUser) {
             openUser?.let { name ->

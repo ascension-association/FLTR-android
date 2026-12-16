@@ -29,6 +29,7 @@ import org.ascensionassociation.fltr.data.FltrApi
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.SeenDevice
+import org.ascensionassociation.fltr.data.description
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.appliance.friendlyCategories
 import org.ascensionassociation.fltr.util.displayName
@@ -38,10 +39,11 @@ import java.time.Instant
  * Tells the parent what happened while the app is closed: a job checks FLTR
  * about every 15 minutes while the phone is on Wi-Fi (FLTR only answers on
  * the home network, and can't push). Only what a parent needs to hear about
- * right away is notified ([pushes]): someone online late at night, and one
+ * right away is notified ([pushes]): someone online late at night, one
  * notification summing up settings changes, going online at bedtime and
- * adult sites. Everything else is in the app's Alerts and Activity.
- * Either kind can be turned off (AlertPrefs).
+ * adult sites, and one for devices new on the home network ([newDevices]).
+ * Everything else is in the app's Alerts and Activity.
+ * Each kind can be turned off (AlertPrefs).
  */
 object ProtectionAlerts {
     private const val JOB_ID = 4269
@@ -51,6 +53,11 @@ object ProtectionAlerts {
 
     /** Extra on the notification's intent: open the Activity tab. */
     const val EXTRA_OPEN_ACTIVITY = "open_activity"
+
+    /** Extra on a new device notification's intent: open the Devices tab. */
+    const val EXTRA_OPEN_DEVICES = "open_devices"
+    private const val DEVICES_CHANNEL = "devices"
+    private const val DEVICES_ID = 4271
 
     /** Extra on a late-night notification's intent: open this person's page. */
     const val EXTRA_OPEN_USER = "open_user"
@@ -206,6 +213,55 @@ object ProtectionAlerts {
     fun needsDevices(all: List<BlockEntry>): Boolean =
         all.any { pushes(it) && (it.user == null || it.isChange) && it.clientName.isNullOrBlank() }
 
+    /**
+     * The devices in [devices] not in [known] (by [deviceKey]), and the keys
+     * to remember: those of every device listed now. The router isn't news.
+     * With [known] null (the first check), nothing is new.
+     */
+    fun newDevices(devices: List<SeenDevice>, known: Set<String>?): Pair<List<SeenDevice>, Set<String>> {
+        val listed = devices.filterNot { it.router }
+        val keys = listed.map(::deviceKey).toSet()
+        if (known == null) return emptyList<SeenDevice>() to keys
+        return listed.filter { deviceKey(it) !in known } to keys
+    }
+
+    /** One notification for devices that joined the home network since the last check. */
+    fun notifyDevices(context: Context, new: List<SeenDevice>) {
+        if (new.isEmpty() || !allowed(context) || !AlertPrefs.get(context).devices) return
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(
+            NotificationChannel(DEVICES_CHANNEL, "New devices", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "When a device joins your home network for the first time"
+            }
+        )
+        val open = PendingIntent.getActivity(
+            context, 2,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_OPEN_DEVICES, true),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val lines = new.map(::deviceLine)
+        val n = NotificationCompat.Builder(context, DEVICES_CHANNEL)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(if (new.size == 1) "New device: ${lines[0]}" else "${new.size} new devices")
+            .setContentText(if (new.size == 1) "Joined your home network. Tap to say whose it is." else lines.joinToString(", "))
+            .setStyle(NotificationCompat.InboxStyle().also { s -> lines.take(6).forEach { s.addLine(it) } })
+            .setNumber(new.size)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(DEVICES_ID, n)
+        } catch (_: SecurityException) {
+            // permission withdrawn meanwhile
+        }
+    }
+
+    /** Its name or what it seems to be, else its address. */
+    private fun deviceLine(d: SeenDevice): String =
+        d.title ?: d.description.ifEmpty { null }?.let { "$it (${d.ip})" } ?: d.ip
+
     /** Who did it: the person, else the device's name, else its IPv4 address, else its IPv6 one. */
     private fun blockLine(e: BlockEntry, devices: List<SeenDevice>): String {
         val who = e.user?.let(::displayName) ?: e.deviceLabel(devices)
@@ -268,6 +324,11 @@ class ProtectionCheckService : JobService() {
                         ProtectionAlerts.notifyBlocks(app, new, devices)
                     }
                 }
+                if (prefs.devices) {
+                    val (new, keys) = ProtectionAlerts.newDevices(api.devices(), prefs.knownDevices)
+                    ProtectionAlerts.notifyDevices(app, new)
+                    prefs.knownDevices = keys
+                }
             } catch (_: ApiException) {
                 // Not home, or the appliance is down: try again next time.
             } finally {
@@ -282,3 +343,6 @@ class ProtectionCheckService : JobService() {
         return true
     }
 }
+
+/** How the new device check tells devices apart: MAC address, else IP address. */
+fun deviceKey(d: SeenDevice): String = d.mac?.lowercase() ?: d.ip

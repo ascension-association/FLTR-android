@@ -157,6 +157,14 @@ class FltrViewModel(
 
     fun activityOpened() { _openActivity.value = false }
 
+    private val _openDevices = MutableStateFlow(false)
+    /** A new device notification asked to show the Devices tab; FltrApp goes there, then calls [devicesOpened]. */
+    val openDevices: StateFlow<Boolean> = _openDevices.asStateFlow()
+
+    fun showDevices() { _openDevices.value = true }
+
+    fun devicesOpened() { _openDevices.value = false }
+
     private val _openUser = MutableStateFlow<String?>(null)
     /** A notification asked to show a person's page; FltrApp goes there, then calls [userOpened]. */
     val openUser: StateFlow<String?> = _openUser.asStateFlow()
@@ -762,7 +770,8 @@ class FltrViewModel(
             return@launchCall
         }
         api.setBedtime(name, Bedtime.DEFAULT)
-        if (device.name.isNullOrBlank() && label.isNotBlank()) api.setName("mac", mac, label.trim())
+        // The name typed for it, or its old title when it had none: saved as the device's name too.
+        if (label.isNotBlank() && label.trim() != device.name.orEmpty()) api.setName("mac", mac, label.trim())
         reloadUsers(api)
         refreshDevicesNow(api)
         _messages.send("${displayName(name)} is a shared device, offline 10:30 PM to 4:30 AM")

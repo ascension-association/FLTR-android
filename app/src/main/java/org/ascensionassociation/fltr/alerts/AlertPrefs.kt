@@ -8,8 +8,8 @@ import androidx.core.content.edit
 import java.time.Instant
 
 /**
- * Which notifications the parent wants, and how far the block notifications
- * have got. Both kinds are on until the parent turns them off on the Settings tab.
+ * Which notifications the parent wants, and how far the block and new device
+ * notifications have got. Each kind is on until the parent turns them off on the Settings tab.
  */
 class AlertPrefs private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
@@ -28,6 +28,27 @@ class AlertPrefs private constructor(context: Context) {
         // Turning it back on starts from now, not with everything missed meanwhile.
         if (on) prefs.edit { remove(KEY_BLOCKS_SINCE) }
     }
+
+    /** Notify when a device joins the home network for the first time. */
+    var devices by mutableStateOf(prefs.getBoolean(KEY_DEVICES, true))
+        private set
+
+    fun turnDevices(on: Boolean) {
+        devices = on
+        prefs.edit { putBoolean(KEY_DEVICES, on) }
+        // Turning it back on starts from the devices there now, not every one that came meanwhile.
+        if (on) knownDevices = null
+    }
+
+    /**
+     * The devices already notified or there before (see [deviceKey]); null
+     * until the first check, which takes the list as it is without a notification.
+     */
+    var knownDevices: Set<String>?
+        get() = prefs.getString(KEY_KNOWN_DEVICES, null)?.split('\n')?.filter { it.isNotEmpty() }?.toSet()
+        set(value) = prefs.edit {
+            if (value == null) remove(KEY_KNOWN_DEVICES) else putString(KEY_KNOWN_DEVICES, value.joinToString("\n"))
+        }
 
     fun turnProtection(on: Boolean) {
         protection = on
@@ -54,6 +75,7 @@ class AlertPrefs private constructor(context: Context) {
         val now = Instant.now()
         alertsSeenAt = now
         prefs.edit { putString(KEY_ALERTS_SEEN, now.toString()) }
+        knownDevices = null // another appliance's devices, or a reset one's: none of them is news
     }
 
     /** Nothing older than this shows on the Family tab's alerts: the parent cleared what was there. */
@@ -96,6 +118,8 @@ class AlertPrefs private constructor(context: Context) {
     companion object {
         private const val KEY_BLOCKS = "blocks"
         private const val KEY_PROTECTION = "protection"
+        private const val KEY_DEVICES = "devices"
+        private const val KEY_KNOWN_DEVICES = "known_devices"
         private const val KEY_BLOCKS_SINCE = "blocks_since"
         private const val KEY_ALERTS_SEEN = "alerts_seen"
         private const val KEY_HOME_CLEARED_BEFORE = "home_cleared_before"

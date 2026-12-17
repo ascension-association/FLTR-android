@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.TouchApp
@@ -72,15 +73,21 @@ fun ActivityScreen(
     onOpenUser: (String) -> Unit = {},
     /** Allows a site on one device only, by its MAC address (FLTR 0.3.12 and later). */
     onAllowOnDevice: (mac: String, what: String, domain: String) -> Unit = { _, _, _ -> },
+    /** Opens the Metrics tab, for the sites people looked up rather than those blocked. */
+    onOpenMetrics: () -> Unit = {},
 ) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var kind by rememberSaveable { mutableStateOf<String?>(null) }
     var allowing by remember { mutableStateOf<BlockEntry?>(null) }
     var eventDetails by remember { mutableStateOf<ProtectionEvent?>(null) }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val shown = state.blocks.filter { filter == null || it.user == filter }
     // Protection events aren't anyone's, so they show only for everyone.
-    val feed = alertFeed(shown, if (filter == null) state.status?.events.orEmpty() else emptyList())
+    val everyKind = alertFeed(shown, if (filter == null) state.status?.events.orEmpty() else emptyList())
+    // The kinds there are, most first, to narrow the list to one.
+    val kinds = everyKind.groupingBy(::alertKind).eachCount().entries.sortedByDescending { it.value }.map { it.key }
+    val feed = if (kind == null || kind !in kinds) everyKind else everyKind.filter { alertKind(it) == kind }
     val byDay = feed.groupBy { it.time?.atZone(zone)?.toLocalDate() ?: today }
 
     PullToRefreshBox(
@@ -108,6 +115,23 @@ fun ActivityScreen(
                             )
                         }
                     }
+                }
+            }
+            if (kinds.size > 1) {
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item { FilterChip(selected = kind == null || kind !in kinds, onClick = { kind = null }, label = { Text("All kinds") }) }
+                        items(kinds, key = { it }) { k ->
+                            FilterChip(selected = kind == k, onClick = { kind = if (kind == k) null else k }, label = { Text(k) })
+                        }
+                    }
+                }
+            }
+            item {
+                TextButton(onClick = onOpenMetrics, shape = MaterialTheme.shapes.small) {
+                    Icon(Icons.Rounded.Insights, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text("See the most looked-up sites in Metrics")
                 }
             }
             if (feed.isEmpty()) {

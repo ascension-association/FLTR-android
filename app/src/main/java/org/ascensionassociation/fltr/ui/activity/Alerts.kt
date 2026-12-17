@@ -107,6 +107,25 @@ fun alertFeed(blocks: List<BlockEntry>, events: List<ProtectionEvent>, zone: Zon
 }
 
 /**
+ * What kind of alert [item] is, for filtering the Blocked tab: a block
+ * list's category (such as "Adult content"), screen time, blocked apps,
+ * allowed sites, settings changes, or FLTR's own alerts.
+ */
+fun alertKind(item: AlertItem): String = when (item) {
+    is AlertItem.Event -> "FLTR alerts"
+    is AlertItem.Bedtime -> "Screen time"
+    is AlertItem.Block -> with(item.entry) {
+        when {
+            isChange -> "Settings changes"
+            reason == BlockEntry.REASON_BLOCKLIST -> category?.takeIf { it.isNotBlank() } ?: "Blocked sites"
+            reason == BlockEntry.REASON_ALLOWED -> "Allowed sites"
+            reason == BlockEntry.REASON_ALLOWANCE || reason == BlockEntry.REASON_PAUSED || reason == BlockEntry.REASON_BEDTIME -> "Screen time"
+            else -> "Blocked apps"
+        }
+    }
+}
+
+/**
  * What makes blocks alike for [alertFeed] and the blocks notification, or
  * null for one that stands alone (a settings change): the same day, why,
  * whose, device (by MAC, else IPv4 address, so its IPv4 and IPv6 lookups

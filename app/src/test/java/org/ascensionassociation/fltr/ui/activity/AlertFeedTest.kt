@@ -65,4 +65,18 @@ class AlertFeedTest {
         assertNull(action(night(null))) // an older appliance doesn't say who
         assertNull(action(ProtectionEvent(id = 2, kind = ProtectionEvent.KIND_OFFLINE, user = "ben")))
     }
+
+    @Test
+    fun alertKinds() {
+        fun block(reason: String, category: String? = null) =
+            AlertItem.Block(BlockEntry(time = "2026-12-16T20:00:00Z", reason = reason, category = category), 0)
+        assertEquals("Adult content", alertKind(block(BlockEntry.REASON_BLOCKLIST, "Adult content")))
+        assertEquals("Blocked sites", alertKind(block(BlockEntry.REASON_BLOCKLIST)))
+        assertEquals("Screen time", alertKind(block(BlockEntry.REASON_ALLOWANCE)))
+        assertEquals("Screen time", alertKind(block(BlockEntry.REASON_BEDTIME)))
+        assertEquals("Settings changes", alertKind(block(BlockEntry.REASON_CHANGE)))
+        assertEquals("Allowed sites", alertKind(block(BlockEntry.REASON_ALLOWED)))
+        assertEquals("Blocked apps", alertKind(block(BlockEntry.REASON_RULE)))
+        assertEquals("FLTR alerts", alertKind(AlertItem.Event(ProtectionEvent(id = 1, kind = ProtectionEvent.KIND_OFFLINE))))
+    }
 }

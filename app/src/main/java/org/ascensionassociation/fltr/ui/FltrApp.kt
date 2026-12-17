@@ -12,7 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,8 +79,9 @@ import org.ascensionassociation.fltr.ui.family.ProtectionBadge
 private enum class Tab(val route: String, val label: String, val title: String, val icon: ImageVector) {
     Family("family", "Family", "Family", Icons.Rounded.FamilyRestroom),
     Devices("devices", "Devices", "Devices", Icons.Rounded.Devices),
-    Activity("activity", "Activity", "Activity", Icons.Rounded.History),
+    // Metrics in the middle; the Activity route keeps its name, shown as Blocked.
     Metrics("metrics", "Metrics", "Metrics", Icons.Rounded.Insights),
+    Activity("activity", "Blocked", "Blocked", Icons.Rounded.Block),
     Appliance("appliance", "Settings", "Settings", Icons.Rounded.Settings),
 }
 
@@ -353,6 +354,13 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onAllowSite = { vm.allowSite(it) },
                     onOpenUser = { nav.navigate("user/$it") },
                     onAllowOnDevice = { mac, what, domain -> vm.allowOnDevice(mac, what, domain, true) },
+                    onOpenMetrics = {
+                        nav.navigate(Tab.Metrics.route) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                 )
             }
             composable(Tab.Metrics.route) {

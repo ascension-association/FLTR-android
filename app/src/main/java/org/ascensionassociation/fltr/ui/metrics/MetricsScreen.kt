@@ -131,7 +131,6 @@ fun MetricsScreen(
                     }
                 }
             }
-            item { UsageCard(usage, buckets.map { it.second }, state.period) }
             item { TimeCard(usage, state.period) }
             if (usage?.any { it.lookups.isNotEmpty() } == true) {
                 item { LookupsCard(usage, state.period) }
@@ -139,6 +138,8 @@ fun MetricsScreen(
             state.metrics?.blockedDomains?.let { domains ->
                 item { BlockedCard(domains, state.metrics.blockedDomainsTotal) }
             }
+            // Internet use right above the speed test: both about the connection.
+            item { UsageCard(usage, buckets.map { it.second }, state.period) }
             item { SpeedTestCard(state.metrics?.speedTest, state.testing, onSpeedTest) }
         }
     }

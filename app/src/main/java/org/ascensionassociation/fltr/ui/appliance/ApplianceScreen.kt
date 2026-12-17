@@ -722,7 +722,7 @@ private fun NotificationsCard() {
         Toggle("Online late at night", "When someone without a bedtime is online late at night", prefs.protection, prefs::turnProtection)
         Toggle("New devices", "When a device joins your home network for the first time", prefs.devices, prefs::turnDevices)
         Text(
-            "Everything else, such as other blocks and requests, is in Alerts and Activity.",
+            "Everything else, such as other blocks and requests, is in Alerts and the Blocked tab.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp),

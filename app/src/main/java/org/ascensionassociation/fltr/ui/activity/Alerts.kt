@@ -424,9 +424,12 @@ fun AlertDetailsDialog(
         if (e.isChange) null else "Why" to blockWhy(e),
         "Device" to e.deviceLabel(devices),
         e.user?.let { "Person" to displayName(it) },
-        time?.let { (if (item.count > 1) "Last" else "When") to "$day, ${formatClock(it)}" },
-        // Every try that day, to see what times of day it happens.
-        if (item.count > 1) "Tries" to "${item.count} that day: " + item.times.asReversed().joinToString(", ") { formatClock(it) } else null,
+        // Each try that day, newest first, to see what times of day it happens. Each day is
+        // its own alert, so the day is said only when it isn't today.
+        item.times.ifEmpty { listOfNotNull(time) }.takeIf { it.isNotEmpty() }?.let { times ->
+            (if (e.isChange) "When" else "Attempts") to (if (time != null && time.atZone(zone).toLocalDate() != LocalDate.now(zone)) "$day\n" else "") +
+                times.joinToString("\n") { formatClock(it) }
+        },
     )
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -35,7 +35,7 @@ import org.ascensionassociation.fltr.ui.activity.sameBlock
 import org.ascensionassociation.fltr.ui.appliance.friendlyCategories
 import org.ascensionassociation.fltr.util.displayName
 import java.time.Instant
-import java.time.LocalDate
+import java.time.Duration
 import java.time.ZoneId
 
 /**
@@ -169,24 +169,41 @@ object ProtectionAlerts {
     }
 
     /**
-     * The [pushes] entries in [all] not yet notified, by [sameBlock] key in
-     * [notified]: one per alike block (a device's IPv4 and IPv6 lookups, a
-     * retry). Returns them, and the keys to remember: today's only, so the
-     * list stays short.
+     * The [pushes] entries in [all] to notify: not those within [REPEAT] of
+     * the last one notified alike ([sameBlock]), which are the same try (a
+     * device's IPv4 and IPv6 lookups, a browser retrying), but a try again
+     * later is. [notified] holds "key\ttime" of the last notified of each;
+     * returns the entries, and what to remember (the last day's only, so
+     * it stays short).
      */
-    fun newBlocks(all: List<BlockEntry>, notified: Set<String>, zone: ZoneId = ZoneId.systemDefault()): Pair<List<BlockEntry>, Set<String>> {
-        val today = LocalDate.now(zone).toString()
-        val keys = notified.filterTo(mutableSetOf()) { it.startsWith(today) }
+    fun newBlocks(
+        all: List<BlockEntry>,
+        notified: Set<String>,
+        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = Instant.now(),
+    ): Pair<List<BlockEntry>, Set<String>> {
+        val last = notified.mapNotNull { line ->
+            val (k, t) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null
+            runCatching { k to Instant.parse(t) }.getOrNull()
+        }.toMap().toMutableMap()
         val out = all.filter(::pushes).filter { e ->
             val k = sameBlock(e, zone) ?: return@filter true
-            keys.add(k)
+            val t = parseTime(e.time) ?: return@filter true
+            val prev = last[k]
+            if (prev != null && Duration.between(prev, t).abs() < REPEAT) return@filter false
+            last[k] = t
+            true
         }
-        return out to keys
+        val keep = last.filterValues { Duration.between(it, now) < Duration.ofDays(1) }
+        return out to keep.map { (k, t) -> "$k\t$t" }.toSet()
     }
+
+    /** Alike blocks this close together are one try: one notification. */
+    private val REPEAT: Duration = Duration.ofMinutes(10)
 
     /**
      * One notification summing up the new [pushes] entries in [all], oldest
-     * first, each alike block once (see [newBlocks]). [devices] name the
+     * first, each try once (see [newBlocks]). [devices] name the
      * devices that aren't anyone's (see [needsDevices]).
      */
     fun notifyBlocks(context: Context, all: List<BlockEntry>, devices: List<SeenDevice> = emptyList()) {

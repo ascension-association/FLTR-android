@@ -79,4 +79,12 @@ class AlertFeedTest {
         assertEquals("Blocked apps", alertKind(block(BlockEntry.REASON_RULE)))
         assertEquals("FLTR alerts", alertKind(AlertItem.Event(ProtectionEvent(id = 1, kind = ProtectionEvent.KIND_OFFLINE))))
     }
+
+    @Test
+    fun triesAreBlocksAMinuteApart() {
+        fun t(s: String) = java.time.Instant.parse("2026-12-16T$s:00Z")
+        // 20:00 over IPv4 and IPv6 is one try; then 20:30 and 21:15.
+        val tries = attempts(listOf(t("20:30"), t("20:00"), java.time.Instant.parse("2026-12-16T20:00:20Z"), t("21:15")))
+        assertEquals(listOf(t("21:15"), t("20:30"), java.time.Instant.parse("2026-12-16T20:00:20Z")), tries)
+    }
 }

@@ -1,6 +1,8 @@
 package org.ascensionassociation.fltr.ui.activity
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,8 +66,13 @@ sealed interface AlertItem {
     /** Names this alert across refreshes, unlike [key], for remembering it was cleared. */
     val stableKey: String
 
-    /** A block, the newest of [count] alike that day (see [alertFeed]). */
-    data class Block(val entry: BlockEntry, val index: Int, val count: Int = 1) : AlertItem {
+    /**
+     * A block, the newest of those alike that day (see [alertFeed]), with
+     * [times], newest first: when each try was ([attempts]).
+     */
+    data class Block(val entry: BlockEntry, val index: Int, val times: List<Instant> = listOfNotNull(parseTime(entry.time))) : AlertItem {
+        /** How many tries. */
+        val count: Int get() = times.size.coerceAtLeast(1)
         override val time get() = parseTime(entry.time)
         override val key get() = "b$index-${entry.time}"
         override val stableKey get() = with(entry) { "b$time|$reason|$client|$clientPort|$server|$serverPort|$host|$detail".hashCode().toString() }
@@ -100,7 +107,7 @@ fun alertFeed(blocks: List<BlockEntry>, events: List<ProtectionEvent>, zone: Zon
         .values.map { AlertItem.Bedtime(it.sortedByDescending { b -> parseTime(b.time) }) }
     val rolled = others.groupBy { (i, b) -> sameBlock(b, zone) ?: "#$i" }.values.map { alike ->
         val newest = alike.maxBy { (_, b) -> parseTime(b.time) ?: Instant.EPOCH }
-        AlertItem.Block(newest.value, newest.index, alike.size)
+        AlertItem.Block(newest.value, newest.index, attempts(alike.mapNotNull { (_, b) -> parseTime(b.time) }))
     }
     return (rolled + nights + events.map { AlertItem.Event(it) })
         .sortedByDescending { it.time ?: Instant.EPOCH }
@@ -136,6 +143,18 @@ fun sameBlock(b: BlockEntry, zone: ZoneId): String? {
     val day = parseTime(b.time)?.atZone(zone)?.toLocalDate() ?: return null
     val device = b.mac?.lowercase() ?: b.clientV4 ?: b.client
     return listOf(day, b.reason, b.user, device, b.host, b.classification, b.list, b.routine).joinToString("|")
+}
+
+/**
+ * [times] as tries, newest first: blocks within a minute of each other are
+ * one try (a device looks a site up over IPv4 and IPv6 at once).
+ */
+fun attempts(times: List<Instant>): List<Instant> {
+    val out = mutableListOf<Instant>()
+    for (t in times.sortedDescending()) {
+        if (out.isEmpty() || java.time.Duration.between(t, out.last()) >= java.time.Duration.ofMinutes(1)) out.add(t)
+    }
+    return out
 }
 
 /** The night [t] falls in, named by its evening: before noon counts as the night before. */
@@ -406,7 +425,8 @@ fun AlertDetailsDialog(
         "Device" to e.deviceLabel(devices),
         e.user?.let { "Person" to displayName(it) },
         time?.let { (if (item.count > 1) "Last" else "When") to "$day, ${formatClock(it)}" },
-        if (item.count > 1) "Times" to "${item.count} that day" else null,
+        // Every try that day, to see what times of day it happens.
+        if (item.count > 1) "Tries" to "${item.count} that day: " + item.times.asReversed().joinToString(", ") { formatClock(it) } else null,
     )
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -419,7 +439,8 @@ fun AlertDetailsDialog(
         },
         title = { Text(if (e.isChange) "Settings changed" else e.user?.let { "${displayName(it)} · ${e.app}" } ?: e.app) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Scrolls when a site was tried many times that day.
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (e.isChange) {
                     e.detail?.let { Text(friendlyCategories(it).replaceFirstChar { c -> c.uppercase() }, style = MaterialTheme.typography.bodyLarge) }
                 }

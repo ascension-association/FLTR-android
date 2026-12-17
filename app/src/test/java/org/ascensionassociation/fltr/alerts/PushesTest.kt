@@ -62,23 +62,27 @@ class PushesTest {
     }
 
     @Test
-    fun alikeBlocksNotifyOnceADay() {
+    fun aTryNotifiesOnceAndATryLaterAgain() {
         val zone = java.time.ZoneOffset.UTC
-        val now = java.time.Instant.now().toString()
-        fun adult(client: String, v4: String? = null) = BlockEntry(
-            time = now, reason = BlockEntry.REASON_BLOCKLIST, category = "Adult content",
+        val t0 = java.time.Instant.parse("2026-12-16T20:00:00Z")
+        fun adult(at: java.time.Instant, client: String = "192.168.1.20", v4: String? = null) = BlockEntry(
+            time = at.toString(), reason = BlockEntry.REASON_BLOCKLIST, category = "Adult content",
             host = "exampleadultsite.com", client = client, clientV4 = v4, user = "jill",
         )
-        // One visit: looked up over IPv4 and over IPv6.
-        val visit = listOf(adult("192.168.1.20"), adult("fd00::20", v4 = "192.168.1.20"))
-        val (first, keys) = ProtectionAlerts.newBlocks(visit, emptySet(), zone)
+        // One try: looked up over IPv4 and over IPv6.
+        val (first, keys) = ProtectionAlerts.newBlocks(
+            listOf(adult(t0), adult(t0.plusSeconds(1), "fd00::20", v4 = "192.168.1.20")), emptySet(), zone, t0,
+        )
         assertEquals(1, first.size)
-        // The browser tries again by the next check: already notified.
-        val (again, _) = ProtectionAlerts.newBlocks(listOf(adult("192.168.1.20")), keys, zone)
-        assertEquals(0, again.size)
-        // Another device is news; yesterday's keys are dropped.
-        val (other, kept) = ProtectionAlerts.newBlocks(listOf(adult("192.168.1.30")), keys + "2001-01-01|x", zone)
+        // The browser retrying a few minutes on: the same try.
+        val (retry, keys2) = ProtectionAlerts.newBlocks(listOf(adult(t0.plusSeconds(300))), keys, zone, t0)
+        assertEquals(0, retry.size)
+        // Tried again half an hour later: notified again.
+        val (again, keys3) = ProtectionAlerts.newBlocks(listOf(adult(t0.plusSeconds(1800))), keys2, zone, t0)
+        assertEquals(1, again.size)
+        // Another device is news; what's over a day old is forgotten.
+        val (other, kept) = ProtectionAlerts.newBlocks(listOf(adult(t0, "192.168.1.30")), keys3 + "old\t2026-12-01T00:00:00Z", zone, t0)
         assertEquals(1, other.size)
-        assertEquals(false, kept.any { it.startsWith("2001-01-01") })
+        assertEquals(false, kept.any { it.startsWith("old") })
     }
 }

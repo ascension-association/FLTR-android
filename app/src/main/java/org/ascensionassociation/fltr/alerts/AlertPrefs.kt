@@ -110,9 +110,10 @@ class AlertPrefs private constructor(context: Context) {
         set(value) = prefs.edit { if (value == null) remove(KEY_BLOCKS_SINCE) else putString(KEY_BLOCKS_SINCE, value.toString()) }
 
     /**
-     * The blocks notified (by [org.ascensionassociation.fltr.ui.activity.sameBlock]),
-     * so the same one isn't notified again that day: a device's lookups over
-     * IPv4 and IPv6, or a retry, are separate blocks.
+     * The last time each block was notified, as "key\ttime" (key by
+     * [org.ascensionassociation.fltr.ui.activity.sameBlock]), so the same try
+     * isn't notified twice: a device's lookups over IPv4 and IPv6, or a
+     * retry, are separate blocks.
      */
     var notifiedBlocks: Set<String>
         get() = prefs.getStringSet(KEY_NOTIFIED_BLOCKS, null)?.toSet() ?: emptySet()

@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.FltrUser
@@ -418,17 +420,16 @@ fun AlertDetailsDialog(
     val e = item.entry
     val zone = ZoneId.systemDefault()
     val time = parseTime(e.time)
-    val day = time?.let { formatDay(it.atZone(zone).toLocalDate(), LocalDate.now(zone)) }
     val facts = listOfNotNull(
         if (e.isChange) null else e.host?.let { "Site" to it },
         if (e.isChange) null else "Why" to blockWhy(e),
         "Device" to e.deviceLabel(devices),
         e.user?.let { "Person" to displayName(it) },
-        // Each try that day, oldest first, to see what times of day it happens. Each day is
-        // its own alert, so the day is said only when it isn't today.
+        // The full date, so a screenshot says when; each day is its own alert.
+        time?.let { "Date" to it.atZone(zone).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) },
+        // Each try that day, oldest first, to see what times of day it happens.
         item.times.ifEmpty { listOfNotNull(time) }.takeIf { it.isNotEmpty() }?.let { times ->
-            (if (e.isChange) "When" else "Attempts") to (if (time != null && time.atZone(zone).toLocalDate() != LocalDate.now(zone)) "$day\n" else "") +
-                times.asReversed().joinToString("\n") { formatClock(it) }
+            (if (e.isChange) "When" else "Attempts") to times.asReversed().joinToString("\n") { formatClock(it) }
         },
     )
     AlertDialog(

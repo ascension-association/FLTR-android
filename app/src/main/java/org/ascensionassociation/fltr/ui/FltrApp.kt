@@ -354,13 +354,6 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onAllowSite = { vm.allowSite(it) },
                     onOpenUser = { nav.navigate("user/$it") },
                     onAllowOnDevice = { mac, what, domain -> vm.allowOnDevice(mac, what, domain, true) },
-                    onOpenMetrics = {
-                        nav.navigate(Tab.Metrics.route) {
-                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
                 )
             }
             composable(Tab.Metrics.route) {

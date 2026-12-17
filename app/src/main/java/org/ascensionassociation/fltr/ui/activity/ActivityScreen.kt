@@ -1,5 +1,18 @@
 package org.ascensionassociation.fltr.ui.activity
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.rounded.FilterAlt
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,14 +24,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.TouchApp
@@ -26,7 +36,6 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -73,8 +82,6 @@ fun ActivityScreen(
     onOpenUser: (String) -> Unit = {},
     /** Allows a site on one device only, by its MAC address (FLTR 0.3.12 and later). */
     onAllowOnDevice: (mac: String, what: String, domain: String) -> Unit = { _, _, _ -> },
-    /** Opens the Metrics tab, for the sites people looked up rather than those blocked. */
-    onOpenMetrics: () -> Unit = {},
 ) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
@@ -103,35 +110,16 @@ fun ActivityScreen(
             state.problem?.let { problem ->
                 item { ProblemBanner(problem, onRetry = onRefresh, onPairAgain = onPairAgain) }
             }
-            if (state.users.isNotEmpty()) {
+            if (state.users.isNotEmpty() || kinds.size > 1) {
                 item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Everyone") }) }
-                        items(state.users, key = { it.name }) { u ->
-                            FilterChip(
-                                selected = filter == u.name,
-                                onClick = { filter = if (filter == u.name) null else u.name },
-                                label = { Text(displayName(u.name)) },
-                            )
-                        }
-                    }
-                }
-            }
-            if (kinds.size > 1) {
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { FilterChip(selected = kind == null || kind !in kinds, onClick = { kind = null }, label = { Text("All kinds") }) }
-                        items(kinds, key = { it }) { k ->
-                            FilterChip(selected = kind == k, onClick = { kind = if (kind == k) null else k }, label = { Text(k) })
-                        }
-                    }
-                }
-            }
-            item {
-                TextButton(onClick = onOpenMetrics, shape = MaterialTheme.shapes.small) {
-                    Icon(Icons.Rounded.Insights, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text("See the most looked-up sites in Metrics")
+                    FilterCard(
+                        people = listOf(null to "Everyone") + state.users.map { it.name to displayName(it.name) },
+                        person = filter,
+                        onPerson = { filter = it },
+                        kinds = listOf(null to "All") + kinds.map { it to it },
+                        kind = kind?.takeIf { it in kinds },
+                        onKind = { kind = it },
+                    )
                 }
             }
             if (feed.isEmpty()) {
@@ -351,3 +339,69 @@ fun BlockRow(
         }
     }
 }
+
+/**
+ * The Blocked tab's filters, styled like a Settings section: whose blocks
+ * ([people], null for everyone) and what type ([kinds], null for all), each
+ * a dropdown.
+ */
+@Composable
+private fun FilterCard(
+    people: List<Pair<String?, String>>,
+    person: String?,
+    onPerson: (String?) -> Unit,
+    kinds: List<Pair<String?, String>>,
+    kind: String?,
+    onKind: (String?) -> Unit,
+) {
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.FilterAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("Filter", style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(12.dp))
+        // Side by side when both fit, else one above the other (a narrow screen, large text).
+        val minWidth = 150.dp * LocalDensity.current.fontScale
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (people.size > 1) Dropdown("Person", people, person, onPerson, Modifier.weight(1f).widthIn(min = minWidth))
+            Dropdown("Type", kinds, kind, onKind, Modifier.weight(1f).widthIn(min = minWidth))
+        }
+    }
+}
+
+/** A labelled dropdown of [options] (value to label), showing [selected]'s label. */
+@Composable
+private fun Dropdown(label: String, options: List<Pair<String?, String>>, selected: String?, onSelect: (String?) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Box {
+            OutlinedButton(
+                onClick = { open = true },
+                shape = MaterialTheme.shapes.small,
+                contentPadding = PaddingValues(start = 12.dp, end = 4.dp),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$label: ${options.firstOrNull { it.first == selected }?.second}" },
+            ) {
+                Text(
+                    options.firstOrNull { it.first == selected }?.second ?: options.first().second,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                options.forEach { (value, text) ->
+                    DropdownMenuItem(
+                        text = { Text(text) },
+                        onClick = { open = false; onSelect(value) },
+                        leadingIcon = if (value == selected) ({ Icon(Icons.Rounded.Check, contentDescription = null) }) else null,
+                    )
+                }
+            }
+        }
+    }
+}
+

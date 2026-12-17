@@ -157,6 +157,14 @@ class FltrViewModel(
 
     fun activityOpened() { _openActivity.value = false }
 
+    private val _openBlock = MutableStateFlow<BlockEntry?>(null)
+    /** A notification asked to show this block's details; FltrApp shows them on the Family tab, then calls [blockOpened]. */
+    val openBlock: StateFlow<BlockEntry?> = _openBlock.asStateFlow()
+
+    fun showBlock(entry: BlockEntry) { _openBlock.value = entry }
+
+    fun blockOpened() { _openBlock.value = null }
+
     private val _openDevices = MutableStateFlow(false)
     /** A new device notification asked to show the Devices tab; FltrApp goes there, then calls [devicesOpened]. */
     val openDevices: StateFlow<Boolean> = _openDevices.asStateFlow()

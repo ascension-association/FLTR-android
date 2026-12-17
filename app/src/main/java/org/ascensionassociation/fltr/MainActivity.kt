@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
+import org.ascensionassociation.fltr.data.BlockEntry
+import org.ascensionassociation.fltr.data.FltrApi
 import org.ascensionassociation.fltr.data.Pairing
 import org.ascensionassociation.fltr.ui.FltrApp
 import org.ascensionassociation.fltr.ui.FltrViewModel
@@ -118,9 +120,15 @@ class MainActivity : FragmentActivity() {
         handleOpenActivity(intent)
     }
 
-    /** A block notification opens the Activity tab; a new device one, Devices; a late-night one, the person's page. */
+    /**
+     * A one-block notification opens its details; one for several blocks, the
+     * Activity tab; a new device one, Devices; a late-night one, the person's page.
+     */
     private fun handleOpenActivity(intent: Intent?) {
         if (intent?.getBooleanExtra(ProtectionAlerts.EXTRA_OPEN_ACTIVITY, false) == true) vm.showActivity()
+        intent?.getStringExtra(ProtectionAlerts.EXTRA_OPEN_BLOCK)?.let { json ->
+            runCatching { FltrApi.JSON.decodeFromString(BlockEntry.serializer(), json) }.getOrNull()?.let(vm::showBlock)
+        }
         if (intent?.getBooleanExtra(ProtectionAlerts.EXTRA_OPEN_DEVICES, false) == true) vm.showDevices()
         intent?.getStringExtra(ProtectionAlerts.EXTRA_OPEN_USER)?.let(vm::showUser)
     }

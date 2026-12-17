@@ -58,6 +58,9 @@ object ProtectionAlerts {
     /** Extra on the notification's intent: open the Activity tab. */
     const val EXTRA_OPEN_ACTIVITY = "open_activity"
 
+    /** Extra on a one-block notification's intent: that block (JSON), to show its details. */
+    const val EXTRA_OPEN_BLOCK = "open_block"
+
     /** Extra on a new device notification's intent: open the Devices tab. */
     const val EXTRA_OPEN_DEVICES = "open_devices"
     private const val DEVICES_CHANNEL = "devices"
@@ -198,13 +201,14 @@ object ProtectionAlerts {
                 description = "When someone changes FLTR's settings, goes online at bedtime, or tries an adult site"
             }
         )
-        val open = PendingIntent.getActivity(
-            context, 1,
-            Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(EXTRA_OPEN_ACTIVITY, true),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        // One block opens its details, as tapping it in the app does; several, the Activity tab.
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (entries.size == 1) {
+            intent.putExtra(EXTRA_OPEN_BLOCK, FltrApi.JSON.encodeToString(BlockEntry.serializer(), entries[0]))
+        } else {
+            intent.putExtra(EXTRA_OPEN_ACTIVITY, true)
+        }
+        val open = PendingIntent.getActivity(context, 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val lines = entries.asReversed().map { blockLine(it, devices) }
         val changes = entries.count { it.isChange }
         val title = when {

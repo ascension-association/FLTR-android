@@ -55,7 +55,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import org.ascensionassociation.fltr.FltrApplication
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
+import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.DeviceBody
+import org.ascensionassociation.fltr.ui.activity.AlertDetailsDialog
+import org.ascensionassociation.fltr.ui.activity.AlertItem
 import org.ascensionassociation.fltr.data.LOCAL_NETWORK_PERMISSION
 import org.ascensionassociation.fltr.data.needsLocalNetworkPermission
 import org.ascensionassociation.fltr.ui.activity.ActivityScreen
@@ -230,6 +233,36 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 }
                 vm.activityOpened()
             }
+        }
+        // From a one-block notification: its details over the Family tab, as tapping it there shows.
+        val appContext = LocalContext.current
+        var blockDetails by remember { mutableStateOf<BlockEntry?>(null) }
+        val openBlock by vm.openBlock.collectAsStateWithLifecycle()
+        LaunchedEffect(openBlock) {
+            openBlock?.let { entry ->
+                nav.navigate(Tab.Family.route) {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+                blockDetails = entry
+                vm.blockOpened()
+            }
+        }
+        blockDetails?.let { entry ->
+            val item = AlertItem.Block(entry, 0)
+            AlertDetailsDialog(
+                item, state.devices,
+                onSeeAll = {
+                    blockDetails = null
+                    nav.navigate(Tab.Activity.route) {
+                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                    }
+                },
+                onClear = { blockDetails = null; AlertPrefs.get(appContext).clearFromHome(item.stableKey, null) },
+                onDismiss = { blockDetails = null },
+            )
         }
         val openDevices by vm.openDevices.collectAsStateWithLifecycle()
         LaunchedEffect(openDevices) {

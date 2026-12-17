@@ -424,11 +424,11 @@ fun AlertDetailsDialog(
         if (e.isChange) null else "Why" to blockWhy(e),
         "Device" to e.deviceLabel(devices),
         e.user?.let { "Person" to displayName(it) },
-        // Each try that day, newest first, to see what times of day it happens. Each day is
+        // Each try that day, oldest first, to see what times of day it happens. Each day is
         // its own alert, so the day is said only when it isn't today.
         item.times.ifEmpty { listOfNotNull(time) }.takeIf { it.isNotEmpty() }?.let { times ->
             (if (e.isChange) "When" else "Attempts") to (if (time != null && time.atZone(zone).toLocalDate() != LocalDate.now(zone)) "$day\n" else "") +
-                times.joinToString("\n") { formatClock(it) }
+                times.asReversed().joinToString("\n") { formatClock(it) }
         },
     )
     AlertDialog(

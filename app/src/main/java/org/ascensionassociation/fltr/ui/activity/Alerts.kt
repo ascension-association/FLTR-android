@@ -382,12 +382,20 @@ fun EventDetailsDialog(
 }
 
 /**
- * The whole of one alert from the Family tab: what happened, on which
- * device, whose, and when. [onClear] takes it off the Family tab, as a swipe
- * does; it stays in the Activity tab.
+ * The whole of one blocked site or settings change: what happened, on which
+ * device, whose, and when. From the Family tab, [onClear] takes it off the
+ * Family tab, as a swipe does (it stays in the Blocked tab), and [onSeeAll]
+ * opens the Blocked tab; from the Blocked tab, for a site that can't be
+ * allowed, neither is offered.
  */
 @Composable
-fun AlertDetailsDialog(item: AlertItem.Block, devices: List<SeenDevice>, onSeeAll: () -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
+fun AlertDetailsDialog(
+    item: AlertItem.Block,
+    devices: List<SeenDevice>,
+    onSeeAll: (() -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
     val e = item.entry
     val zone = ZoneId.systemDefault()
     val time = parseTime(e.time)
@@ -425,11 +433,11 @@ fun AlertDetailsDialog(item: AlertItem.Block, devices: List<SeenDevice>, onSeeAl
         },
         confirmButton = {
             Row {
-                TextButton(shape = MaterialTheme.shapes.small, onClick = onClear) { Text("Clear") }
+                if (onClear != null) TextButton(shape = MaterialTheme.shapes.small, onClick = onClear) { Text("Clear") }
                 TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("OK") }
             }
         },
-        dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onSeeAll) { Text("See all") } },
+        dismissButton = onSeeAll?.let { { TextButton(shape = MaterialTheme.shapes.small, onClick = it) { Text("See all") } } },
     )
 }
 

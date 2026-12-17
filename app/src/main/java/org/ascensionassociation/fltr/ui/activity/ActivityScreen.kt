@@ -87,13 +87,14 @@ fun ActivityScreen(
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
     var allowing by remember { mutableStateOf<BlockEntry?>(null) }
     var eventDetails by remember { mutableStateOf<ProtectionEvent?>(null) }
+    var blockDetails by remember { mutableStateOf<AlertItem.Block?>(null) }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val shown = state.blocks.filter { filter == null || it.user == filter }
     // Protection events aren't anyone's, so they show only for everyone.
     val everyKind = alertFeed(shown, if (filter == null) state.status?.events.orEmpty() else emptyList())
-    // The kinds there are, most first, to narrow the list to one.
-    val kinds = everyKind.groupingBy(::alertKind).eachCount().entries.sortedByDescending { it.value }.map { it.key }
+    // The kinds there are, to narrow the list to one.
+    val kinds = everyKind.map(::alertKind).distinct()
     val feed = if (kind == null || kind !in kinds) everyKind else everyKind.filter { alertKind(it) == kind }
     val byDay = feed.groupBy { it.time?.atZone(zone)?.toLocalDate() ?: today }
 
@@ -113,10 +114,11 @@ fun ActivityScreen(
             if (state.users.isNotEmpty() || kinds.size > 1) {
                 item {
                     FilterCard(
-                        people = listOf(null to "Everyone") + state.users.map { it.name to displayName(it.name) },
+                        people = listOf(null to "Everyone") +
+                            state.users.map { it.name to displayName(it.name) }.sortedBy { it.second.lowercase() },
                         person = filter,
                         onPerson = { filter = it },
-                        kinds = listOf(null to "All") + kinds.map { it to it },
+                        kinds = listOf(null to "All") + kinds.sortedBy { it.lowercase() }.map { it to it },
                         kind = kind?.takeIf { it in kinds },
                         onKind = { kind = it },
                     )
@@ -130,7 +132,8 @@ fun ActivityScreen(
                     )
                 }
             }
-            if (shown.any { it.canAllow }) {
+            // Only when something shown can be allowed: adult content and the like can't, and tap to their details.
+            if (feed.any { (it as? AlertItem.Block)?.entry?.canAllow == true }) {
                 item {
                     Surface(
                         shape = MaterialTheme.shapes.medium,
@@ -157,9 +160,11 @@ fun ActivityScreen(
                                 showUser = filter == null,
                                 onClick = when {
                                     e?.canAllow == true -> ({ allowing = e })
+                                    item is AlertItem.Block -> ({ blockDetails = item })
                                     item is AlertItem.Event -> ({ eventDetails = item.event })
                                     else -> null
                                 },
+                                onClickLabel = if (e?.canAllow == true) "Allow this site" else "Show details",
                                 onSetBedtime = bedtimeAction(state.users, onOpenUser),
                                 devices = state.devices,
                             )
@@ -168,6 +173,10 @@ fun ActivityScreen(
                 }
             }
         }
+    }
+
+    blockDetails?.let { item ->
+        AlertDetailsDialog(item, state.devices, onDismiss = { blockDetails = null })
     }
 
     eventDetails?.let { ev ->

@@ -251,7 +251,15 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
             }
         }
         blockDetails?.let { entry ->
-            val item = AlertItem.Block(entry, 0)
+            // With every attempt that day, as in the Blocked tab, once the blocks have loaded.
+            val item = remember(entry, state.blocks) {
+                val zone = java.time.ZoneId.systemDefault()
+                val key = org.ascensionassociation.fltr.ui.activity.sameBlock(entry, zone)
+                org.ascensionassociation.fltr.ui.activity.alertFeed(state.blocks, emptyList(), zone)
+                    .filterIsInstance<AlertItem.Block>()
+                    .firstOrNull { key != null && org.ascensionassociation.fltr.ui.activity.sameBlock(it.entry, zone) == key }
+                    ?: AlertItem.Block(entry, 0)
+            }
             AlertDetailsDialog(
                 item, state.devices,
                 onSeeAll = {

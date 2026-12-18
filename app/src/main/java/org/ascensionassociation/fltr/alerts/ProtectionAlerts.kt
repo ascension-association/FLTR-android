@@ -31,6 +31,9 @@ import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.description
 import org.ascensionassociation.fltr.data.parseTime
+import org.ascensionassociation.fltr.ui.activity.AlertItem
+import org.ascensionassociation.fltr.ui.activity.alertKind
+import org.ascensionassociation.fltr.ui.activity.nightOf
 import org.ascensionassociation.fltr.ui.activity.sameBlock
 import org.ascensionassociation.fltr.ui.appliance.friendlyCategories
 import org.ascensionassociation.fltr.util.displayName
@@ -57,6 +60,10 @@ object ProtectionAlerts {
 
     /** Extra on the notification's intent: open the Activity tab. */
     const val EXTRA_OPEN_ACTIVITY = "open_activity"
+
+    /** Extras with [EXTRA_OPEN_ACTIVITY]: show only this person's alerts, or only this kind (see alertKind). */
+    const val EXTRA_ACTIVITY_PERSON = "activity_person"
+    const val EXTRA_ACTIVITY_KIND = "activity_kind"
 
     /** Extra on a one-block notification's intent: that block (JSON), to show its details. */
     const val EXTRA_OPEN_BLOCK = "open_block"
@@ -187,10 +194,11 @@ object ProtectionAlerts {
             runCatching { k to Instant.parse(t) }.getOrNull()
         }.toMap().toMutableMap()
         val out = all.filter(::pushes).filter { e ->
-            val k = sameBlock(e, zone) ?: return@filter true
+            val k = notifyKey(e, zone) ?: return@filter true
             val t = parseTime(e.time) ?: return@filter true
             val prev = last[k]
-            if (prev != null && Duration.between(prev, t).abs() < REPEAT) return@filter false
+            val repeat = if (e.reason == BlockEntry.REASON_BEDTIME) BEDTIME_REPEAT else REPEAT
+            if (prev != null && Duration.between(prev, t).abs() < repeat) return@filter false
             last[k] = t
             true
         }
@@ -200,6 +208,21 @@ object ProtectionAlerts {
 
     /** Alike blocks this close together are one try: one notification. */
     private val REPEAT: Duration = Duration.ofMinutes(10)
+
+    /**
+     * A person's tries at bedtime this close together, on any of their
+     * devices, are one notification: the appliance logs a device's tries
+     * every 15 minutes, and one evening of them is one thing to hear about.
+     */
+    private val BEDTIME_REPEAT: Duration = Duration.ofHours(1)
+
+    /** What makes entries one notification: [sameBlock], but a person's tries at bedtime are alike across devices and the night. */
+    private fun notifyKey(e: BlockEntry, zone: ZoneId): String? =
+        if (e.reason == BlockEntry.REASON_BEDTIME && e.user != null) {
+            parseTime(e.time)?.let { "bedtime|${e.user}|${nightOf(it, zone)}" }
+        } else {
+            sameBlock(e, zone)
+        }
 
     /**
      * One notification summing up the new [pushes] entries in [all], oldest
@@ -218,12 +241,15 @@ object ProtectionAlerts {
                 description = "When someone changes FLTR's settings, goes online at bedtime, or tries an adult site"
             }
         )
-        // One block opens its details, as tapping it in the app does; several, the Activity tab.
+        // One block opens its details, as tapping it in the app does; several, the Activity tab,
+        // narrowed to their person and kind when they share them.
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         if (entries.size == 1) {
             intent.putExtra(EXTRA_OPEN_BLOCK, FltrApi.JSON.encodeToString(BlockEntry.serializer(), entries[0]))
         } else {
             intent.putExtra(EXTRA_OPEN_ACTIVITY, true)
+            entries.map { it.user }.distinct().singleOrNull()?.let { intent.putExtra(EXTRA_ACTIVITY_PERSON, it) }
+            entries.map { alertKind(AlertItem.Block(it, 0)) }.distinct().singleOrNull()?.let { intent.putExtra(EXTRA_ACTIVITY_KIND, it) }
         }
         val open = PendingIntent.getActivity(context, 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val lines = entries.asReversed().map { blockLine(it, devices) }
@@ -241,6 +267,7 @@ object ProtectionAlerts {
                 when {
                     entries.size > 1 -> lines.first()
                     entries[0].isChange -> "From " + entries[0].deviceLabel(devices)
+                    entries[0].sites.isNotEmpty() -> "Looked up " + entries[0].sites.joinToString(", ")
                     else -> entries[0].host ?: ""
                 },
             )

@@ -108,6 +108,7 @@ fun ApplianceScreen(
     onSetTimeZone: (name: String) -> Unit,
     onSetSignIn: (Boolean) -> Unit = {},
     onSetIpv6Blocked: (Boolean) -> Unit = {},
+    onSetOisdBig: (Boolean) -> Unit = {},
     onResetAppliance: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
@@ -193,6 +194,7 @@ fun ApplianceScreen(
             item { HouseholdPageCard(https = state.status?.pageHttps == true) }
             state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
             state.ipv6Blocked?.let { blocked -> item { Ipv6BlockCard(blocked, onSetIpv6Blocked) } }
+            state.oisdBig?.let { big -> item { OisdCard(big, onSetOisdBig) } }
             state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
             state.status?.takeIf { it.timezone != null }?.let { status ->
                 item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
@@ -478,6 +480,33 @@ private fun Ipv6BlockCard(blocked: Boolean, onSet: (Boolean) -> Unit) {
                 "IPv6 is blocked on your home network, so devices use IPv4. Turn this off to let IPv6 through again; FLTR filters it like IPv4."
             } else {
                 "FLTR filters IPv6 like IPv4. Turn this on to block IPv6 on your whole home network instead, so devices use IPv4."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Block more ads and trackers: off by default, FLTR uses OISD Small, which
+ * breaks next to nothing; on, OISD Big, which blocks far more but now and
+ * then a site someone wanted (appliance 0.4.8 and newer).
+ */
+@Composable
+private fun OisdCard(big: Boolean, onSet: (Boolean) -> Unit) {
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Block, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Block more ads and trackers", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Switch(checked = big, onCheckedChange = onSet)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (big) {
+                "FLTR blocks ads, trackers and malware with OISD's big list. If a site someone needs stops working, allow it below or turn this off."
+            } else {
+                "FLTR blocks the most common ads, trackers and malware with OISD's small list, which rarely gets in the way. Turn this on to block far more, now and then a site someone wanted."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

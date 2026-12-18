@@ -88,6 +88,11 @@ sealed interface AlertItem {
 
     /** A person's tries to go online during one night's bedtime, newest first: one alert, not one per try. */
     data class Bedtime(val entries: List<BlockEntry>) : AlertItem {
+        /** The sites looked up in the tries (FLTR 0.4.8 and later), most tried first. */
+        val sites: List<String>
+            get() = entries.flatMap { it.sites.ifEmpty { listOfNotNull(it.host) } }
+                .groupingBy { it }.eachCount().entries
+                .sortedByDescending { it.value }.map { it.key }
         val from get() = parseTime(entries.last().time)
         override val time get() = parseTime(entries.first().time)
         override val key get() = "t${entries.last().time}-${entries.first().user}"
@@ -229,12 +234,19 @@ fun EventRow(event: ProtectionEvent, onClick: (() -> Unit)? = null, onSetBedtime
 
 /** A person's tries to go online during one night's bedtime, as one row like [BlockRow]. */
 @Composable
-fun BedtimeRow(item: AlertItem.Bedtime, showUser: Boolean) {
+fun BedtimeRow(item: AlertItem.Bedtime, showUser: Boolean, onClick: (() -> Unit)? = null) {
     val tint = MaterialTheme.colorScheme.primary
     val who = item.entries.first().user?.let(::displayName).orEmpty()
     val from = item.from
     val to = item.time
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val sites = item.sites
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = "Show details", onClick = onClick) else Modifier)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.14f), modifier = Modifier.size(36.dp)) {
             Icon(Icons.Rounded.Bedtime, contentDescription = null, tint = tint, modifier = Modifier.padding(7.dp))
         }
@@ -248,7 +260,8 @@ fun BedtimeRow(item: AlertItem.Bedtime, showUser: Boolean) {
             )
             Text(
                 "Tried to go online at bedtime" +
-                    if (from != null && to != null && item.entries.size > 1) ", ${formatClock(from)} to ${formatClock(to)}" else "",
+                    (if (from != null && to != null && item.entries.size > 1) ", ${formatClock(from)} to ${formatClock(to)}" else "") +
+                    (if (sites.isNotEmpty()) ": " + sites.take(3).joinToString(", ") else ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -275,7 +288,7 @@ fun AlertRow(
     onClickLabel: String = "Allow this site",
 ) = when (item) {
     is AlertItem.Block -> BlockRow(item.entry, showUser, onClick, devices, item.count, onClickLabel)
-    is AlertItem.Bedtime -> BedtimeRow(item, showUser)
+    is AlertItem.Bedtime -> BedtimeRow(item, showUser, onClick)
     is AlertItem.Event -> EventRow(item.event, onClick, onSetBedtime(item.event))
 }
 
@@ -317,7 +330,7 @@ fun AlertsCard(
                     SwipeToClear(onClear = { onClear(item) }) {
                         AlertRow(
                             item,
-                            onClick = if (item is AlertItem.Bedtime) null else ({ details = item }),
+                            onClick = { details = item },
                             onSetBedtime = onSetBedtime,
                             devices = devices,
                             onClickLabel = "Show details",
@@ -341,7 +354,13 @@ fun AlertsCard(
             onClear = { details = null; onClear(it) },
             onDismiss = { details = null },
         )
-        else -> {}
+        is AlertItem.Bedtime -> BedtimeDetailsDialog(
+            it, devices,
+            onSeeAll = { details = null; onOpen() },
+            onClear = { details = null; onClear(it) },
+            onDismiss = { details = null },
+        )
+        null -> {}
     }
 }
 
@@ -448,6 +467,61 @@ fun AlertDetailsDialog(
                 if (e.isChange) {
                     e.detail?.let { Text(friendlyCategories(it).replaceFirstChar { c -> c.uppercase() }, style = MaterialTheme.typography.bodyLarge) }
                 }
+                facts.forEach { (label, value) ->
+                    Row {
+                        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
+                        Text(value, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row {
+                if (onClear != null) TextButton(shape = MaterialTheme.shapes.small, onClick = onClear) { Text("Clear") }
+                TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("OK") }
+            }
+        },
+        dismissButton = onSeeAll?.let { { TextButton(shape = MaterialTheme.shapes.small, onClick = it) { Text("See all") } } },
+    )
+}
+
+/**
+ * A person's tries to go online during one night's bedtime: on which
+ * devices, and each try with what it looked up (FLTR 0.4.8 and later), so a
+ * parent can tell someone opening YouTube from a phone that's just checking
+ * in. [onSeeAll] and [onClear] as for [AlertDetailsDialog].
+ */
+@Composable
+fun BedtimeDetailsDialog(
+    item: AlertItem.Bedtime,
+    devices: List<SeenDevice>,
+    onSeeAll: (() -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
+    val zone = ZoneId.systemDefault()
+    val first = item.entries.first()
+    val night = item.time?.let { nightOf(it, zone) }
+    val tries = item.entries.asReversed().mapNotNull { e ->
+        val t = parseTime(e.time) ?: return@mapNotNull null
+        val what = e.sites.ifEmpty { listOfNotNull(e.host) }
+        listOf(formatClock(t), e.deviceLabel(devices)).plus(what.takeIf { it.isNotEmpty() }?.joinToString(", ")).filterNotNull()
+            .joinToString(" · ")
+    }
+    val facts = listOfNotNull(
+        first.user?.let { "Person" to displayName(it) },
+        item.entries.map { it.deviceLabel(devices) }.distinct().let { (if (it.size > 1) "Devices" else "Device") to it.joinToString(", ") },
+        night?.let { "Night" to it.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) },
+        item.sites.takeIf { it.isNotEmpty() }?.let { "Sites" to it.joinToString(", ") },
+        tries.takeIf { it.isNotEmpty() }?.let { "Attempts" to it.joinToString("\n") },
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Bedtime, contentDescription = null) },
+        title = { Text(first.user?.let { "${displayName(it)} · Bedtime" } ?: "Bedtime") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Tried to go online at bedtime", style = MaterialTheme.typography.bodyLarge)
                 facts.forEach { (label, value) ->
                     Row {
                         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))

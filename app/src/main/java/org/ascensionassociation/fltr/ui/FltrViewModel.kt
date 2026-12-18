@@ -93,6 +93,8 @@ data class HomeState(
     val sessions: List<SignInSession> = emptyList(),
     /** Whether IPv6 is blocked on the home network; null from an appliance without the switch. */
     val ipv6Blocked: Boolean? = null,
+    /** Whether ads and trackers are blocked with OISD Big; null from an appliance without the switch (before 0.4.8). */
+    val oisdBig: Boolean? = null,
     /** Whether the whole home is paused; null from an appliance without it (before 0.3.13). */
     val homePause: HomePause? = null,
 ) {
@@ -153,9 +155,19 @@ class FltrViewModel(
     /** A notification asked to show the Activity tab; FltrApp goes there, then calls [activityOpened]. */
     val openActivity: StateFlow<Boolean> = _openActivity.asStateFlow()
 
-    fun showActivity() { _openActivity.value = true }
+    /** Shows the Activity tab, narrowed to [person] and [kind] (see [alertKind]) when given. */
+    fun showActivity(person: String? = null, kind: String? = null) {
+        _activityFilter.value = ActivityFilter(person, kind)
+        _openActivity.value = true
+    }
 
     fun activityOpened() { _openActivity.value = false }
+
+    private val _activityFilter = MutableStateFlow<ActivityFilter?>(null)
+    /** What a notification asked the Activity tab to show; it applies it, then calls [activityFiltered]. */
+    val activityFilter: StateFlow<ActivityFilter?> = _activityFilter.asStateFlow()
+
+    fun activityFiltered() { _activityFilter.value = null }
 
     private val _openBlock = MutableStateFlow<BlockEntry?>(null)
     /** A notification asked to show this block's details; FltrApp shows them on the Family tab, then calls [blockOpened]. */
@@ -425,6 +437,13 @@ class FltrViewModel(
         _messages.send(if (now) "IPv6 is now blocked on your home network" else "IPv6 is allowed again, and filtered")
     }
 
+    /** Blocks ads and trackers with OISD Big, or back with OISD Small, the default. */
+    fun setOisdBig(big: Boolean) = launchCall { api ->
+        val now = api.setOisdBig(big).big
+        _home.update { it.copy(oisdBig = now) }
+        _messages.send(if (now) "FLTR now blocks more ads and trackers" else "FLTR is back to its usual ad and tracker list")
+    }
+
     /** Turns sign-in for new devices on or off. */
     fun setSignIn(enabled: Boolean) = launchCall { api ->
         val now = api.setSignIn(enabled).enabled
@@ -583,6 +602,11 @@ class FltrViewModel(
             } catch (e: ApiException.NotFound) {
                 null // an appliance without the switch
             }
+            val oisdBig = try {
+                api.oisd().big
+            } catch (e: ApiException.NotFound) {
+                null // an appliance without the switch
+            }
             val homePause = try {
                 api.homePause()
             } catch (e: ApiException.NotFound) {
@@ -595,7 +619,7 @@ class FltrViewModel(
                 it.copy(
                     status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
                     newEvents = unseen, requests = requests, signIn = signIn, sessions = sessions, ipv6Blocked = ipv6Blocked,
-                    homePause = homePause,
+                    oisdBig = oisdBig, homePause = homePause,
                 )
             }
         } catch (e: ApiException) {
@@ -1095,3 +1119,6 @@ fun DeviceBody.matches(other: DeviceBody): Boolean =
     type == other.type && normalized(value) == normalized(other.value)
 
 private fun normalized(v: String) = v.lowercase().removeSuffix("/32").removeSuffix("/128")
+
+/** The Activity tab's filters, as a notification asks for them: null shows everyone, or every kind. */
+data class ActivityFilter(val person: String? = null, val kind: String? = null)

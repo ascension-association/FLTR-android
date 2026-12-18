@@ -125,7 +125,12 @@ class MainActivity : FragmentActivity() {
      * Activity tab; a new device one, Devices; a late-night one, the person's page.
      */
     private fun handleOpenActivity(intent: Intent?) {
-        if (intent?.getBooleanExtra(ProtectionAlerts.EXTRA_OPEN_ACTIVITY, false) == true) vm.showActivity()
+        if (intent?.getBooleanExtra(ProtectionAlerts.EXTRA_OPEN_ACTIVITY, false) == true) {
+            vm.showActivity(
+                person = intent.getStringExtra(ProtectionAlerts.EXTRA_ACTIVITY_PERSON),
+                kind = intent.getStringExtra(ProtectionAlerts.EXTRA_ACTIVITY_KIND),
+            )
+        }
         intent?.getStringExtra(ProtectionAlerts.EXTRA_OPEN_BLOCK)?.let { json ->
             runCatching { FltrApi.JSON.decodeFromString(BlockEntry.serializer(), json) }.getOrNull()?.let(vm::showBlock)
         }

@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,9 +83,20 @@ fun ActivityScreen(
     onOpenUser: (String) -> Unit = {},
     /** Allows a site on one device only, by its MAC address (FLTR 0.3.12 and later). */
     onAllowOnDevice: (mac: String, what: String, domain: String) -> Unit = { _, _, _ -> },
+    /** Filters a notification asked for, applied once; then [onFiltered]. */
+    requested: org.ascensionassociation.fltr.ui.ActivityFilter? = null,
+    onFiltered: () -> Unit = {},
 ) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(requested) {
+        requested?.let {
+            filter = it.person
+            kind = it.kind
+            onFiltered()
+        }
+    }
+    var bedtimeDetails by remember { mutableStateOf<AlertItem.Bedtime?>(null) }
     var allowing by remember { mutableStateOf<BlockEntry?>(null) }
     var eventDetails by remember { mutableStateOf<ProtectionEvent?>(null) }
     var blockDetails by remember { mutableStateOf<AlertItem.Block?>(null) }
@@ -162,6 +174,7 @@ fun ActivityScreen(
                                     e?.canAllow == true -> ({ allowing = e })
                                     item is AlertItem.Block -> ({ blockDetails = item })
                                     item is AlertItem.Event -> ({ eventDetails = item.event })
+                                    item is AlertItem.Bedtime -> ({ bedtimeDetails = item })
                                     else -> null
                                 },
                                 onClickLabel = if (e?.canAllow == true) "Allow this site" else "Show details",
@@ -177,6 +190,10 @@ fun ActivityScreen(
 
     blockDetails?.let { item ->
         AlertDetailsDialog(item, state.devices, onDismiss = { blockDetails = null })
+    }
+
+    bedtimeDetails?.let { item ->
+        BedtimeDetailsDialog(item, state.devices, onDismiss = { bedtimeDetails = null })
     }
 
     eventDetails?.let { ev ->

@@ -338,6 +338,12 @@ data class BlockEntry(
     /** For [REASON_CHANGE]: how, in words, e.g. "allowed school.example on every device". */
     val detail: String? = null,
     /**
+     * For a try while cut off ([REASON_BEDTIME], out of time, paused): the
+     * sites the device looked up then, most first; [host] is the first
+     * (FLTR 0.4.8 and later).
+     */
+    val sites: List<String> = emptyList(),
+    /**
      * Nobody asked for it: a device checking for an encrypted DNS resolver by
      * itself. Blocked on purpose and kept in Activity, but not an alert.
      */
@@ -516,6 +522,14 @@ data class ResetState(val resetting: Boolean = false)
  */
 @Serializable
 data class Ipv6Setting(val blocked: Boolean)
+
+/**
+ * GET/PUT /oisd (appliance 0.4.8): whether ads, trackers and malware are
+ * blocked with OISD Big rather than OISD Small, the default. No default for
+ * [big], so false is sent too (see [SignInSetting]).
+ */
+@Serializable
+data class OisdSetting(val big: Boolean)
 
 @Serializable
 data class PinBody(val pin: String)

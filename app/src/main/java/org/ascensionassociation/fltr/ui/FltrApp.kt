@@ -56,6 +56,7 @@ import androidx.navigation.navArgument
 import org.ascensionassociation.fltr.FltrApplication
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.BlockEntry
+import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.data.DeviceBody
 import org.ascensionassociation.fltr.ui.activity.AlertDetailsDialog
 import org.ascensionassociation.fltr.ui.activity.AlertItem
@@ -225,6 +226,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
         }
 
         val openActivity by vm.openActivity.collectAsStateWithLifecycle()
+        val activityFilter by vm.activityFilter.collectAsStateWithLifecycle()
         LaunchedEffect(openActivity) {
             if (openActivity) {
                 // From a notification: the whole list, not the person last picked there.
@@ -250,7 +252,27 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 vm.blockOpened()
             }
         }
-        blockDetails?.let { entry ->
+        blockDetails?.takeIf { it.reason == BlockEntry.REASON_BEDTIME && it.user != null }?.let { entry ->
+            // A try at bedtime: that night's tries, as in the Blocked tab, once the blocks have loaded.
+            val item = remember(entry, state.blocks) {
+                val zone = java.time.ZoneId.systemDefault()
+                val night = parseTime(entry.time)?.let { org.ascensionassociation.fltr.ui.activity.nightOf(it, zone) }
+                org.ascensionassociation.fltr.ui.activity.alertFeed(state.blocks, emptyList(), zone)
+                    .filterIsInstance<AlertItem.Bedtime>()
+                    .firstOrNull { b -> b.entries.first().user == entry.user && b.time?.let { org.ascensionassociation.fltr.ui.activity.nightOf(it, zone) } == night }
+                    ?: AlertItem.Bedtime(listOf(entry))
+            }
+            org.ascensionassociation.fltr.ui.activity.BedtimeDetailsDialog(
+                item, state.devices,
+                onSeeAll = {
+                    blockDetails = null
+                    vm.showActivity(person = entry.user, kind = org.ascensionassociation.fltr.ui.activity.alertKind(item))
+                },
+                onClear = { blockDetails = null; AlertPrefs.get(appContext).clearFromHome(item.stableKey, null) },
+                onDismiss = { blockDetails = null },
+            )
+        }
+        blockDetails?.takeUnless { it.reason == BlockEntry.REASON_BEDTIME && it.user != null }?.let { entry ->
             // With every attempt that day, as in the Blocked tab, once the blocks have loaded.
             val item = remember(entry, state.blocks) {
                 val zone = java.time.ZoneId.systemDefault()
@@ -264,10 +286,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                 item, state.devices,
                 onSeeAll = {
                     blockDetails = null
-                    nav.navigate(Tab.Activity.route) {
-                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                    }
+                    vm.showActivity(person = entry.user, kind = org.ascensionassociation.fltr.ui.activity.alertKind(item))
                 },
                 onClear = { blockDetails = null; AlertPrefs.get(appContext).clearFromHome(item.stableKey, null) },
                 onDismiss = { blockDetails = null },
@@ -362,6 +381,8 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onAllowSite = { vm.allowSite(it) },
                     onOpenUser = { nav.navigate("user/$it") },
                     onAllowOnDevice = { mac, what, domain -> vm.allowOnDevice(mac, what, domain, true) },
+                    requested = activityFilter,
+                    onFiltered = vm::activityFiltered,
                 )
             }
             composable(Tab.Metrics.route) {
@@ -396,6 +417,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onSetTimeZone = vm::setTimeZone,
                     onSetSignIn = vm::setSignIn,
                     onSetIpv6Blocked = vm::setIpv6Blocked,
+                    onSetOisdBig = vm::setOisdBig,
                 )
             }
             composable(

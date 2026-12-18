@@ -85,4 +85,30 @@ class PushesTest {
         assertEquals(1, other.size)
         assertEquals(false, kept.any { it.startsWith("old") })
     }
+
+    @Test
+    fun anEveningOfBedtimeTriesIsOneNotification() {
+        val zone = java.time.ZoneOffset.UTC
+        val t0 = java.time.Instant.parse("2026-12-16T23:00:00Z")
+        fun bedtime(at: java.time.Instant, mac: String, user: String = "jill") = BlockEntry(
+            time = at.toString(), reason = BlockEntry.REASON_BEDTIME, mac = mac, user = user,
+            host = "youtube.com", sites = listOf("youtube.com", "googlevideo.com", "ytimg.com"),
+        )
+        // Tries 15 minutes apart, on a phone and a tablet: one notification.
+        val (first, keys) = ProtectionAlerts.newBlocks(
+            listOf(
+                bedtime(t0, "aa:bb:cc:dd:ee:01"),
+                bedtime(t0.plusSeconds(900), "aa:bb:cc:dd:ee:01"),
+                bedtime(t0.plusSeconds(1200), "aa:bb:cc:dd:ee:02"),
+            ),
+            emptySet(), zone, t0,
+        )
+        assertEquals(1, first.size)
+        // Someone else at bedtime is news.
+        val (other, keys2) = ProtectionAlerts.newBlocks(listOf(bedtime(t0.plusSeconds(1300), "aa:bb:cc:dd:ee:03", "jack")), keys, zone, t0)
+        assertEquals(1, other.size)
+        // Trying again over an hour later, the same night (past midnight): notified again.
+        val (later, _) = ProtectionAlerts.newBlocks(listOf(bedtime(t0.plusSeconds(5400), "aa:bb:cc:dd:ee:01")), keys2, zone, t0)
+        assertEquals(1, later.size)
+    }
 }

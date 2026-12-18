@@ -525,7 +525,7 @@ data class Ipv6Setting(val blocked: Boolean)
 
 /**
  * GET/PUT /oisd (appliance 0.4.8): whether ads, trackers and malware are
- * blocked with OISD Big rather than OISD Small, the default. No default for
+ * blocked with OISD Big, the default from appliance 0.4.9, rather than OISD Small. No default for
  * [big], so false is sent too (see [SignInSetting]).
  */
 @Serializable

@@ -488,9 +488,8 @@ private fun Ipv6BlockCard(blocked: Boolean, onSet: (Boolean) -> Unit) {
 }
 
 /**
- * Block more ads and trackers: off by default, FLTR uses OISD Small, which
- * breaks next to nothing; on, OISD Big, which blocks far more but now and
- * then a site someone wanted (appliance 0.4.8 and newer).
+ * Block malware and trackers: on by default (appliance 0.4.9 and newer), FLTR
+ * blocks with OISD's big list; off, with its small one, basic ads mostly.
  */
 @Composable
 private fun OisdCard(big: Boolean, onSet: (Boolean) -> Unit) {
@@ -498,16 +497,12 @@ private fun OisdCard(big: Boolean, onSet: (Boolean) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Block, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.size(12.dp))
-            Text("Block more ads and trackers", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("Block malware and trackers", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Switch(checked = big, onCheckedChange = onSet)
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            if (big) {
-                "FLTR blocks ads, trackers and malware with OISD's big list. If a site someone needs stops working, allow it below or turn this off."
-            } else {
-                "FLTR blocks the most common ads, trackers and malware with OISD's small list, which rarely gets in the way. Turn this on to block far more, now and then a site someone wanted."
-            },
+            "By default, FLTR blocks ads, phishing, malvertising, malware, spyware, ransomware, cryptojacking, and telemetry/tracking. Disable to only block basic ads.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

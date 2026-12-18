@@ -93,7 +93,7 @@ data class HomeState(
     val sessions: List<SignInSession> = emptyList(),
     /** Whether IPv6 is blocked on the home network; null from an appliance without the switch. */
     val ipv6Blocked: Boolean? = null,
-    /** Whether ads and trackers are blocked with OISD Big; null from an appliance without the switch (before 0.4.8). */
+    /** Whether malware and trackers are blocked (OISD Big); null from an appliance without the switch (before 0.4.8). */
     val oisdBig: Boolean? = null,
     /** Whether the whole home is paused; null from an appliance without it (before 0.3.13). */
     val homePause: HomePause? = null,
@@ -437,11 +437,11 @@ class FltrViewModel(
         _messages.send(if (now) "IPv6 is now blocked on your home network" else "IPv6 is allowed again, and filtered")
     }
 
-    /** Blocks ads and trackers with OISD Big, or back with OISD Small, the default. */
+    /** Blocks malware and trackers with OISD Big, the default, or only basic ads with OISD Small. */
     fun setOisdBig(big: Boolean) = launchCall { api ->
         val now = api.setOisdBig(big).big
         _home.update { it.copy(oisdBig = now) }
-        _messages.send(if (now) "FLTR now blocks more ads and trackers" else "FLTR is back to its usual ad and tracker list")
+        _messages.send(if (now) "FLTR blocks malware and trackers again" else "FLTR now blocks only basic ads")
     }
 
     /** Turns sign-in for new devices on or off. */

@@ -160,7 +160,7 @@ class FltrApi(
     suspend fun resetAppliance(): ResetState =
         call("POST", url("reset"), json(ResetBody.serializer(), ResetBody("reset")), ResetState.serializer())
 
-    /** Whether ads and trackers are blocked with OISD Big rather than Small. Appliances before 0.4.8 answer 404. */
+    /** Whether malware and trackers are blocked with OISD Big rather than Small. Appliances before 0.4.8 answer 404. */
     suspend fun oisd(): OisdSetting = get(url("oisd"), OisdSetting.serializer())
 
     suspend fun setOisdBig(big: Boolean): OisdSetting =

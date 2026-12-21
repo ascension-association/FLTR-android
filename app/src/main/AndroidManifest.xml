@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 17+: reaching the appliance on the home network ("Nearby devices"). -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- Keeps the alert check scheduled, and Protect this phone on, after the phone restarts. -->
+    <!-- Keeps the alert check scheduled, and roaming protection on, after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- The QR scanner asks for the camera only when you tap "Scan". -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -49,7 +49,7 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <!-- Protect this phone: a VPN that carries only DNS, filtered on the phone. -->
+        <!-- Roaming protection: a VPN that carries only DNS, filtered on the phone. -->
         <service
             android:name=".protect.ProtectService"
             android:exported="false"
@@ -59,7 +59,7 @@
             </intent-filter>
         </service>
 
-        <!-- Turns Protect this phone back on after a restart or an update. -->
+        <!-- Turns roaming protection back on after a restart or an update. -->
         <receiver
             android:name=".protect.ProtectRestart"
             android:exported="false">

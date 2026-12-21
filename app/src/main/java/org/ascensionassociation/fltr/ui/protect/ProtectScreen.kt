@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -57,10 +59,11 @@ import org.ascensionassociation.fltr.protect.ProtectService
 import org.ascensionassociation.fltr.protect.ProtectState
 import org.ascensionassociation.fltr.protect.ProtectStatus
 import org.ascensionassociation.fltr.ui.components.StickerCard
+import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.formatRelative
 
 /**
- * Protect this phone (FLTR 0.7.0): turn the on-device filter on or off, see
+ * Roaming protection (FLTR 0.7.0): turn the on-device filter on or off, see
  * what it did today, and how to keep it on.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,22 +80,14 @@ fun ProtectScreen(paired: Boolean, onBack: () -> Unit) {
             delay(2_000)
         }
     }
-    val askVpn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) ProtectService.start(context)
-    }
-    val turn: (Boolean) -> Unit = { on ->
-        if (!on) {
-            ProtectService.stop(context)
-        } else {
-            val ask = VpnService.prepare(context)
-            if (ask == null) ProtectService.start(context) else askVpn.launch(ask)
-        }
-    }
+    val turnOn = rememberTurnOnProtect()
+    val turn: (Boolean) -> Unit = { on -> if (on) turnOn() else ProtectService.stop(context) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Protect this phone") },
+                // Back to where it opened from: Settings, or the first screen before pairing.
+                title = { Text(if (paired) "Settings" else "Back") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
                 },
@@ -121,9 +116,9 @@ fun ProtectScreen(paired: Boolean, onBack: () -> Unit) {
 private fun ProtectCard(status: ProtectStatus, numbers: ProtectNumbers?, paired: Boolean, onTurn: (Boolean) -> Unit, modifier: Modifier) {
     StickerCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.size(12.dp))
-            Text("Protection", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("Roaming protection", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (status.state == ProtectState.Starting) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
             } else {
@@ -131,8 +126,7 @@ private fun ProtectCard(status: ProtectStatus, numbers: ProtectNumbers?, paired:
             }
         }
         Text(
-            "FLTR filters this phone on the phone itself, on any network: malware, phishing, adult sites and ads " +
-                "are blocked, and search engines keep safe search on. It's free, and no appliance is needed.",
+            "Protect this device on any network, even when traveling.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
@@ -184,6 +178,48 @@ private fun ProtectCard(status: ProtectStatus, numbers: ProtectNumbers?, paired:
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
+    }
+}
+
+/** On in green, off in red, as the Family tab shows the home's protection. */
+@Composable
+fun ProtectPill(state: ProtectState) {
+    if (state == ProtectState.Starting) {
+        Text("Starting…", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val on = state == ProtectState.On
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+        contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (on) Icons.Rounded.Shield else Icons.Rounded.Warning,
+                contentDescription = null,
+                tint = if (on) FltrTheme.colors.good else MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.size(6.dp))
+            Text(if (on) "On" else "Off", style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/**
+ * Turns roaming protection on, asking Android's permission for FLTR's VPN
+ * first when it hasn't been given.
+ */
+@Composable
+fun rememberTurnOnProtect(): () -> Unit {
+    val context = LocalContext.current
+    val askVpn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) ProtectService.start(context)
+    }
+    return {
+        val ask = VpnService.prepare(context)
+        if (ask == null) ProtectService.start(context) else askVpn.launch(ask)
     }
 }
 

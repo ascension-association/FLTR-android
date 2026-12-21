@@ -15,7 +15,7 @@ jobs:
           distribution: temurin
           java-version: 25
       # Go builds fltr-away (libfltraway.so) and, with gomobile and the runner's
-      # NDK, the Protect this phone filter (an AAR) from FLTR-appliance; GOTOOLCHAIN
+      # NDK, the roaming protection filter (an AAR) from FLTR-appliance; GOTOOLCHAIN
       # fetches the Go release FLTR-appliance's go.mod asks for.
       - uses: actions/setup-go@v7
         with:

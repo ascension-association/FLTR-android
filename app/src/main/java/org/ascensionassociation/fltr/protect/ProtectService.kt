@@ -32,7 +32,7 @@ import org.ascensionassociation.fltr.filter.mobile.Mobile
 import org.ascensionassociation.fltr.filter.mobile.Protection
 
 /**
- * Protect this phone (FLTR 0.7.0): a VPN that carries only DNS. It routes
+ * Roaming protection (FLTR 0.7.0): a VPN that carries only DNS. It routes
  * just the resolver addresses, which are also its DNS servers, so every
  * other packet goes around it, and the app itself is left out of it so the
  * filter's own lookups and list downloads go straight to the network.
@@ -60,7 +60,7 @@ class ProtectService : VpnService() {
         if (prepare(this) != null) {
             // Android no longer lets FLTR run a VPN: another VPN app took over.
             ProtectPrefs.get(this).on = false
-            fail("Another VPN app is on. Turn on Protect this phone again to use FLTR's instead.")
+            fail("Another VPN app is on. Turn on roaming protection again to use FLTR's instead.")
             stopSelf()
             return START_NOT_STICKY
         }

@@ -6,7 +6,7 @@ import android.content.Intent
 import android.net.VpnService
 import androidx.core.content.edit
 
-/** Whether Protect this phone should be on, so it comes back after a restart or an update. */
+/** Whether roaming protection should be on, so it comes back after a restart or an update. */
 class ProtectPrefs private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("protect", Context.MODE_PRIVATE)
 

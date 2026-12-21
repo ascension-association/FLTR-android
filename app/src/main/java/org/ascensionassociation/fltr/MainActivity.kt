@@ -156,7 +156,7 @@ class MainActivity : FragmentActivity() {
     }
 
     companion object {
-        /** Opens Protect this phone: Android's VPN settings link here. */
+        /** Opens Roaming protection: Android's VPN settings link here. */
         const val ACTION_PROTECT = "org.ascensionassociation.fltr.PROTECT"
         private const val KEY_LOCKED = "locked"
         /** lockError while the phone has no screen lock (not shown as an error). */

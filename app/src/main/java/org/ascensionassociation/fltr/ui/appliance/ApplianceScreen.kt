@@ -1,7 +1,6 @@
 package org.ascensionassociation.fltr.ui.appliance
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -33,6 +32,7 @@ import org.ascensionassociation.fltr.data.AdminPhone
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.fragment.app.FragmentActivity
+import org.ascensionassociation.fltr.ui.protect.ProtectPill
 import org.ascensionassociation.fltr.ui.lock.AppLock
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -202,6 +202,8 @@ fun ApplianceScreen(
                 status.protection?.ipv6?.let { offer -> item { Ipv6Card(offer, state.devices, router) } }
                 item { StatusCard(status, router, pairing.address) }
             }
+            item { HouseholdPageCard(https = state.status?.pageHttps == true) }
+            item { ProtectPhoneCard(onOpenProtect) }
             item {
                 ConnectionCard(
                     onPairPhone = {
@@ -226,7 +228,6 @@ fun ApplianceScreen(
             state.remote?.takeIf { it.available }?.let { remote ->
                 item { RemoteAccessCard(remote, pairing.away?.peerId, onSetRemoteAccess, onCheckRemote) }
             }
-            item { HouseholdPageCard(https = state.status?.pageHttps == true) }
             state.signIn?.let { on ->
                 item {
                     SignInCard(on, state.users.any { it.hasPin }) { v ->
@@ -259,7 +260,6 @@ fun ApplianceScreen(
             state.status?.takeIf { it.timezone != null }?.let { status ->
                 item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
             }
-            item { ProtectPhoneCard(onOpenProtect) }
             item { NotificationsCard() }
             item { AppearanceCard() }
             state.status?.let { status ->
@@ -387,7 +387,7 @@ private fun StatusCard(status: FltrStatus, router: String?, appliance: String) {
         if (onFor != null) {
             // FLTR restarts with each update, so its own uptime isn't how long the appliance has been on.
             Fact("On for", formatUptime(onFor))
-            Fact("FLTR started", "${formatUptime(status.uptimeSeconds)} ago")
+            Fact("FLTR restarted", "${formatUptime(status.uptimeSeconds)} ago")
         } else {
             Fact("Running for", formatUptime(status.uptimeSeconds))
         }
@@ -923,27 +923,19 @@ private fun TimeZoneDialog(current: String, onPick: (String) -> Unit, onDismiss:
     )
 }
 
-/** Protect this phone (FLTR 0.7.0): the phone filters itself away from home. */
+/** Roaming protection (FLTR 0.7.0): the phone filters itself on any network. */
 @Composable
 private fun ProtectPhoneCard(onOpen: () -> Unit) {
     val status by ProtectService.status.collectAsStateWithLifecycle()
     StickerCard(Modifier.fillMaxWidth(), onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.size(12.dp))
-            Text("Protect this phone", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text(
-                when (status.state) {
-                    ProtectState.On -> "On"
-                    ProtectState.Starting -> "Starting…"
-                    ProtectState.Off -> "Off"
-                },
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text("Roaming protection", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            ProtectPill(status.state)
         }
         Text(
-            "Filters this phone on any network, away from home too.",
+            "Protect this device on any network, even when traveling.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),

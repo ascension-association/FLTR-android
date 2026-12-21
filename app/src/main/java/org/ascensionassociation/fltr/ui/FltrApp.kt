@@ -74,6 +74,7 @@ import org.ascensionassociation.fltr.ui.devices.DevicesScreen
 import org.ascensionassociation.fltr.ui.family.FamilyScreen
 import org.ascensionassociation.fltr.ui.pair.PairScreen
 import org.ascensionassociation.fltr.ui.protect.ProtectScreen
+import org.ascensionassociation.fltr.ui.protect.rememberTurnOnProtect
 import org.ascensionassociation.fltr.ui.sheets.AddPersonSheet
 import org.ascensionassociation.fltr.ui.user.UserScreen
 import androidx.compose.foundation.layout.Row
@@ -139,6 +140,12 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
         OfferRemoteAccess(
             onYes = { vm.dismissRemoteOffer(); vm.setRemoteAccess(true) },
             onNo = vm::dismissRemoteOffer,
+        )
+    } else if (state.offerProtect) {
+        val turnOn = rememberTurnOnProtect()
+        OfferRoamingProtection(
+            onYes = { vm.dismissProtectOffer(); turnOn() },
+            onNo = vm::dismissProtectOffer,
         )
     }
     val nav = rememberNavController()
@@ -511,6 +518,27 @@ private fun OfferRemoteAccess(onYes: () -> Unit, onNo: () -> Unit) {
                 "Change settings and see alerts from anywhere, not just on your home Wi-Fi. " +
                     "This phone reaches FLTR through FLTR's relays, which only pass along encrypted traffic. " +
                     "You can change this later in Settings."
+            )
+        },
+        confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = onYes) { Text("Turn on") } },
+        dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onNo) { Text("Not now") } },
+    )
+}
+
+/**
+ * Asked once after pairing, while roaming protection is off: the phone
+ * filters itself away from home too. Settings can change it.
+ */
+@Composable
+private fun OfferRoamingProtection(onYes: () -> Unit, onNo: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo,
+        icon = { Icon(Icons.Rounded.Public, contentDescription = null) },
+        title = { Text("Turn on roaming protection?") },
+        text = {
+            Text(
+                "Protect this device on any network, even when traveling. At home, your FLTR appliance filters it as usual. " +
+                    "Android asks once to allow FLTR's VPN. You can change this later in Settings."
             )
         },
         confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = onYes) { Text("Turn on") } },

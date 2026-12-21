@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.ascensionassociation.fltr.protect.ProtectPrefs
 import org.ascensionassociation.fltr.FltrApplication
 import org.ascensionassociation.fltr.alerts.AlertPrefs
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
@@ -118,6 +119,8 @@ data class HomeState(
     val phones: List<AdminPhone>? = null,
     /** Just paired: ask once whether to manage FLTR away from home. */
     val offerRemote: Boolean = false,
+    /** Just paired, and roaming protection is off: ask once about turning it on (after the remote access question). */
+    val offerProtect: Boolean = false,
 ) {
     fun session(id: String?): SignInSession? = id?.let { sid -> sessions.firstOrNull { it.id == sid } }
 
@@ -172,6 +175,8 @@ class FltrViewModel(
     private val paired: () -> Unit = {},
     /** The way to the appliance away from home (null: none, e.g. in tests). */
     private val awayRoute: AwayRoute? = null,
+    /** Roaming protection is on (it's offered once after pairing when it isn't). */
+    private val protectOn: () -> Boolean = { true },
 ) : ViewModel() {
 
     private fun newApi(pairing: Pairing) = FltrApi(pairing, route = awayRoute)
@@ -220,7 +225,7 @@ class FltrViewModel(
     fun userOpened() { _openUser.value = null }
 
     private val _protectOpen = MutableStateFlow(false)
-    /** The Protect this phone screen is open, over pairing or the tabs. */
+    /** The Roaming protection screen is open, over pairing or the tabs. */
     val protectOpen: StateFlow<Boolean> = _protectOpen.asStateFlow()
 
     fun openProtect() { _protectOpen.value = true }
@@ -404,9 +409,13 @@ class FltrViewModel(
     /** Just paired: once the first refresh shows remote access is offered, ask about it. */
     private var offerRemoteOnce = false
 
+    /** Just paired: ask about roaming protection once the remote access question is answered. */
+    private var offerProtectOnce = false
+
     private fun savePairing(pairing: Pairing) {
         adoptPhoneZone = true
         offerRemoteOnce = true
+        offerProtectOnce = true
         paired()
         credentials.save(pairing)
         events?.clear()
@@ -575,7 +584,18 @@ class FltrViewModel(
     private fun phoneName() = android.os.Build.MODEL.take(64)
 
     /** Says no to the question after pairing; Settings can still turn remote access on. */
-    fun dismissRemoteOffer() = _home.update { it.copy(offerRemote = false) }
+    fun dismissRemoteOffer() {
+        _home.update { it.copy(offerRemote = false) }
+        offerProtectNow()
+    }
+
+    private fun offerProtectNow() {
+        if (!offerProtectOnce) return
+        offerProtectOnce = false
+        if (!protectOn()) _home.update { it.copy(offerProtect = true) }
+    }
+
+    fun dismissProtectOffer() = _home.update { it.copy(offerProtect = false) }
 
     /** Unpairs another admin phone: it can't manage FLTR any more, at home or away. */
     fun removePhone(phone: AdminPhone) = launchCall { api ->
@@ -872,6 +892,8 @@ class FltrViewModel(
                 offerRemoteOnce = false
                 if (remote?.available == true && _pairing.value?.away == null && homeNetwork.onLocalNetwork()) {
                     _home.update { it.copy(offerRemote = true) }
+                } else {
+                    offerProtectNow()
                 }
             }
         } catch (e: ApiException) {
@@ -1388,6 +1410,7 @@ class FltrViewModel(
                     blocksSeen = { AlertPrefs.get(app).markBlocksSeen(it) },
                     paired = { AlertPrefs.get(app).startAlertsNow() },
                     awayRoute = app.awayRoute,
+                    protectOn = { ProtectPrefs.get(app).on },
                 )
             }
         }

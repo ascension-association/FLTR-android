@@ -22,7 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -138,12 +138,12 @@ fun PairScreen(
             // No appliance needed: the phone filters itself (FLTR 0.7.0).
             StickerCard(Modifier.fillMaxWidth().widthIn(max = 480.dp), onClick = onProtect) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Protect this phone (free)", style = MaterialTheme.typography.titleSmall)
+                        Text("Roaming protection (free)", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "No appliance? FLTR can filter this phone on its own, on any network.",
+                            "No appliance? Protect this device on any network, even when traveling.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

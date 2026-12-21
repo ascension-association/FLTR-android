@@ -11,7 +11,7 @@ import androidx.core.app.NotificationManagerCompat
 import org.ascensionassociation.fltr.R
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 
-/** Tells the person when Android's VPN settings keep Protect this phone from working. */
+/** Tells the person when Android's VPN settings keep roaming protection from working. */
 object ProtectNotice {
     private const val CHANNEL = "protect"
     private const val LOCKDOWN_ID = 7001
@@ -26,8 +26,8 @@ object ProtectNotice {
         if (!ProtectionAlerts.allowed(context)) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Protect this phone", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When a phone setting keeps Protect this phone from working"
+            NotificationChannel(CHANNEL, "Roaming protection", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "When a phone setting keeps roaming protection from working"
             }
         )
         val open = PendingIntent.getActivity(

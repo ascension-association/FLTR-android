@@ -49,6 +49,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,6 +84,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import org.ascensionassociation.fltr.data.Bedtime
+import org.ascensionassociation.fltr.data.ScheduleMode
+import org.ascensionassociation.fltr.data.allowanceWeek
+import org.ascensionassociation.fltr.data.baseAndOverrides
+import org.ascensionassociation.fltr.data.bedtimeOf
+import org.ascensionassociation.fltr.data.bedtimeWeek
+import org.ascensionassociation.fltr.data.dayGroups
+import org.ascensionassociation.fltr.data.modeOf
+import org.ascensionassociation.fltr.ui.sheets.DayGroupChips
+import org.ascensionassociation.fltr.ui.sheets.ScheduleModeRow
+import org.ascensionassociation.fltr.ui.sheets.fitSchedule
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.util.formatClockText
 
@@ -96,7 +107,7 @@ fun UserScreen(
     onBack: () -> Unit,
     onPause: (FltrUser, Boolean) -> Unit,
     onExtra: (FltrUser, Long) -> Unit,
-    onSetAllowance: (FltrUser, Long?) -> Unit,
+    onSetAllowance: (FltrUser, Long?, Map<String, Long>) -> Unit,
     onAddDevices: (FltrUser, List<DeviceBody>, Map<DeviceBody, String>) -> Unit,
     onRemoveDevice: (FltrUser, DeviceBody) -> Unit,
     onDelete: (FltrUser) -> Unit,
@@ -168,9 +179,9 @@ fun UserScreen(
         if (editAllowance) {
             AllowanceSheet(
                 name = user.name,
-                current = user.allowanceSeconds,
+                current = allowanceWeek(user),
                 canUseRulesDefault = user.managed,
-                onSave = { editAllowance = false; onSetAllowance(user, it) },
+                onSave = { seconds, days -> editAllowance = false; onSetAllowance(user, seconds, days) },
                 onDismiss = { editAllowance = false },
             )
         }
@@ -284,15 +295,24 @@ private fun PauseCard(user: FltrUser, onToggle: () -> Unit) {
 }
 
 /**
- * When the person's devices get no internet at all, every day. Off until
- * the parent turns it on; it starts at 10:30 PM to 4:30 AM. Times are the FLTR
- * appliance's, in its time zone, whatever the devices' clocks say.
+ * When the person's devices get no internet at all: every night alike, or
+ * night by night (FLTR 0.4.10), with nights off. Off until the parent turns
+ * it on; it starts at 9 PM to 6 AM. Times are the FLTR appliance's, in its
+ * time zone, whatever the devices' clocks say.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BedtimeCard(user: FltrUser, timeZone: String?, onSet: (Bedtime?) -> Unit) {
     val bt = user.bedtime
     var picking by rememberSaveable { mutableStateOf<String?>(null) } // "from" or "to"
+    val week = bt?.let { bedtimeWeek(it) }
+    // The mode is the parent's choice while here; nights alike still show as chosen.
+    var mode by rememberSaveable(bt == null) { mutableStateOf(week?.let { modeOf(it, nights = true) } ?: ScheduleMode.EVERY_DAY) }
+    var group by rememberSaveable { mutableIntStateOf(0) }
+    val groups = dayGroups(mode, nights = true)
+    val editing = groups[group.coerceAtMost(groups.lastIndex)]
+    val night = week?.get(editing.days.first())
+    val span = { n: Bedtime? -> n?.let { "${formatClockText(it.from)} to ${formatClockText(it.to)}" } ?: "none" }
     StickerCard(
         Modifier.fillMaxWidth(),
         color = if (user.bedtimeNow) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -304,11 +324,12 @@ private fun BedtimeCard(user: FltrUser, timeZone: String?, onSet: (Bedtime?) -> 
                 Text("Bedtime", style = MaterialTheme.typography.titleMedium)
                 Text(
                     when {
-                        bt == null -> "No internet at all on their devices at night."
+                        bt == null || week == null -> "No internet at all on their devices at night."
                         user.bedtimeNow -> "It's bedtime: no internet until " +
                             (parseTime(user.bedtimeEnds)?.atZone(applianceZone(timeZone))?.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
                                 ?: formatClockText(bt.to)) + "."
-                        else -> "No internet from ${formatClockText(bt.from)} to ${formatClockText(bt.to)}, every day."
+                        modeOf(week, nights = true) == ScheduleMode.EVERY_DAY -> "No internet from ${formatClockText(bt.from)} to ${formatClockText(bt.to)}, every night."
+                        else -> scheduleText(week, nights = true) { span(it) } + "."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -316,44 +337,81 @@ private fun BedtimeCard(user: FltrUser, timeZone: String?, onSet: (Bedtime?) -> 
             }
             Switch(checked = bt != null, onCheckedChange = { on -> onSet(if (on) Bedtime.DEFAULT else null) })
         }
-        if (bt != null) {
+        if (bt != null && week != null) {
+            Spacer(Modifier.height(10.dp))
+            ScheduleModeRow(mode, nights = true, onChange = { m ->
+                mode = m
+                group = 0
+                // Every night alike: the times most nights with a bedtime have.
+                val fitted = if (m == ScheduleMode.EVERY_DAY) bedtimeOf(week)?.let { Bedtime(it.from, it.to) }
+                else bedtimeOf(fitSchedule(week, m, nights = true))
+                if (fitted != bt) onSet(fitted)
+            })
+            if (groups.size > 1) {
+                Spacer(Modifier.height(8.dp))
+                DayGroupChips(groups, group, value = { span(week[it.days.first()]) }, onSelect = { group = it })
+            }
+            val setNight = { n: Bedtime? -> onSet(bedtimeOf(week + editing.days.associateWith { n })) }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picking = "from" }, modifier = Modifier.weight(1f)) {
-                    Text("From ${formatClockText(bt.from)}")
+                if (night != null) {
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picking = "from" }, modifier = Modifier.weight(1f)) {
+                        Text("From ${formatClockText(night.from)}")
+                    }
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picking = "to" }, modifier = Modifier.weight(1f)) {
+                        Text("To ${formatClockText(night.to)}")
+                    }
                 }
-                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picking = "to" }, modifier = Modifier.weight(1f)) {
-                    Text("To ${formatClockText(bt.to)}")
+            }
+            if (groups.size > 1) {
+                // A night off: no bedtime those nights, unless it's the last night with one.
+                val off = night == null
+                val others = week.filterKeys { it !in editing.days }.values.any { it != null }
+                if (off || others) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        Text("No bedtime these nights", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Switch(checked = off, onCheckedChange = { on ->
+                            setNight(if (on) null else (baseAndOverrides(week).first ?: Bedtime(Bedtime.DEFAULT.from, Bedtime.DEFAULT.to)))
+                        })
+                    }
                 }
             }
             Text(
                 "Their devices can't use the internet at all then, not just the apps FLTR manages. " +
+                    "A night's bedtime runs into the next morning. " +
                     "It follows FLTR's own clock" + (timeZone?.let { " ($it)" } ?: "") + "; changing a device's clock changes nothing.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
+            val which = picking
+            if (night != null && which != null) {
+                val current = java.time.LocalTime.parse(if (which == "from") night.from else night.to)
+                val state = rememberTimePickerState(initialHour = current.hour, initialMinute = current.minute)
+                AlertDialog(
+                    onDismissRequest = { picking = null },
+                    title = { Text((if (which == "from") "Bedtime starts" else "Bedtime ends") + if (groups.size > 1) ": ${editing.label}" else "") },
+                    text = { TimePicker(state = state) },
+                    confirmButton = {
+                        Button(shape = MaterialTheme.shapes.small, onClick = {
+                            val t = "%02d:%02d".format(state.hour, state.minute)
+                            val next = if (which == "from") night.copy(from = t) else night.copy(to = t)
+                            picking = null
+                            if (next.from != next.to) setNight(next)
+                        }) { Text("Set") }
+                    },
+                    dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { picking = null }) { Text("Cancel") } },
+                )
+            }
         }
     }
-    val which = picking
-    if (bt != null && which != null) {
-        val current = java.time.LocalTime.parse(if (which == "from") bt.from else bt.to)
-        val state = rememberTimePickerState(initialHour = current.hour, initialMinute = current.minute)
-        AlertDialog(
-            onDismissRequest = { picking = null },
-            title = { Text(if (which == "from") "Bedtime starts" else "Bedtime ends") },
-            text = { TimePicker(state = state) },
-            confirmButton = {
-                Button(shape = MaterialTheme.shapes.small, onClick = {
-                    val t = "%02d:%02d".format(state.hour, state.minute)
-                    val next = if (which == "from") bt.copy(from = t) else bt.copy(to = t)
-                    picking = null
-                    if (next.from != next.to) onSet(next)
-                }) { Text("Set") }
-            },
-            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { picking = null }) { Text("Cancel") } },
-        )
-    }
 }
+
+/**
+ * A weekly schedule for the parent: "School nights 9:00 PM to 6:00 AM; Fri
+ * and Sat nights 10:30 PM to 8:00 AM", or day by day.
+ */
+private fun <T> scheduleText(week: Map<String, T>, nights: Boolean, value: (T) -> String): String =
+    dayGroups(modeOf(week, nights), nights).joinToString("; ") { g -> "${g.label} ${value(week.getValue(g.days.first()))}" }
 
 /**
  * The PIN [user] signs in a new device with on FLTR's page, when sign-in
@@ -462,11 +520,23 @@ private fun AllowanceCard(user: FltrUser, onEdit: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Daily time", style = MaterialTheme.typography.titleMedium)
+                val week = allowanceWeek(user)
+                val amount = { s: Long -> if (s == 0L) "Always blocked" else formatDuration(s) }
                 Text(
-                    if (user.allowanceSeconds == 0L) "Always blocked" else "${formatDuration(user.allowanceSeconds)} every day",
+                    when (modeOf(week, nights = false)) {
+                        ScheduleMode.EVERY_DAY -> if (user.allowanceSeconds == 0L) "Always blocked" else "${formatDuration(user.allowanceSeconds)} every day"
+                        else -> "${amount(user.allowanceSeconds)} today"
+                    },
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                if (modeOf(week, nights = false) != ScheduleMode.EVERY_DAY) {
+                    Text(
+                        scheduleText(week, nights = false) { amount(it) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Icon(Icons.Rounded.Edit, contentDescription = "Change daily time")
         }

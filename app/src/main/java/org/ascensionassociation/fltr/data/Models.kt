@@ -164,7 +164,10 @@ data class ProtectionEvent(
 @Serializable
 data class FltrUser(
     val name: String,
+    /** Today's allowance. */
     @SerialName("allowance_seconds") val allowanceSeconds: Long = 0,
+    /** Each day's allowance ("mon" ... "sun"), when days differ (FLTR 0.4.10 and later). */
+    @SerialName("allowance_days") val allowanceDays: Map<String, Long>? = null,
     @SerialName("used_seconds") val usedSeconds: Long = 0,
     @SerialName("extra_seconds") val extraSeconds: Long = 0,
     @SerialName("remaining_seconds") val remainingSeconds: Long = 0,
@@ -193,14 +196,22 @@ data class FltrUser(
     val settingsDevices: List<UserDevice> get() = devices.filter { it.editable }
 }
 
-/** A daily time without internet, "HH:MM" to "HH:MM" (appliance time); [to] before [from] spans midnight. */
+/**
+ * A daily time without internet, "HH:MM" to "HH:MM" (appliance time); [to]
+ * before [from] spans midnight. [days] (FLTR 0.4.10) are nights of the week
+ * with a bedtime of their own, or none, by the day the night starts.
+ */
 @Serializable
-data class Bedtime(val from: String, val to: String) {
+data class Bedtime(val from: String, val to: String, val days: Map<String, BedtimeDay>? = null) {
     companion object {
         /** What a new bedtime starts as. */
-        val DEFAULT = Bedtime("22:30", "04:30")
+        val DEFAULT = Bedtime("21:00", "06:00")
     }
 }
+
+/** One night's own bedtime, or [off] for none that night. */
+@Serializable
+data class BedtimeDay(val from: String? = null, val to: String? = null, val off: Boolean = false)
 
 @Serializable
 data class UserDevice(
@@ -454,6 +465,8 @@ data class FltrRequest(
 @Serializable
 data class PutUserBody(
     @SerialName("allowance_seconds") val allowanceSeconds: Long? = null,
+    /** Days with their own allowance (FLTR 0.4.10); null keeps the user's, empty removes them. */
+    @SerialName("allowance_days") val allowanceDays: Map<String, Long>? = null,
     val devices: List<DeviceBody>? = null,
     /** True makes the user a shared device (FLTR 0.3.12); it stays shared once set. */
     val shared: Boolean? = null,

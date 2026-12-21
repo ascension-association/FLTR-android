@@ -39,6 +39,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +54,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToLong
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
+import org.ascensionassociation.fltr.data.DAY_KEYS
+import org.ascensionassociation.fltr.data.DayGroup
 import org.ascensionassociation.fltr.data.DeviceBody
+import org.ascensionassociation.fltr.data.ScheduleMode
+import org.ascensionassociation.fltr.data.baseAndOverrides
+import org.ascensionassociation.fltr.data.dayGroups
+import org.ascensionassociation.fltr.data.modeOf
 import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.util.displayName
@@ -102,29 +109,106 @@ fun AllowancePicker(seconds: Long, onChange: (Long) -> Unit, modifier: Modifier 
     }
 }
 
+/**
+ * Every day the same, weekends apart, or day by day: how a weekly schedule
+ * is set. [nights] names it for bedtime.
+ */
+@Composable
+fun ScheduleModeRow(mode: ScheduleMode, nights: Boolean, onChange: (ScheduleMode) -> Unit, modifier: Modifier = Modifier) {
+    val choices = listOf(
+        ScheduleMode.EVERY_DAY to if (nights) "Every night" else "Every day",
+        ScheduleMode.WEEKENDS to "Weekends differ",
+        ScheduleMode.EACH_DAY to if (nights) "Each night" else "Each day",
+    )
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+        choices.forEachIndexed { i, (m, label) ->
+            SegmentedButton(
+                selected = mode == m,
+                onClick = { onChange(m) },
+                shape = SegmentedButtonDefaults.itemShape(i, choices.size),
+                icon = {},
+            ) { Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium) }
+        }
+    }
+}
+
+/** Chips for the groups of days in a schedule, each with its value ([value]); picks the one to edit. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DayGroupChips(groups: List<DayGroup>, selected: Int, value: (DayGroup) -> String, onSelect: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        groups.forEachIndexed { i, g ->
+            FilterChip(selected = i == selected, onClick = { onSelect(i) }, label = { Text("${g.label} · ${value(g)}") })
+        }
+    }
+}
+
+/**
+ * [week] with the days of each of [mode]'s groups set alike: to the value
+ * most days have when every day is the same, else to the group's first day's.
+ */
+fun <T> fitSchedule(week: Map<String, T>, mode: ScheduleMode, nights: Boolean): Map<String, T> = when (mode) {
+    ScheduleMode.EVERY_DAY -> baseAndOverrides(week).first.let { base -> DAY_KEYS.associateWith { base } }
+    ScheduleMode.WEEKENDS -> dayGroups(mode, nights).flatMap { g -> g.days.map { it to week.getValue(g.days.first()) } }.toMap()
+    ScheduleMode.EACH_DAY -> week
+}
+
+/** A short duration for a chip: "2h", "1h 30m", "Block". */
+private fun chipDuration(seconds: Long): String = when {
+    seconds == 0L -> "Block"
+    seconds % 3600 == 0L -> "${seconds / 3600}h"
+    seconds < 3600 -> "${seconds / 60}m"
+    else -> "${seconds / 3600}h ${seconds % 3600 / 60}m"
+}
+
+/**
+ * The person's daily time, the same every day or different by day ([current],
+ * each day's). [onSave] gets the every-day value (null: FLTR's default) and
+ * the days that differ from it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AllowanceSheet(
     name: String,
-    current: Long,
+    current: Map<String, Long>,
     canUseRulesDefault: Boolean,
-    onSave: (Long?) -> Unit,
+    onSave: (Long?, Map<String, Long>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var seconds by remember { mutableFloatStateOf(current.toFloat()) }
+    var week by remember { mutableStateOf(current) }
+    var mode by remember { mutableStateOf(modeOf(current, nights = false)) }
+    var group by remember { mutableIntStateOf(0) }
+    val groups = dayGroups(mode, nights = false)
+    val editing = groups[group.coerceAtMost(groups.lastIndex)]
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Text("${displayName(name)}'s daily time", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(12.dp))
+            ScheduleModeRow(mode, nights = false, onChange = { m ->
+                mode = m
+                group = 0
+                week = fitSchedule(week, m, nights = false)
+            })
+            if (groups.size > 1) {
+                Spacer(Modifier.height(12.dp))
+                DayGroupChips(groups, group, value = { chipDuration(week.getValue(it.days.first())) }, onSelect = { group = it })
+            }
             Spacer(Modifier.height(16.dp))
-            AllowancePicker(seconds.toLong(), onChange = { seconds = it.toFloat() })
+            AllowancePicker(
+                week.getValue(editing.days.first()),
+                onChange = { v -> week = week + editing.days.associateWith { v } },
+            )
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (canUseRulesDefault) {
-                    TextButton(shape = MaterialTheme.shapes.small, onClick = { onSave(null) }) { Text("Use FLTR default") }
+                    TextButton(shape = MaterialTheme.shapes.small, onClick = { onSave(null, emptyMap()) }) { Text("Use FLTR default") }
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") }
-                Button(shape = MaterialTheme.shapes.small, onClick = { onSave(seconds.toLong()) }) { Text("Save") }
+                Button(shape = MaterialTheme.shapes.small, onClick = {
+                    val (base, days) = baseAndOverrides(week)
+                    onSave(base, days)
+                }) { Text("Save") }
             }
         }
     }

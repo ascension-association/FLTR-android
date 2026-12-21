@@ -23,6 +23,8 @@ import org.ascensionassociation.fltr.alerts.AlertPrefs
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.ApiException
 import org.ascensionassociation.fltr.data.Bedtime
+import org.ascensionassociation.fltr.data.allowanceWeek
+import org.ascensionassociation.fltr.data.baseAndOverrides
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.ApplianceFinder
 import org.ascensionassociation.fltr.data.CredentialStore
@@ -666,11 +668,21 @@ class FltrViewModel(
                 return@launchCall
             }
             throw e
+        } catch (e: ApiException.BadRequest) {
+            // Appliances before 0.4.10 refuse nights of their own.
+            if (bedtime?.days != null && e.message.orEmpty().contains("unknown field")) {
+                _messages.send("Update your FLTR appliance to set bedtime night by night")
+                return@launchCall
+            }
+            throw e
         }
         replaceUser(updated)
         _messages.send(
-            if (bedtime == null) "${displayName(user.name)} has no bedtime now"
-            else "${displayName(user.name)}'s bedtime is ${formatClockText(bedtime.from)} to ${formatClockText(bedtime.to)}"
+            when {
+                bedtime == null -> "${displayName(user.name)} has no bedtime now"
+                bedtime.days != null -> "Saved ${displayName(user.name)}'s bedtimes"
+                else -> "${displayName(user.name)}'s bedtime is ${formatClockText(bedtime.from)} to ${formatClockText(bedtime.to)}"
+            }
         )
     }
 
@@ -682,13 +694,27 @@ class FltrViewModel(
         )
     }
 
-    /** [seconds] null means "no override": the rules file and -allowance decide. */
-    fun setAllowance(user: FltrUser, seconds: Long?) = launchCall { api ->
+    /**
+     * [seconds] null means "no override": the rules file and -allowance
+     * decide. [days] are the days with an allowance of their own (FLTR
+     * 0.4.10); they're only sent when there are some or the user had some,
+     * as older appliances refuse them.
+     */
+    fun setAllowance(user: FltrUser, seconds: Long?, days: Map<String, Long> = emptyMap()) = launchCall { api ->
         val devices = user.settingsDevices.map { it.toBody() }
+        val sendDays = days.takeIf { it.isNotEmpty() || user.allowanceDays != null }
         if (seconds == null && devices.isEmpty()) {
             if (user.managed) api.deleteUser(user.name)
         } else {
-            api.putUser(user.name, PutUserBody(allowanceSeconds = seconds, devices = devices))
+            try {
+                api.putUser(user.name, PutUserBody(allowanceSeconds = seconds, allowanceDays = sendDays, devices = devices))
+            } catch (e: ApiException.BadRequest) {
+                if (sendDays != null && e.message.orEmpty().contains("unknown field")) {
+                    _messages.send("Update your FLTR appliance to set time day by day")
+                    return@launchCall
+                }
+                throw e
+            }
         }
         reloadUsers(api)
         _messages.send("Saved ${displayName(user.name)}'s daily time")
@@ -807,7 +833,7 @@ class FltrViewModel(
         if (label.isNotBlank() && label.trim() != device.name.orEmpty()) api.setName("mac", mac, label.trim())
         reloadUsers(api)
         refreshDevicesNow(api)
-        _messages.send("${displayName(name)} is a shared device, offline 10:30 PM to 4:30 AM")
+        _messages.send("${displayName(name)} is a shared device, offline 9 PM to 6 AM")
     }
 
     /** Says [device] is really itself after an impostor alert (a reset or update changed it). */
@@ -963,9 +989,11 @@ class FltrViewModel(
      * an override or comes from rules.txt, so for managed users the current
      * value is sent, which keeps it as it is today. For users only in
      * rules.txt nothing is sent, so their rules allowance keeps applying.
+     * With days of their own, the every-day value is the one most days have
+     * (today's may be a weekend's); the days are kept by leaving them out.
      */
     private fun bodyWithDevices(user: FltrUser, devices: List<DeviceBody>) = PutUserBody(
-        allowanceSeconds = if (user.managed) user.allowanceSeconds else null,
+        allowanceSeconds = if (user.managed) baseAndOverrides(allowanceWeek(user)).first else null,
         devices = devices,
         shared = user.shared.takeIf { it },
     )

@@ -601,7 +601,7 @@ private fun RemoteAccessCard(remote: RemoteStatus, mine: String?, onSet: (Boolea
                     on -> "On."
                     else -> "Change settings and see alerts from anywhere, not just on your home Wi-Fi. " +
                         "This phone reaches FLTR through FLTR's relays, which only pass along encrypted traffic. " +
-                        "Turn it on here, on your home Wi-Fi."
+                        "Enable while connected to your home Wi-Fi."
                 } + otherPhones,
                 style = style,
                 color = color,

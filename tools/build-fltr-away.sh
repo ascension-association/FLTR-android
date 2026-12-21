@@ -2,7 +2,7 @@
 # Builds fltr-away, the app's way to its appliance away from home, as
 # libfltraway.so for arm64 phones, into the jniLibs directory given as $1.
 # It's plain Go (no cgo, no NDK): FLTR-appliance's cmd/fltr-away at the
-# commit in tools/fltr-away.version. FLTR_APPLIANCE_DIR builds from a local
+# commit in tools/appliance.version. FLTR_APPLIANCE_DIR builds from a local
 # checkout instead, for trying changes before they're pushed.
 set -eu
 out="$1/arm64-v8a"
@@ -14,7 +14,7 @@ if [ -n "${FLTR_APPLIANCE_DIR:-}" ]; then
 	go build -trimpath -ldflags="-s -w -checklinkname=0" -o "$out/libfltraway.so" ./cmd/fltr-away
 	exit 0
 fi
-commit=$(tr -d '[:space:]' < "$here/fltr-away.version")
+commit=$(tr -d '[:space:]' < "$here/appliance.version")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"

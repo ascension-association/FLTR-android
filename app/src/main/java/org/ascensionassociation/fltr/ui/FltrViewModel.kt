@@ -219,6 +219,14 @@ class FltrViewModel(
 
     fun userOpened() { _openUser.value = null }
 
+    private val _protectOpen = MutableStateFlow(false)
+    /** The Protect this phone screen is open, over pairing or the tabs. */
+    val protectOpen: StateFlow<Boolean> = _protectOpen.asStateFlow()
+
+    fun openProtect() { _protectOpen.value = true }
+
+    fun closeProtect() { _protectOpen.value = false }
+
     private val _pairing = MutableStateFlow(credentials.load())
     val pairing: StateFlow<Pairing?> = _pairing.asStateFlow()
 

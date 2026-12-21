@@ -136,6 +136,7 @@ class MainActivity : FragmentActivity() {
         }
         if (intent?.getBooleanExtra(ProtectionAlerts.EXTRA_OPEN_DEVICES, false) == true) vm.showDevices()
         intent?.getStringExtra(ProtectionAlerts.EXTRA_OPEN_USER)?.let(vm::showUser)
+        if (intent?.action == ACTION_PROTECT) vm.openProtect()
     }
 
     /** fltr://pair?… from the system camera or another app. */
@@ -154,9 +155,11 @@ class MainActivity : FragmentActivity() {
         runCatching { startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) }
     }
 
-    private companion object {
-        const val KEY_LOCKED = "locked"
+    companion object {
+        /** Opens Protect this phone: Android's VPN settings link here. */
+        const val ACTION_PROTECT = "org.ascensionassociation.fltr.PROTECT"
+        private const val KEY_LOCKED = "locked"
         /** lockError while the phone has no screen lock (not shown as an error). */
-        const val NO_LOCK = "no-lock"
+        private const val NO_LOCK = "no-lock"
     }
 }

@@ -1,5 +1,7 @@
 package org.ascensionassociation.fltr.ui.appliance
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -25,6 +27,8 @@ import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Public
+import org.ascensionassociation.fltr.protect.ProtectState
+import org.ascensionassociation.fltr.protect.ProtectService
 import org.ascensionassociation.fltr.data.AdminPhone
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.QrCode2
@@ -121,6 +125,7 @@ fun ApplianceScreen(
     onRemovePhone: (AdminPhone) -> Unit = {},
     onInvitePhone: (onLink: (String?) -> Unit) -> Unit = {},
     onResetAppliance: () -> Unit = {},
+    onOpenProtect: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
         onLoadAllowlist()
@@ -254,6 +259,7 @@ fun ApplianceScreen(
             state.status?.takeIf { it.timezone != null }?.let { status ->
                 item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
             }
+            item { ProtectPhoneCard(onOpenProtect) }
             item { NotificationsCard() }
             item { AppearanceCard() }
             state.status?.let { status ->
@@ -915,6 +921,34 @@ private fun TimeZoneDialog(current: String, onPick: (String) -> Unit, onDismiss:
         confirmButton = {},
         dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** Protect this phone (FLTR 0.7.0): the phone filters itself away from home. */
+@Composable
+private fun ProtectPhoneCard(onOpen: () -> Unit) {
+    val status by ProtectService.status.collectAsStateWithLifecycle()
+    StickerCard(Modifier.fillMaxWidth(), onClick = onOpen) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Protect this phone", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                when (status.state) {
+                    ProtectState.On -> "On"
+                    ProtectState.Starting -> "Starting…"
+                    ProtectState.Off -> "Off"
+                },
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            "Filters this phone on any network, away from home too.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
 }
 
 /** Which notifications FLTR sends, for a parent who'd rather not be interrupted. */

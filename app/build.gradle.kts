@@ -5,6 +5,7 @@ plugins {
 }
 
 val fltrAwayDir = layout.buildDirectory.dir("generated/fltrAway/jniLibs")
+val fltrMobileAar = layout.buildDirectory.file("generated/fltrMobile/fltrmobile.aar")
 
 android {
     namespace = "org.ascensionassociation.fltr"
@@ -70,18 +71,33 @@ android {
 
 // fltr-away, the app's way to its appliance away from home: plain Go,
 // built by tools/build-fltr-away.sh from the FLTR-appliance commit in
-// tools/fltr-away.version, for arm64 phones.
+// tools/appliance.version, for arm64 phones.
 val buildFltrAway by tasks.registering(Exec::class) {
     val script = rootProject.file("tools/build-fltr-away.sh")
     inputs.file(script)
-    inputs.file(rootProject.file("tools/fltr-away.version"))
+    inputs.file(rootProject.file("tools/appliance.version"))
     inputs.property("localAppliance", providers.environmentVariable("FLTR_APPLIANCE_DIR").orElse(""))
     outputs.dir(fltrAwayDir)
     commandLine("sh", script.path, fltrAwayDir.get().asFile.path)
 }
 tasks.named("preBuild") { dependsOn(buildFltrAway) }
 
+// The on-device filter for Protect this phone (FLTR 0.7.0): FLTR-appliance's
+// mobile/ package at the same commit, bound by gomobile into an AAR by
+// tools/build-fltr-mobile.sh. It needs the NDK in the Android SDK.
+val buildFltrMobile by tasks.registering(Exec::class) {
+    val script = rootProject.file("tools/build-fltr-mobile.sh")
+    inputs.file(script)
+    inputs.file(rootProject.file("tools/appliance.version"))
+    inputs.property("localAppliance", providers.environmentVariable("FLTR_APPLIANCE_DIR").orElse(""))
+    outputs.file(fltrMobileAar)
+    val sdk = androidComponents.sdkComponents.sdkDirectory
+    doFirst { environment("ANDROID_HOME", sdk.get().asFile.path) }
+    commandLine("sh", script.path, fltrMobileAar.get().asFile.path)
+}
+
 dependencies {
+    implementation(files(fltrMobileAar).builtBy(buildFltrMobile))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)

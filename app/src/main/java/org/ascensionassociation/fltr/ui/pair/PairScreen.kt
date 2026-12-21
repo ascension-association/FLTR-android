@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,6 +60,7 @@ fun PairScreen(
     onConfirm: (org.ascensionassociation.fltr.data.Pairing) -> Unit,
     onSaveAnyway: (org.ascensionassociation.fltr.data.Pairing) -> Unit,
     onDismiss: () -> Unit,
+    onProtect: () -> Unit = {},
 ) {
     var showPaste by rememberSaveable { mutableStateOf(false) }
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
@@ -130,6 +132,23 @@ fun PairScreen(
                 Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
                 Text("Paste a pairing link instead")
+            }
+
+            Spacer(Modifier.height(24.dp))
+            // No appliance needed: the phone filters itself (FLTR 0.7.0).
+            StickerCard(Modifier.fillMaxWidth().widthIn(max = 480.dp), onClick = onProtect) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.size(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Protect this phone (free)", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "No appliance? FLTR can filter this phone on its own, on any network.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }

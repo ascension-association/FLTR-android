@@ -2,7 +2,7 @@
 
 The companion app for [FLTR-appliance](https://github.com/ascension-association/FLTR-appliance):
 see each family member's screen time at a glance, pause, grant extra time, set daily allowances,
-and choose which devices belong to whom, all from your phone on your home Wi-Fi.
+and choose which devices belong to whom, all from your phone on your home Wi-Fi. It can also filter the phone it runs on, anywhere, with or without an appliance.
 
 ## What it does
 
@@ -16,6 +16,12 @@ and choose which devices belong to whom, all from your phone on your home Wi-Fi.
 | **Settings**            | Protection, your router and the app connection's encryption, pairing (_Pair another admin phone_), _Admin phones_ (FLTR 0.6.0), _Manage FLTR away from home_ (FLTR 0.5.0, arm64 phones), allowed sites, notifications (new devices, online late at night, a device trying to reach many addresses, a risky connection, a smart home device sending far more than usual), sign-in for new devices, _Block malware and trackers_ (on by default with FLTR 0.4.9: OISD Big; off, OISD Small, basic ads only), _Watch for hacked devices_ (on by default with FLTR 0.4.11: an alert when a device tries to reach many internet addresses, and a smart home device that does is kept to its usual sites; with FLTR 0.4.12, risky connections too; with FLTR 0.4.14, a smart home device sending far more than it learned to in its first week), FLTR's time zone and daily reset, appearance, screen time categories, and a Danger Zone above About with _Forget this appliance_ and _Reset for a new owner_.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 It uses every endpoint of the FLTR app API v1 (`docs/API.md` upstream).
+
+### Protect this phone
+
+_Protect this phone (free)_ on the first screen, or the _Protect this phone_ card in Settings, filters the phone itself on any network, with no appliance needed (FLTR 0.7.0, arm64 phones). It's a VPN that carries only DNS: it routes just its two resolver addresses (`10.111.222.1` and `fd66:6c74:7200::1`), which are also its DNS servers, so every other connection goes around it, and the app is left out of it. FLTR-appliance's own filter, its `mobile/` package bound with gomobile, answers each lookup in the app with the appliance's default lists (OISD Big, adult content, malware and phishing, search engines without safe search) and safe search, sending allowed lookups to the appliance's default resolvers. The lists are kept on the phone and downloaded again once a day. The screen shows how many lookups it blocked today, how many sites are on the lists and when they were updated.
+
+On the home Wi-Fi of the paired appliance (proven by its pinned certificate), lookups go to the appliance unfiltered, since it filters them already with this phone's own rules there; on any network change the phone filters them itself until it has checked again. Protection comes back on after a restart or an app update, and Android's Always-on VPN keeps it on. _Block connections without VPN_ can't be used with it, because only lookups pass through FLTR's VPN: the app says so on its screen and with a notification. A Private DNS provider set on the phone goes around FLTR, and the screen asks to set it to Automatic or Off.
 
 ### Pairing and security
 
@@ -76,7 +82,7 @@ sdkmanager "platforms;android-37" "build-tools;36.0.0" "platform-tools"
 ./gradlew installDebug           # onto a connected phone or emulator
 ```
 
-Building also needs Go: `tools/build-fltr-away.sh` builds `libfltraway.so` for arm64 from the FLTR-appliance commit in `tools/fltr-away.version` (no cgo, no NDK), and `preBuild` runs it. To try an FLTR-appliance change before it's pushed, set `FLTR_APPLIANCE_DIR` to a local checkout.
+Building also needs Go: `tools/build-fltr-away.sh` builds `libfltraway.so` for arm64 from the FLTR-appliance commit in `tools/appliance.version` (no cgo, no NDK), and `preBuild` runs it. `tools/build-fltr-mobile.sh` builds the filter behind Protect this phone from the same commit's `mobile/` package, an AAR bound with gomobile, which needs the Android NDK: install it with Android Studio's SDK Manager (SDK Tools, NDK (Side by side)) or `sdkmanager "ndk;<version>"`. To try an FLTR-appliance change before it's pushed, set `FLTR_APPLIANCE_DIR` to a local checkout.
 
 Library and tool versions are in `gradle/libs.versions.toml` and `gradle/wrapper/gradle-wrapper.properties`, kept current by Renovate. The app is `minSdk 26`, `compileSdk 37.1` and `targetSdk 37`. On Android 17 the app asks for the local-network permission ("Nearby devices"),
 which it needs to reach the appliance.
@@ -96,11 +102,12 @@ adb shell am start -a android.intent.action.VIEW -d "'fltr://pair?…'"   # the 
 ```
 app/src/main/java/org/ascensionassociation/fltr/
   data/        Pairing link parser, pinned TLS, API client, models, Keystore storage
+  protect/     Protect this phone: the DNS-only VPN service, its notice and restart
   ui/          ViewModel, navigation, theme, components, and one package per screen
   util/        Formatting helpers
 app/src/test/  Pairing, API (against a real HTTPS server with a self-signed cert), formatting
 branding/      Logo SVG and font license
-tools/         svg2vector.py, mock_fltr.py, build-fltr-away.sh and fltr-away.version
+tools/         svg2vector.py, mock_fltr.py, build-fltr-away.sh, build-fltr-mobile.sh and appliance.version
 ```
 
 ## License

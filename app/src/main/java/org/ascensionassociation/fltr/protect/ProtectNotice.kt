@@ -19,7 +19,8 @@ object ProtectNotice {
     const val LOCKDOWN_TITLE = "Turn off “Block connections without VPN”"
     const val LOCKDOWN_TEXT =
         "With it on, Android blocks every connection that doesn't pass through FLTR's VPN. FLTR's VPN only " +
-            "carries lookups, so websites and apps can't connect. Leave Always-on VPN on."
+            "carries lookups, so websites and apps can't connect. In VPN settings, tap the gear next to FLTR to " +
+            "turn it off, and leave Always-on VPN on."
 
     fun lockdown(context: Context) {
         if (!ProtectionAlerts.allowed(context)) return
@@ -38,7 +39,7 @@ object ProtectNotice {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(LOCKDOWN_TITLE)
             .setContentText(LOCKDOWN_TEXT)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$LOCKDOWN_TEXT Tap to open VPN settings."))
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$LOCKDOWN_TEXT Tap here to open VPN settings."))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

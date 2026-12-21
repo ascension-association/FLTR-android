@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ListItem
@@ -103,6 +104,10 @@ fun AllowancePicker(seconds: Long, onChange: (Long) -> Unit, modifier: Modifier 
                     selected = seconds == minutes * 60,
                     onClick = { onChange(minutes * 60) },
                     label = { Text(if (minutes == 0L) "Block" else formatDuration(minutes * 60)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
@@ -126,6 +131,12 @@ fun ScheduleModeRow(mode: ScheduleMode, nights: Boolean, onChange: (ScheduleMode
                 selected = mode == m,
                 onClick = { onChange(m) },
                 shape = SegmentedButtonDefaults.itemShape(i, choices.size),
+                // The app's purple, not Material's green, which clashes on a purple card.
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                    activeBorderColor = MaterialTheme.colorScheme.primary,
+                ),
                 icon = {},
             ) { Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium) }
         }
@@ -138,7 +149,15 @@ fun ScheduleModeRow(mode: ScheduleMode, nights: Boolean, onChange: (ScheduleMode
 fun DayGroupChips(groups: List<DayGroup>, selected: Int, value: (DayGroup) -> String, onSelect: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         groups.forEachIndexed { i, g ->
-            FilterChip(selected = i == selected, onClick = { onSelect(i) }, label = { Text("${g.label} · ${value(g)}") })
+            FilterChip(
+                selected = i == selected,
+                onClick = { onSelect(i) },
+                label = { Text("${g.label} · ${value(g)}") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            )
         }
     }
 }
@@ -151,67 +170,6 @@ fun <T> fitSchedule(week: Map<String, T>, mode: ScheduleMode, nights: Boolean): 
     ScheduleMode.EVERY_DAY -> baseAndOverrides(week).first.let { base -> DAY_KEYS.associateWith { base } }
     ScheduleMode.WEEKENDS -> dayGroups(mode, nights).flatMap { g -> g.days.map { it to week.getValue(g.days.first()) } }.toMap()
     ScheduleMode.EACH_DAY -> week
-}
-
-/** A short duration for a chip: "2h", "1h 30m", "Block". */
-private fun chipDuration(seconds: Long): String = when {
-    seconds == 0L -> "Block"
-    seconds % 3600 == 0L -> "${seconds / 3600}h"
-    seconds < 3600 -> "${seconds / 60}m"
-    else -> "${seconds / 3600}h ${seconds % 3600 / 60}m"
-}
-
-/**
- * The person's daily time, the same every day or different by day ([current],
- * each day's). [onSave] gets the every-day value (null: FLTR's default) and
- * the days that differ from it.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AllowanceSheet(
-    name: String,
-    current: Map<String, Long>,
-    canUseRulesDefault: Boolean,
-    onSave: (Long?, Map<String, Long>) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var week by remember { mutableStateOf(current) }
-    var mode by remember { mutableStateOf(modeOf(current, nights = false)) }
-    var group by remember { mutableIntStateOf(0) }
-    val groups = dayGroups(mode, nights = false)
-    val editing = groups[group.coerceAtMost(groups.lastIndex)]
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-            Text("${displayName(name)}'s daily time", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(12.dp))
-            ScheduleModeRow(mode, nights = false, onChange = { m ->
-                mode = m
-                group = 0
-                week = fitSchedule(week, m, nights = false)
-            })
-            if (groups.size > 1) {
-                Spacer(Modifier.height(12.dp))
-                DayGroupChips(groups, group, value = { chipDuration(week.getValue(it.days.first())) }, onSelect = { group = it })
-            }
-            Spacer(Modifier.height(16.dp))
-            AllowancePicker(
-                week.getValue(editing.days.first()),
-                onChange = { v -> week = week + editing.days.associateWith { v } },
-            )
-            Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (canUseRulesDefault) {
-                    TextButton(shape = MaterialTheme.shapes.small, onClick = { onSave(null, emptyMap()) }) { Text("Use FLTR default") }
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(shape = MaterialTheme.shapes.small, onClick = onDismiss) { Text("Cancel") }
-                Button(shape = MaterialTheme.shapes.small, onClick = {
-                    val (base, days) = baseAndOverrides(week)
-                    onSave(base, days)
-                }) { Text("Save") }
-            }
-        }
-    }
 }
 
 /** A device the person can pick: seen on the network, not yet theirs. */

@@ -24,7 +24,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
@@ -50,6 +50,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -73,7 +74,7 @@ import org.ascensionassociation.fltr.ui.components.TimeRing
 import org.ascensionassociation.fltr.ui.family.statusLine
 import org.ascensionassociation.fltr.ui.matches
 import org.ascensionassociation.fltr.ui.sheets.AddDeviceSheet
-import org.ascensionassociation.fltr.ui.sheets.AllowanceSheet
+import org.ascensionassociation.fltr.ui.sheets.AllowancePicker
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.displayDeviceValue
 import org.ascensionassociation.fltr.util.displayName
@@ -99,6 +100,12 @@ import org.ascensionassociation.fltr.util.formatClockText
 
 private val EXTRA_CHOICES = listOf(15L, 30L, 60L, 120L)
 
+/** Daily time when the parent turns a limit on: 2 hours every day. */
+private const val DEFAULT_ALLOWANCE = 2 * 3600L
+
+/** Daily time with no limit: all day. */
+private const val NO_LIMIT = 24 * 3600L
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserScreen(
@@ -117,7 +124,6 @@ fun UserScreen(
 ) {
     val user = state.user(name)
     var menu by rememberSaveable { mutableStateOf(false) }
-    var editAllowance by rememberSaveable { mutableStateOf(false) }
     var addDevice by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
@@ -161,7 +167,13 @@ fun UserScreen(
             item { TodayCard(user) }
             item { PauseCard(user, onToggle = { onPause(user, !user.paused) }) }
             item { ExtraTimeCard(user, onExtra = { onExtra(user, it) }) }
-            item { AllowanceCard(user, onEdit = { editAllowance = true }) }
+            item {
+                AllowanceCard(
+                    user,
+                    canUseRulesDefault = user.managed,
+                    onSet = { seconds, days -> onSetAllowance(user, seconds, days) },
+                )
+            }
             item { BedtimeCard(user, timeZone = state.status?.timezone, onSet = { onSetBedtime(user, it) }) }
             // Only on appliances with sign-in.
             if (state.signIn != null && !user.shared) item { PinCard(user, signInOn = state.signIn, onSet = { onSetPin(user, it) }) }
@@ -176,15 +188,6 @@ fun UserScreen(
             item { RecentBlocks(state.blocks.filter { it.user == user.name && !it.allowed && !it.isChange }.take(8)) }
         }
 
-        if (editAllowance) {
-            AllowanceSheet(
-                name = user.name,
-                current = allowanceWeek(user),
-                canUseRulesDefault = user.managed,
-                onSave = { seconds, days -> editAllowance = false; onSetAllowance(user, seconds, days) },
-                onDismiss = { editAllowance = false },
-            )
-        }
         if (addDevice) {
             val mine = user.devices.map { it.toBody() }
             AddDeviceSheet(
@@ -514,31 +517,97 @@ private fun ExtraTimeCard(user: FltrUser, onExtra: (Long) -> Unit) {
     }
 }
 
+/**
+ * The person's daily time, set like bedtime: the switch turns a daily limit
+ * on, starting at [DEFAULT_ALLOWANCE] every day, and off (all day, every
+ * day: FLTR has no "no limit", so it's 24 hours). The amount can differ by
+ * day. [onSet] gets the every-day value (null: FLTR's default) and the days
+ * that differ from it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AllowanceCard(user: FltrUser, onEdit: () -> Unit) {
-    StickerCard(Modifier.fillMaxWidth(), onClick = onEdit) {
+private fun AllowanceCard(user: FltrUser, canUseRulesDefault: Boolean, onSet: (Long?, Map<String, Long>) -> Unit) {
+    val week = allowanceWeek(user)
+    val limited = week.values.any { it < NO_LIMIT }
+    var editingAmount by rememberSaveable { mutableStateOf(false) }
+    // The mode is the parent's choice while here; days alike still show as chosen.
+    var mode by rememberSaveable(limited) { mutableStateOf(modeOf(week, nights = false)) }
+    var group by rememberSaveable { mutableIntStateOf(0) }
+    val groups = dayGroups(mode, nights = false)
+    val editing = groups[group.coerceAtMost(groups.lastIndex)]
+    val amount = { s: Long -> if (s == 0L) "Always blocked" else formatDuration(s) }
+    val setWeek = { w: Map<String, Long> -> baseAndOverrides(w).let { (base, days) -> onSet(base, days) } }
+    StickerCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Daily time", style = MaterialTheme.typography.titleMedium)
-                val week = allowanceWeek(user)
-                val amount = { s: Long -> if (s == 0L) "Always blocked" else formatDuration(s) }
                 Text(
-                    when (modeOf(week, nights = false)) {
-                        ScheduleMode.EVERY_DAY -> if (user.allowanceSeconds == 0L) "Always blocked" else "${formatDuration(user.allowanceSeconds)} every day"
-                        else -> "${amount(user.allowanceSeconds)} today"
+                    when {
+                        !limited -> "No daily limit on the apps FLTR manages."
+                        modeOf(week, nights = false) == ScheduleMode.EVERY_DAY ->
+                            if (user.allowanceSeconds == 0L) "Always blocked, every day." else "${formatDuration(user.allowanceSeconds)} every day."
+                        else -> "${amount(user.allowanceSeconds)} today. " + scheduleText(week, nights = false) { amount(it) } + "."
                     },
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (modeOf(week, nights = false) != ScheduleMode.EVERY_DAY) {
-                    Text(
-                        scheduleText(week, nights = false) { amount(it) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
-            Icon(Icons.Rounded.Edit, contentDescription = "Change daily time")
+            Switch(checked = limited, onCheckedChange = { on -> onSet(if (on) DEFAULT_ALLOWANCE else NO_LIMIT, emptyMap()) })
+        }
+        if (limited) {
+            Spacer(Modifier.height(10.dp))
+            ScheduleModeRow(mode, nights = false, onChange = { m ->
+                mode = m
+                group = 0
+                val fitted = fitSchedule(week, m, nights = false)
+                if (fitted != week) setWeek(fitted)
+            })
+            if (groups.size > 1) {
+                Spacer(Modifier.height(8.dp))
+                DayGroupChips(groups, group, value = { amount(week.getValue(it.days.first())) }, onSelect = { group = it })
+            }
+            val current = week.getValue(editing.days.first())
+            OutlinedButton(
+                shape = MaterialTheme.shapes.small,
+                onClick = { editingAmount = true },
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            ) {
+                Text(if (current == 0L) "Always blocked" else "${formatDuration(current)} a day")
+            }
+            Text(
+                "Shared by all of ${displayName(user.name)}'s devices. Only active use of the apps FLTR manages counts; " +
+                    "web browsing, schoolwork and calls don't.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            if (editingAmount) {
+                var picked by rememberSaveable { mutableLongStateOf(current) }
+                AlertDialog(
+                    onDismissRequest = { editingAmount = false },
+                    title = { Text("Daily time" + if (groups.size > 1) ": ${editing.label}" else "") },
+                    text = { AllowancePicker(picked, onChange = { picked = it }) },
+                    confirmButton = {
+                        Button(shape = MaterialTheme.shapes.small, onClick = {
+                            editingAmount = false
+                            val next = week + editing.days.associateWith { picked }
+                            if (next != week) setWeek(next)
+                        }) { Text("Set") }
+                    },
+                    dismissButton = {
+                        Row {
+                            if (canUseRulesDefault) {
+                                TextButton(shape = MaterialTheme.shapes.small, onClick = { editingAmount = false; onSet(null, emptyMap()) }) {
+                                    Text("FLTR default")
+                                }
+                            }
+                            TextButton(shape = MaterialTheme.shapes.small, onClick = { editingAmount = false }) { Text("Cancel") }
+                        }
+                    },
+                )
+            }
         }
     }
 }

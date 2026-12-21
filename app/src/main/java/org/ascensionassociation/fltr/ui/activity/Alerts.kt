@@ -396,6 +396,7 @@ fun EventDetailsDialog(
         event.user?.let { "Person" to displayName(it) },
         event.devices.takeIf { it.isNotEmpty() }?.let { (if (it.size > 1) "Devices" else "Device") to it.joinToString(", ") },
         event.sites.takeIf { it.isNotEmpty() }?.let { (if (event.kind == ProtectionEvent.KIND_RISKY_CONNECTION) "Sites" else "Services") to it.joinToString(", ") },
+        event.software.takeIf { it.isNotEmpty() }?.let { "Matches" to it.joinToString(", ") },
         event.addresses.takeIf { it > 0 }?.let { "Tried" to "$it addresses" + event.ports.takeIf { p -> p.isNotEmpty() }?.let { p -> ", on ports ${p.joinToString(", ")}" }.orEmpty() },
         when {
             from != null && to != null -> "When" to "${at(from)} to ${formatClock(to)}"

@@ -128,6 +128,8 @@ data class ProtectionEvent(
      * [mac] and the sites it was seen with in [sites].
      */
     val risks: List<String> = emptyList(),
+    /** For [RISK_KNOWN_MALWARE] and [RISK_TESTING_TOOL] (FLTR 0.4.13): what the device's fingerprint is listed as. */
+    val software: List<String> = emptyList(),
 ) {
     /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
     val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_IMPOSTOR || kind == KIND_MANY_ADDRESSES || kind == KIND_RISKY_CONNECTION
@@ -169,6 +171,8 @@ data class ProtectionEvent(
         const val RISK_EXPLOIT = "possible_exploit"
         const val RISK_PASSWORD = "clear_text_password"
         const val RISK_MADE_UP_NAME = "dga_domain"
+        const val RISK_KNOWN_MALWARE = "known_malware"
+        const val RISK_TESTING_TOOL = "testing_tool"
         /** The router offers IPv6 ([Protection.ipv6]), and [KIND_IPV6_OFF] when it stopped. */
         const val KIND_IPV6 = "ipv6"
         const val KIND_IPV6_OFF = "ipv6_off"

@@ -530,7 +530,8 @@ private fun ThreatAlertsCard(on: Boolean, onSet: (Boolean) -> Unit) {
             "FLTR tells you when a device tries to reach many addresses on the internet, as a taken-over camera or computer does. " +
                 "A smart home device that does is kept to its usual sites, so it keeps working. " +
                 "With FLTR 0.4.12 or newer, it also tells you about risky connections: a password sent without encryption, " +
-                "a known exploit pattern, or a machine-made site name of the kind unwanted software uses.",
+                "a known exploit pattern, a machine-made site name of the kind unwanted software uses, " +
+                "or, with FLTR 0.4.13, the fingerprint of known unwanted software.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

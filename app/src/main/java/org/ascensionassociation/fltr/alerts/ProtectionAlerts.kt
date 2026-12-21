@@ -369,6 +369,8 @@ object ProtectionAlerts {
             ProtectionEvent.RISK_EXPLOIT -> " sent a known exploit pattern"
             ProtectionEvent.RISK_PASSWORD -> " sent a password unencrypted"
             ProtectionEvent.RISK_MADE_UP_NAME -> " reached a machine-made name"
+            ProtectionEvent.RISK_KNOWN_MALWARE -> " matched known unwanted software"
+            ProtectionEvent.RISK_TESTING_TOOL -> " ran a security testing tool"
             else -> " made an unusual connection"
         }
         ProtectionEvent.KIND_IPV6 -> "IPv6 gets around FLTR"

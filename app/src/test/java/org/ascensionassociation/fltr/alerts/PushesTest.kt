@@ -142,6 +142,12 @@ class PushesTest {
         assertEquals("Front door camera sent a password unencrypted", ProtectionAlerts.title(e))
         assertEquals("Front door camera reached a machine-made name", ProtectionAlerts.title(e.copy(risks = listOf(ProtectionEvent.RISK_MADE_UP_NAME))))
         assertEquals("Front door camera made an unusual connection", ProtectionAlerts.title(e.copy(risks = listOf("something_new"))))
+        val m = org.ascensionassociation.fltr.data.FltrApi.JSON.decodeFromString(
+            ProtectionEvent.serializer(),
+            """{"id": 9, "kind": "risky_connection", "message": "m", "devices": ["Front door camera"], "risks": ["known_malware"], "software": ["Havoc"], "sites": ["c2.example"]}""",
+        )
+        assertEquals(listOf("Havoc"), m.software)
+        assertEquals("Front door camera matched known unwanted software", ProtectionAlerts.title(m))
         val body = org.ascensionassociation.fltr.data.FltrApi.JSON.encodeToString(
             org.ascensionassociation.fltr.data.ExpectedBody.serializer(),
             org.ascensionassociation.fltr.data.ExpectedBody(ProtectionEvent.KIND_MANY_ADDRESSES),

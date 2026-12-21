@@ -326,6 +326,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onDecide = vm::decide,
                     onPauseHome = vm::pauseHome,
                     onResumeHome = vm::resumeHome,
+                    threat = org.ascensionassociation.fltr.ui.activity.ThreatActions(vm::alertExpected, vm::letGo),
                     onOpenAlerts = {
                         // Everyone's alerts, as on the card, not the person last picked there.
                         nav.navigate(Tab.Activity.route) {
@@ -383,6 +384,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onAllowOnDevice = { mac, what, domain -> vm.allowOnDevice(mac, what, domain, true) },
                     requested = activityFilter,
                     onFiltered = vm::activityFiltered,
+                    threat = org.ascensionassociation.fltr.ui.activity.ThreatActions(vm::alertExpected, vm::letGo),
                 )
             }
             composable(Tab.Metrics.route) {
@@ -418,6 +420,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onSetSignIn = vm::setSignIn,
                     onSetIpv6Blocked = vm::setIpv6Blocked,
                     onSetOisdBig = vm::setOisdBig,
+                    onSetThreatAlerts = vm::setThreatAlerts,
                 )
             }
             composable(

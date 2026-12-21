@@ -27,6 +27,8 @@ class PushesTest {
         fun event(kind: String) = ProtectionEvent(id = kind.hashCode().toLong(), kind = kind)
         assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_NIGHT)))
         assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_IMPOSTOR)))
+        assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_MANY_ADDRESSES)))
+        assertEquals(true, event(ProtectionEvent.KIND_MANY_ADDRESSES).grows)
         assertEquals(true, event(ProtectionEvent.KIND_BYPASS).grows)
         assertEquals(false, event(ProtectionEvent.KIND_BYPASS).warning)
         for (k in listOf(ProtectionEvent.KIND_BYPASS, ProtectionEvent.KIND_OFFLINE, ProtectionEvent.KIND_WAITING, ProtectionEvent.KIND_REQUEST, ProtectionEvent.KIND_STEER_CONFLICT)) {
@@ -110,5 +112,19 @@ class PushesTest {
         // Trying again over an hour later, the same night (past midnight): notified again.
         val (later, _) = ProtectionAlerts.newBlocks(listOf(bedtime(t0.plusSeconds(5400), "aa:bb:cc:dd:ee:01")), keys2, zone, t0)
         assertEquals(1, later.size)
+    }
+
+    @Test
+    fun manyAddressesParsesAndNamesTheDevice() {
+        val e = org.ascensionassociation.fltr.data.FltrApi.JSON.decodeFromString(
+            ProtectionEvent.serializer(),
+            """{"id": 7, "kind": "many_addresses", "message": "m", "device": "mac aa:bb:cc:dd:ee:20", "mac": "aa:bb:cc:dd:ee:20",
+               "devices": ["Living room plug"], "minutes": 2, "addresses": 80, "ports": [23], "held": true}""",
+        )
+        assertEquals("aa:bb:cc:dd:ee:20", e.mac)
+        assertEquals(80, e.addresses)
+        assertEquals(listOf(23), e.ports)
+        assertEquals("Living room plug is kept to its usual sites", ProtectionAlerts.title(e))
+        assertEquals("Living room plug tried to reach many addresses", ProtectionAlerts.title(e.copy(held = false)))
     }
 }

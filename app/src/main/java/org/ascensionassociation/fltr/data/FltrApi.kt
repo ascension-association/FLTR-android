@@ -163,6 +163,22 @@ class FltrApi(
     /** Whether malware and trackers are blocked with OISD Big rather than Small. Appliances before 0.4.8 answer 404. */
     suspend fun oisd(): OisdSetting = get(url("oisd"), OisdSetting.serializer())
 
+    /** Whether FLTR watches for devices behaving as if taken over (FLTR 0.4.11). */
+    suspend fun threatAlerts(): ThreatAlertsSetting = get(url("threat-alerts"), ThreatAlertsSetting.serializer())
+
+    suspend fun setThreatAlerts(on: Boolean): ThreatAlertsSetting =
+        call("PUT", url("threat-alerts"), json(ThreatAlertsSetting.serializer(), ThreatAlertsSetting(on)), ThreatAlertsSetting.serializer())
+
+    /** "That was expected" for the device with [mac]'s alerts of [kind] (FLTR 0.4.11). */
+    suspend fun expected(mac: String, kind: String) {
+        execute("PUT", url("devices", mac, "expected"), json(ExpectedBody.serializer(), ExpectedBody(kind)))
+    }
+
+    /** Lets a device FLTR keeps to its usual sites reach any site again (FLTR 0.4.11). */
+    suspend fun releaseKept(mac: String) {
+        execute("DELETE", url("devices", mac, "kept"), null)
+    }
+
     suspend fun setOisdBig(big: Boolean): OisdSetting =
         call("PUT", url("oisd"), json(OisdSetting.serializer(), OisdSetting(big)), OisdSetting.serializer())
 

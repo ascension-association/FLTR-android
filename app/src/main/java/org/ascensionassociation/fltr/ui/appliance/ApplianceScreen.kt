@@ -1,5 +1,6 @@
 package org.ascensionassociation.fltr.ui.appliance
 
+import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -109,6 +110,7 @@ fun ApplianceScreen(
     onSetSignIn: (Boolean) -> Unit = {},
     onSetIpv6Blocked: (Boolean) -> Unit = {},
     onSetOisdBig: (Boolean) -> Unit = {},
+    onSetThreatAlerts: (Boolean) -> Unit = {},
     onResetAppliance: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
@@ -195,6 +197,7 @@ fun ApplianceScreen(
             state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
             state.ipv6Blocked?.let { blocked -> item { Ipv6BlockCard(blocked, onSetIpv6Blocked) } }
             state.oisdBig?.let { big -> item { OisdCard(big, onSetOisdBig) } }
+            state.threatAlerts?.let { on -> item { ThreatAlertsCard(on, onSetThreatAlerts) } }
             state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
             state.status?.takeIf { it.timezone != null }?.let { status ->
                 item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
@@ -503,6 +506,29 @@ private fun OisdCard(big: Boolean, onSet: (Boolean) -> Unit) {
         Spacer(Modifier.height(6.dp))
         Text(
             "By default, FLTR blocks ads, phishing, malvertising, malware, spyware, ransomware, cryptojacking, and telemetry/tracking. Disable to only block basic ads.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Whether FLTR watches for devices behaving as if something unwanted took
+ * them over (FLTR 0.4.11), on by default.
+ */
+@Composable
+private fun ThreatAlertsCard(on: Boolean, onSet: (Boolean) -> Unit) {
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.GppMaybe, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Watch for hacked devices", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Switch(checked = on, onCheckedChange = onSet)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "FLTR tells you when a device tries to reach many addresses on the internet, as a taken-over camera or computer does. " +
+                "A smart home device that does is kept to its usual sites, so it keeps working.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

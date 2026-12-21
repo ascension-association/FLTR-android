@@ -137,7 +137,7 @@ fun DevicesScreen(
     // What needs a parent: waiting to sign in, blocked, maybe posing as a smart
     // home device, or nobody's yet but just connected or likely someone's.
     val attention = devices.filter {
-        it.held || it.blocked || it.impostor ||
+        it.held || it.blocked || it.impostor || it.keptSince != null ||
             (it.user == null && !it.smartHome && (it.justConnected(now) || suggestions[it] != null))
     }
     val byPerson = state.users.mapNotNull { u ->
@@ -393,6 +393,11 @@ private fun DeviceCard(
                     "Not itself?",
                     container = MaterialTheme.colorScheme.errorContainer,
                     content = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                device.keptSince != null -> Pill(
+                    "Kept to its usual sites",
+                    container = FltrTheme.colors.warnContainer,
+                    content = MaterialTheme.colorScheme.onSurface,
                 )
                 device.smartHome -> Pill(if (device.locked) "Locked to its sites" else "Learning its sites")
                 device.held -> Pill(

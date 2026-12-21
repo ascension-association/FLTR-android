@@ -97,6 +97,8 @@ data class HomeState(
     val ipv6Blocked: Boolean? = null,
     /** Whether malware and trackers are blocked (OISD Big); null from an appliance without the switch (before 0.4.8). */
     val oisdBig: Boolean? = null,
+    /** Whether FLTR watches for devices behaving as if taken over; null with an appliance before 0.4.11. */
+    val threatAlerts: Boolean? = null,
     /** Whether the whole home is paused; null from an appliance without it (before 0.3.13). */
     val homePause: HomePause? = null,
 ) {
@@ -446,6 +448,33 @@ class FltrViewModel(
         _messages.send(if (now) "FLTR blocks malware and trackers again" else "FLTR now blocks only basic ads")
     }
 
+    /** Turns watching for devices behaving as if taken over on or off. */
+    fun setThreatAlerts(on: Boolean) = launchCall { api ->
+        val now = api.setThreatAlerts(on).on
+        _home.update { it.copy(threatAlerts = now) }
+        _messages.send(if (now) "FLTR watches for devices reaching many addresses again" else "FLTR no longer watches for devices reaching many addresses")
+    }
+
+    /** "That was expected", for a threat alert: no more such alerts for the device for a week, and it's let go if kept. */
+    fun alertExpected(event: ProtectionEvent) = launchCall { api ->
+        val mac = event.mac ?: return@launchCall
+        api.expected(mac, event.kind)
+        refreshDevicesNow(api)
+        _messages.send("Got it: no such alerts for ${event.devices.firstOrNull() ?: "it"} for a week")
+    }
+
+    /** Lets a device FLTR keeps to its usual sites reach any site again. */
+    fun letGo(event: ProtectionEvent) = launchCall { api ->
+        val mac = event.mac ?: return@launchCall
+        try {
+            api.releaseKept(mac)
+        } catch (e: ApiException.NotFound) {
+            // Already let go (a day passed, or another phone did it).
+        }
+        refreshDevicesNow(api)
+        _messages.send("${event.devices.firstOrNull() ?: "The device"} can reach any site again")
+    }
+
     /** Turns sign-in for new devices on or off. */
     fun setSignIn(enabled: Boolean) = launchCall { api ->
         val now = api.setSignIn(enabled).enabled
@@ -609,6 +638,11 @@ class FltrViewModel(
             } catch (e: ApiException.NotFound) {
                 null // an appliance without the switch
             }
+            val threatAlerts = try {
+                api.threatAlerts().on
+            } catch (e: ApiException.NotFound) {
+                null // an appliance from before threat alerts
+            }
             val homePause = try {
                 api.homePause()
             } catch (e: ApiException.NotFound) {
@@ -621,7 +655,7 @@ class FltrViewModel(
                 it.copy(
                     status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
                     newEvents = unseen, requests = requests, signIn = signIn, sessions = sessions, ipv6Blocked = ipv6Blocked,
-                    oisdBig = oisdBig, homePause = homePause,
+                    oisdBig = oisdBig, threatAlerts = threatAlerts, homePause = homePause,
                 )
             }
         } catch (e: ApiException) {

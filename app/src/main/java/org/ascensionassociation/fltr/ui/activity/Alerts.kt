@@ -1,5 +1,8 @@
 package org.ascensionassociation.fltr.ui.activity
 
+import org.ascensionassociation.fltr.ui.lock.AppLock
+import androidx.fragment.app.FragmentActivity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -183,6 +186,7 @@ fun bedtimeAction(users: List<FltrUser>, onOpenUser: (String) -> Unit): (Protect
 private fun eventIcon(event: ProtectionEvent) = when {
     event.kind == ProtectionEvent.KIND_BYPASS -> Icons.Rounded.VpnLock
     event.kind == ProtectionEvent.KIND_IMPOSTOR -> Icons.Rounded.GppMaybe
+    event.kind == ProtectionEvent.KIND_MANY_ADDRESSES -> Icons.Rounded.GppMaybe
     event.warning -> Icons.Rounded.Warning
     event.kind == ProtectionEvent.KIND_REQUEST -> Icons.Rounded.NotificationsActive
     event.kind == ProtectionEvent.KIND_NIGHT -> Icons.Rounded.Bedtime
@@ -308,6 +312,7 @@ fun AlertsCard(
     onClear: (AlertItem) -> Unit,
     onSetBedtime: (ProtectionEvent) -> (() -> Unit)? = { null },
     devices: List<SeenDevice> = emptyList(),
+    threat: ThreatActions = ThreatActions(),
 ) {
     var details by remember { mutableStateOf<AlertItem?>(null) }
     StickerCard(Modifier.fillMaxWidth(), onClick = onOpen) {
@@ -350,6 +355,7 @@ fun AlertsCard(
         is AlertItem.Event -> EventDetailsDialog(
             it.event,
             onSetBedtime = onSetBedtime(it.event)?.let { set -> { details = null; set() } },
+            threat = threat,
             onSeeAll = { details = null; onOpen() },
             onClear = { details = null; onClear(it) },
             onDismiss = { details = null },
@@ -374,6 +380,7 @@ fun AlertsCard(
 fun EventDetailsDialog(
     event: ProtectionEvent,
     onSetBedtime: (() -> Unit)? = null,
+    threat: ThreatActions = ThreatActions(),
     onSeeAll: (() -> Unit)? = null,
     onClear: (() -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -388,6 +395,7 @@ fun EventDetailsDialog(
         event.user?.let { "Person" to displayName(it) },
         event.devices.takeIf { it.isNotEmpty() }?.let { (if (it.size > 1) "Devices" else "Device") to it.joinToString(", ") },
         event.sites.takeIf { it.isNotEmpty() }?.let { "Services" to it.joinToString(", ") },
+        event.addresses.takeIf { it > 0 }?.let { "Tried" to "$it addresses" + event.ports.takeIf { p -> p.isNotEmpty() }?.let { p -> ", on ports ${p.joinToString(", ")}" }.orEmpty() },
         when {
             from != null && to != null -> "When" to "${at(from)} to ${formatClock(to)}"
             from != null -> "Since" to at(from)
@@ -406,6 +414,25 @@ fun EventDetailsDialog(
                     Row {
                         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
                         Text(value, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                if (event.kind == ProtectionEvent.KIND_MANY_ADDRESSES && event.mac != null) {
+                    val context = LocalContext.current
+                    Row {
+                        TextButton(shape = MaterialTheme.shapes.small, onClick = { onDismiss(); threat.expected(event) }) { Text("That was expected") }
+                        if (event.held) {
+                            TextButton(shape = MaterialTheme.shapes.small, onClick = {
+                                // Letting it out undoes FLTR's protection: ask for the phone's unlock again.
+                                val activity = context as? FragmentActivity
+                                if (activity == null) {
+                                    onDismiss(); threat.letGo(event)
+                                } else {
+                                    AppLock.get(activity).authenticate(activity, "Let it reach any site") { error ->
+                                        if (error == null) { onDismiss(); threat.letGo(event) }
+                                    }
+                                }
+                            }) { Text("Let it reach any site") }
+                        }
                     }
                 }
             }
@@ -548,3 +575,9 @@ private fun SwipeToClear(onClear: () -> Unit, content: @Composable () -> Unit) {
     LaunchedEffect(cleared) { if (cleared) onClear() }
     SwipeToDismissBox(state = state, backgroundContent = {}) { content() }
 }
+
+/** What a parent can do about a threat alert: "That was expected", and letting a kept device reach any site. */
+class ThreatActions(
+    val expected: (ProtectionEvent) -> Unit = {},
+    val letGo: (ProtectionEvent) -> Unit = {},
+)

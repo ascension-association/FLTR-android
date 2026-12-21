@@ -111,9 +111,20 @@ data class ProtectionEvent(
     val devices: List<String> = emptyList(),
     /** For [KIND_BYPASS]: the VPN or proxy services looked up (also [user], [from] and [devices]). */
     val sites: List<String> = emptyList(),
+    /**
+     * For [KIND_MANY_ADDRESSES] (FLTR 0.4.11): the device ("mac ..." or
+     * "ip ...") and its MAC address, how many internet addresses it tried in
+     * [minutes] minutes, the worm ports among them, and whether FLTR keeps
+     * it to the addresses its own lookups gave it.
+     */
+    val device: String? = null,
+    val mac: String? = null,
+    val addresses: Int = 0,
+    val ports: List<Int> = emptyList(),
+    val held: Boolean = false,
 ) {
     /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
-    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_IMPOSTOR
+    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_IMPOSTOR || kind == KIND_MANY_ADDRESSES
 
     /**
      * [message], for showing. Appliances before 0.4.4 worded [KIND_BYPASS]
@@ -133,7 +144,7 @@ data class ProtectionEvent(
         )
 
     /** Kinds the appliance updates as they go on (one per person per night or day): their notifications are kept up to date. */
-    val grows: Boolean get() = kind == KIND_NIGHT || kind == KIND_BYPASS
+    val grows: Boolean get() = kind == KIND_NIGHT || kind == KIND_BYPASS || kind == KIND_MANY_ADDRESSES
 
     companion object {
         const val KIND_WAITING = "waiting"
@@ -145,6 +156,8 @@ data class ProtectionEvent(
         const val KIND_BYPASS = "bypass_attempt"
         /** Something using a smart home device's address says it's another device (FLTR 0.3.12): one per device per day. */
         const val KIND_IMPOSTOR = "smart_home_impostor"
+        /** A device tried to reach many internet addresses (FLTR 0.4.11): one per device per day. */
+        const val KIND_MANY_ADDRESSES = "many_addresses"
         /** The router offers IPv6 ([Protection.ipv6]), and [KIND_IPV6_OFF] when it stopped. */
         const val KIND_IPV6 = "ipv6"
         const val KIND_IPV6_OFF = "ipv6_off"
@@ -291,6 +304,8 @@ data class SeenDevice(
     val locked: Boolean = false,
     @SerialName("learned_sites") val learnedSites: List<String> = emptyList(),
     val impostor: Boolean = false,
+    /** Since when FLTR keeps it to the addresses its own lookups give it, after it tried to reach many (FLTR 0.4.11). */
+    @SerialName("kept_since") val keptSince: String? = null,
     /** Sites a parent allowed on this device only (FLTR 0.3.12 and later). */
     @SerialName("allowed_sites") val allowedSites: List<String> = emptyList(),
 ) {
@@ -546,6 +561,14 @@ data class Ipv6Setting(val blocked: Boolean)
  */
 @Serializable
 data class OisdSetting(val big: Boolean)
+
+/** Whether FLTR watches for devices behaving as if taken over (FLTR 0.4.11). */
+@Serializable
+data class ThreatAlertsSetting(val on: Boolean)
+
+/** "That was expected", for a threat alert of [kind] (FLTR 0.4.11). */
+@Serializable
+data class ExpectedBody(val kind: String)
 
 @Serializable
 data class PinBody(val pin: String)

@@ -86,6 +86,7 @@ fun ActivityScreen(
     /** Filters a notification asked for, applied once; then [onFiltered]. */
     requested: org.ascensionassociation.fltr.ui.ActivityFilter? = null,
     onFiltered: () -> Unit = {},
+    threat: ThreatActions = ThreatActions(),
 ) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
@@ -200,6 +201,7 @@ fun ActivityScreen(
         EventDetailsDialog(
             ev,
             onSetBedtime = bedtimeAction(state.users, onOpenUser)(ev)?.let { set -> { eventDetails = null; set() } },
+            threat = threat,
             onDismiss = { eventDetails = null },
         )
     }

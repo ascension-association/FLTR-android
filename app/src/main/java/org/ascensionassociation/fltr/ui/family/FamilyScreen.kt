@@ -95,6 +95,7 @@ fun FamilyScreen(
     onOpenAlerts: () -> Unit = {},
     onPauseHome: (Long) -> Unit = {},
     onResumeHome: () -> Unit = {},
+    threat: org.ascensionassociation.fltr.ui.activity.ThreatActions = org.ascensionassociation.fltr.ui.activity.ThreatActions(),
 ) {
     // One Alerts card: important protection events not seen yet (not protected,
     // offline, IPv6, wrong PINs) are pinned on top until the full list is opened,
@@ -148,6 +149,7 @@ fun FamilyScreen(
                         onClear = { prefs.clearFromHome(it.stableKey, newest.mapNotNull { a -> a.time }.minOrNull()) },
                         onSetBedtime = bedtimeAction(state.users, onOpenUser),
                         devices = state.devices,
+                        threat = threat,
                     ) }
             }
             if (state.loaded && state.users.isEmpty()) {

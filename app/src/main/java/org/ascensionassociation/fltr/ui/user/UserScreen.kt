@@ -308,6 +308,7 @@ private fun PauseCard(user: FltrUser, onToggle: () -> Unit) {
 private fun BedtimeCard(user: FltrUser, timeZone: String?, onSet: (Bedtime?) -> Unit) {
     val bt = user.bedtime
     var picking by rememberSaveable { mutableStateOf<String?>(null) } // "from" or "to"
+    var editingNight by rememberSaveable { mutableStateOf(false) } // a chip's nights, in a dialog
     val week = bt?.let { bedtimeWeek(it) }
     // The mode is the parent's choice while here; nights alike still show as chosen.
     var mode by rememberSaveable(bt == null) { mutableStateOf(week?.let { modeOf(it, nights = true) } ?: ScheduleMode.EVERY_DAY) }
@@ -350,33 +351,55 @@ private fun BedtimeCard(user: FltrUser, timeZone: String?, onSet: (Bedtime?) -> 
                 else bedtimeOf(fitSchedule(week, m, nights = true))
                 if (fitted != bt) onSet(fitted)
             })
-            if (groups.size > 1) {
-                Spacer(Modifier.height(8.dp))
-                DayGroupChips(groups, group, value = { span(week[it.days.first()]) }, onSelect = { group = it })
-            }
             val setNight = { n: Bedtime? -> onSet(bedtimeOf(week + editing.days.associateWith { n })) }
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (night != null) {
-                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picking = "from" }, modifier = Modifier.weight(1f)) {
-                        Text("From ${formatClockText(night.from)}")
-                    }
-                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picking = "to" }, modifier = Modifier.weight(1f)) {
-                        Text("To ${formatClockText(night.to)}")
+            val times = @Composable {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (night != null) {
+                        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picking = "from" }, modifier = Modifier.weight(1f)) {
+                            Text("From ${formatClockText(night.from)}")
+                        }
+                        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { picking = "to" }, modifier = Modifier.weight(1f)) {
+                            Text("To ${formatClockText(night.to)}")
+                        }
                     }
                 }
             }
             if (groups.size > 1) {
+                // Tapping nights opens them, to change their times or give them none.
+                Spacer(Modifier.height(8.dp))
+                DayGroupChips(groups, group, value = { span(week[it.days.first()]) }, onSelect = { group = it; editingNight = true })
+                Text(
+                    "Tap nights to change them.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            } else {
+                Spacer(Modifier.height(10.dp))
+                times()
+            }
+            if (editingNight && groups.size > 1) {
                 // A night off: no bedtime those nights, unless it's the last night with one.
                 val off = night == null
                 val others = week.filterKeys { it !in editing.days }.values.any { it != null }
-                if (off || others) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                        Text("No bedtime these nights", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Switch(checked = off, onCheckedChange = { on ->
-                            setNight(if (on) null else (baseAndOverrides(week).first ?: Bedtime(Bedtime.DEFAULT.from, Bedtime.DEFAULT.to)))
-                        })
-                    }
-                }
+                AlertDialog(
+                    onDismissRequest = { editingNight = false },
+                    title = { Text("Bedtime: ${editing.label}") },
+                    text = {
+                        Column {
+                            times()
+                            if (off || others) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                                    Text("No bedtime these nights", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                    Switch(checked = off, onCheckedChange = { on ->
+                                        setNight(if (on) null else (baseAndOverrides(week).first ?: Bedtime(Bedtime.DEFAULT.from, Bedtime.DEFAULT.to)))
+                                    })
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { editingNight = false }) { Text("Done") } },
+                )
             }
             Text(
                 "Their devices can't use the internet at all then, not just the apps FLTR manages. " +
@@ -566,15 +589,24 @@ private fun AllowanceCard(user: FltrUser, canUseRulesDefault: Boolean, onSet: (L
             })
             if (groups.size > 1) {
                 Spacer(Modifier.height(8.dp))
-                DayGroupChips(groups, group, value = { amount(week.getValue(it.days.first())) }, onSelect = { group = it })
+                // Tapping days opens them, to change their time.
+                DayGroupChips(groups, group, value = { amount(week.getValue(it.days.first())) }, onSelect = { group = it; editingAmount = true })
+                Text(
+                    "Tap days to change them.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
             val current = week.getValue(editing.days.first())
-            OutlinedButton(
-                shape = MaterialTheme.shapes.small,
-                onClick = { editingAmount = true },
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            ) {
-                Text(if (current == 0L) "Always blocked" else "${formatDuration(current)} a day")
+            if (groups.size == 1) {
+                OutlinedButton(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { editingAmount = true },
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                ) {
+                    Text(if (current == 0L) "Always blocked" else "${formatDuration(current)} a day")
+                }
             }
             Text(
                 "Shared by all of ${displayName(user.name)}'s devices. Only active use of the apps FLTR manages counts; " +

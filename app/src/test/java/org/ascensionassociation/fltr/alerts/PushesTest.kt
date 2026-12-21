@@ -32,6 +32,9 @@ class PushesTest {
         assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_RISKY_CONNECTION)))
         assertEquals(true, event(ProtectionEvent.KIND_RISKY_CONNECTION).grows)
         assertEquals(true, event(ProtectionEvent.KIND_RISKY_CONNECTION).warning)
+        assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_LARGE_UPLOAD)))
+        assertEquals(true, event(ProtectionEvent.KIND_LARGE_UPLOAD).grows)
+        assertEquals(true, event(ProtectionEvent.KIND_LARGE_UPLOAD).warning)
         assertEquals(true, event(ProtectionEvent.KIND_BYPASS).grows)
         assertEquals(false, event(ProtectionEvent.KIND_BYPASS).warning)
         for (k in listOf(ProtectionEvent.KIND_BYPASS, ProtectionEvent.KIND_OFFLINE, ProtectionEvent.KIND_WAITING, ProtectionEvent.KIND_REQUEST, ProtectionEvent.KIND_STEER_CONFLICT)) {

@@ -458,7 +458,8 @@ class FltrViewModel(
     /**
      * "That was expected", for a threat alert: for many addresses, no more
      * such alerts for the device for a week, and it's let go if kept; for a
-     * risky connection, none for that risk on those sites again.
+     * risky connection, none for that risk on those sites again; for a
+     * large upload, that much is the device's usual hour now.
      */
     fun alertExpected(event: ProtectionEvent) = launchCall { api ->
         val mac = event.mac ?: return@launchCall
@@ -471,7 +472,19 @@ class FltrViewModel(
         }
         api.expected(mac, event.kind)
         refreshDevicesNow(api)
+        if (event.kind == ProtectionEvent.KIND_LARGE_UPLOAD) {
+            _messages.send("Got it: FLTR takes that much as usual for $who now")
+            return@launchCall
+        }
         _messages.send("Got it: no such alerts for $who for a week")
+    }
+
+    /** Blocks the device a threat alert is about from the internet (PUT /blocked/{mac}). */
+    fun blockFromAlert(event: ProtectionEvent) = launchCall { api ->
+        val mac = event.mac ?: return@launchCall
+        api.setBlocked(mac, true)
+        refreshDevicesNow(api)
+        _messages.send("${event.devices.firstOrNull() ?: "The device"} is blocked from the internet. Let it back online from the Devices tab.")
     }
 
     /** Lets a device FLTR keeps to its usual sites reach any site again. */

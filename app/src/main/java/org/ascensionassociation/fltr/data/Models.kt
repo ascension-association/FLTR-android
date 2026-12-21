@@ -130,9 +130,18 @@ data class ProtectionEvent(
     val risks: List<String> = emptyList(),
     /** For [RISK_KNOWN_MALWARE] and [RISK_TESTING_TOOL] (FLTR 0.4.13): what the device's fingerprint is listed as. */
     val software: List<String> = emptyList(),
+    /**
+     * For [KIND_LARGE_UPLOAD] (FLTR 0.4.14): what the smart home device sent
+     * to the internet in its unusual hours that day (over [minutes]: 60 per
+     * hour), its usual hour, and the sites most of it went to, with [device]
+     * and [mac].
+     */
+    val bytes: Long = 0,
+    @SerialName("usual_bytes") val usualBytes: Long = 0,
+    val servers: List<String> = emptyList(),
 ) {
     /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
-    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_IMPOSTOR || kind == KIND_MANY_ADDRESSES || kind == KIND_RISKY_CONNECTION
+    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_IMPOSTOR || kind == KIND_MANY_ADDRESSES || kind == KIND_RISKY_CONNECTION || kind == KIND_LARGE_UPLOAD
 
     /**
      * [message], for showing. Appliances before 0.4.4 worded [KIND_BYPASS]
@@ -152,7 +161,7 @@ data class ProtectionEvent(
         )
 
     /** Kinds the appliance updates as they go on (one per person per night or day): their notifications are kept up to date. */
-    val grows: Boolean get() = kind == KIND_NIGHT || kind == KIND_BYPASS || kind == KIND_MANY_ADDRESSES || kind == KIND_RISKY_CONNECTION
+    val grows: Boolean get() = kind == KIND_NIGHT || kind == KIND_BYPASS || kind == KIND_MANY_ADDRESSES || kind == KIND_RISKY_CONNECTION || kind == KIND_LARGE_UPLOAD
 
     companion object {
         const val KIND_WAITING = "waiting"
@@ -168,6 +177,8 @@ data class ProtectionEvent(
         const val KIND_MANY_ADDRESSES = "many_addresses"
         /** A device's connection had a flow risk (FLTR 0.4.12): one per device, risk and day. */
         const val KIND_RISKY_CONNECTION = "risky_connection"
+        /** A smart home device sent far more than its usual hour (FLTR 0.4.14): one per device per day. */
+        const val KIND_LARGE_UPLOAD = "large_upload"
         const val RISK_EXPLOIT = "possible_exploit"
         const val RISK_PASSWORD = "clear_text_password"
         const val RISK_MADE_UP_NAME = "dga_domain"

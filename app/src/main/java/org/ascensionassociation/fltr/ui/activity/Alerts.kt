@@ -54,6 +54,7 @@ import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.FltrUser
 import org.ascensionassociation.fltr.data.ProtectionEvent
 import org.ascensionassociation.fltr.data.SeenDevice
+import org.ascensionassociation.fltr.data.formatBytes
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.appliance.friendlyCategories
 import org.ascensionassociation.fltr.ui.components.StickerCard
@@ -188,6 +189,7 @@ private fun eventIcon(event: ProtectionEvent) = when {
     event.kind == ProtectionEvent.KIND_IMPOSTOR -> Icons.Rounded.GppMaybe
     event.kind == ProtectionEvent.KIND_MANY_ADDRESSES -> Icons.Rounded.GppMaybe
     event.kind == ProtectionEvent.KIND_RISKY_CONNECTION -> Icons.Rounded.GppMaybe
+    event.kind == ProtectionEvent.KIND_LARGE_UPLOAD -> Icons.Rounded.GppMaybe
     event.warning -> Icons.Rounded.Warning
     event.kind == ProtectionEvent.KIND_REQUEST -> Icons.Rounded.NotificationsActive
     event.kind == ProtectionEvent.KIND_NIGHT -> Icons.Rounded.Bedtime
@@ -397,6 +399,8 @@ fun EventDetailsDialog(
         event.devices.takeIf { it.isNotEmpty() }?.let { (if (it.size > 1) "Devices" else "Device") to it.joinToString(", ") },
         event.sites.takeIf { it.isNotEmpty() }?.let { (if (event.kind == ProtectionEvent.KIND_RISKY_CONNECTION) "Sites" else "Services") to it.joinToString(", ") },
         event.software.takeIf { it.isNotEmpty() }?.let { "Matches" to it.joinToString(", ") },
+        event.bytes.takeIf { it > 0 }?.let { "Sent" to formatBytes(it) + if (event.usualBytes > 0) " (usually ${formatBytes(event.usualBytes)} an hour)" else "" },
+        event.servers.takeIf { it.isNotEmpty() }?.let { "Mostly to" to it.joinToString(", ") },
         event.addresses.takeIf { it > 0 }?.let { "Tried" to "$it addresses" + event.ports.takeIf { p -> p.isNotEmpty() }?.let { p -> ", on ports ${p.joinToString(", ")}" }.orEmpty() },
         when {
             from != null && to != null -> "When" to "${at(from)} to ${formatClock(to)}"
@@ -420,6 +424,12 @@ fun EventDetailsDialog(
                 }
                 if (event.kind == ProtectionEvent.KIND_RISKY_CONNECTION && event.mac != null && event.risks.isNotEmpty() && event.sites.isNotEmpty()) {
                     TextButton(shape = MaterialTheme.shapes.small, onClick = { onDismiss(); threat.expected(event) }) { Text("That was expected") }
+                }
+                if (event.kind == ProtectionEvent.KIND_LARGE_UPLOAD && event.mac != null) {
+                    Row {
+                        TextButton(shape = MaterialTheme.shapes.small, onClick = { onDismiss(); threat.expected(event) }) { Text("That was expected") }
+                        TextButton(shape = MaterialTheme.shapes.small, onClick = { onDismiss(); threat.block(event) }) { Text("Block it from the internet") }
+                    }
                 }
                 if (event.kind == ProtectionEvent.KIND_MANY_ADDRESSES && event.mac != null) {
                     val context = LocalContext.current
@@ -585,4 +595,5 @@ private fun SwipeToClear(onClear: () -> Unit, content: @Composable () -> Unit) {
 class ThreatActions(
     val expected: (ProtectionEvent) -> Unit = {},
     val letGo: (ProtectionEvent) -> Unit = {},
+    val block: (ProtectionEvent) -> Unit = {},
 )

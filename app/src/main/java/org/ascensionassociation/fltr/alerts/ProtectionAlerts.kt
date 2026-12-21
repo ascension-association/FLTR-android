@@ -107,7 +107,7 @@ object ProtectionAlerts {
      */
     fun pushes(e: ProtectionEvent): Boolean =
         e.kind == ProtectionEvent.KIND_NIGHT || e.kind == ProtectionEvent.KIND_IMPOSTOR || e.kind == ProtectionEvent.KIND_MANY_ADDRESSES ||
-            e.kind == ProtectionEvent.KIND_RISKY_CONNECTION
+            e.kind == ProtectionEvent.KIND_RISKY_CONNECTION || e.kind == ProtectionEvent.KIND_LARGE_UPLOAD
 
     /** Whether [e] gets a notification: a settings change, going online at bedtime, or an adult site. */
     fun pushes(e: BlockEntry): Boolean =
@@ -373,6 +373,7 @@ object ProtectionAlerts {
             ProtectionEvent.RISK_TESTING_TOOL -> " ran a security testing tool"
             else -> " made an unusual connection"
         }
+        ProtectionEvent.KIND_LARGE_UPLOAD -> "${e.devices.firstOrNull() ?: "A smart home device"} sent far more than usual"
         ProtectionEvent.KIND_IPV6 -> "IPv6 gets around FLTR"
         ProtectionEvent.KIND_IPV6_OFF -> "IPv6 no longer gets around FLTR"
         ProtectionEvent.KIND_ONE_WAY -> "FLTR fixed a way around it"

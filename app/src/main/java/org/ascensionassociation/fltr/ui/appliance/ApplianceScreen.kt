@@ -202,6 +202,7 @@ fun ApplianceScreen(
                 status.protection?.ipv6?.let { offer -> item { Ipv6Card(offer, state.devices, router) } }
                 item { StatusCard(status, router, pairing.address) }
             }
+            state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
             item { HouseholdPageCard(https = state.status?.pageHttps == true) }
             item { ProtectPhoneCard(onOpenProtect) }
             item {
@@ -228,13 +229,6 @@ fun ApplianceScreen(
             state.remote?.takeIf { it.available }?.let { remote ->
                 item { RemoteAccessCard(remote, pairing.away?.peerId, onSetRemoteAccess, onCheckRemote) }
             }
-            state.signIn?.let { on ->
-                item {
-                    SignInCard(on, state.users.any { it.hasPin }) { v ->
-                        if (v) onSetSignIn(true) else confirmAway("Turn off sign-in") { onSetSignIn(false) }
-                    }
-                }
-            }
             state.ipv6Blocked?.let { blocked ->
                 item {
                     Ipv6BlockCard(blocked) { v ->
@@ -256,7 +250,6 @@ fun ApplianceScreen(
                     }
                 }
             }
-            state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
             state.status?.takeIf { it.timezone != null }?.let { status ->
                 item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
             }
@@ -264,6 +257,13 @@ fun ApplianceScreen(
             item { AppearanceCard() }
             state.status?.let { status ->
                 item { ScreenTimeCard(status, state.protocols, onChange = { onLoadProtocols(); choosing = true }) }
+            }
+            state.signIn?.let { on ->
+                item {
+                    SignInCard(on, state.users.any { it.hasPin }) { v ->
+                        if (v) onSetSignIn(true) else confirmAway("Turn off sign-in") { onSetSignIn(false) }
+                    }
+                }
             }
             item { DangerZoneCard(onForget = { confirmForget = true }) }
             item { AboutCard() }

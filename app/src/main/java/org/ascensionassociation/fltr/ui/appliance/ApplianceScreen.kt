@@ -535,7 +535,7 @@ private fun RemoteAccessCard(remote: RemoteStatus, mine: String?, onSet: (Boolea
     val others = remote.phones.count { it.peerId != mine }
     // Until every relay holds a place for the appliance, it's still enabling: check again every few seconds.
     val enabling = on && !remote.away && (remote.relayCount == 0 || remote.reserved < remote.relayCount)
-    // After two minutes it shows a warning instead of the spinner, and keeps checking, less often.
+    // After a minute it shows a warning instead of the spinner, and keeps checking, less often.
     var stuck by remember { mutableStateOf(false) }
     LaunchedEffect(enabling) {
         stuck = false
@@ -544,7 +544,7 @@ private fun RemoteAccessCard(remote: RemoteStatus, mine: String?, onSet: (Boolea
         while (true) {
             delay(if (stuck) 15_000 else 3_000)
             onCheck()
-            if (System.currentTimeMillis() - started > 120_000) stuck = true
+            if (System.currentTimeMillis() - started > 60_000) stuck = true
         }
     }
     val otherPhones = when (others) {

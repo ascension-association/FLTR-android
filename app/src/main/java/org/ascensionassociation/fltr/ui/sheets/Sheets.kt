@@ -34,6 +34,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -96,6 +97,8 @@ fun AllowancePicker(seconds: Long, onChange: (Long) -> Unit, modifier: Modifier 
             },
             // Snaps to 15 minutes in onValueChange; `steps` would draw 95 tick marks.
             valueRange = 0f..MAX_MINUTES.toFloat(),
+            // The unfilled track in the app's purple, not Material's green.
+            colors = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.primaryContainer),
             modifier = Modifier.padding(vertical = 8.dp),
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

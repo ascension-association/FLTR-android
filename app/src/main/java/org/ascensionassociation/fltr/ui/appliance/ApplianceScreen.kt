@@ -598,7 +598,7 @@ private fun RemoteAccessCard(remote: RemoteStatus, mine: String?, onSet: (Boolea
             Text(
                 when {
                     on && remote.away -> "You're connected away from home."
-                    on -> "On."
+                    on -> "Active. FLTR is reachable through ${remote.reserved} of its ${remote.relayCount} relays."
                     else -> "Change settings and see alerts from anywhere, not just on your home Wi-Fi. " +
                         "This phone reaches FLTR through FLTR's relays, which only pass along encrypted traffic. " +
                         "Enable while connected to your home Wi-Fi."

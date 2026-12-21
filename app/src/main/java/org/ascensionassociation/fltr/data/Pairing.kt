@@ -21,6 +21,12 @@ data class Pairing(
     val pin: String,
     /** Set while this phone has remote access to the appliance (FLTR 0.5.0). */
     val away: AwayAccess? = null,
+    /**
+     * This phone's ID on the appliance, once it has traded the pairing code's
+     * token for its own (FLTR 0.6.0, see [PhoneToken]); null while [token]
+     * is still the pairing code's, or with an appliance from before.
+     */
+    val phoneId: String? = null,
 ) {
 
     /** The host (and port, if not 443) to show people, e.g. `192.168.1.1:8443`. */

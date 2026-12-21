@@ -25,6 +25,8 @@ import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Public
+import org.ascensionassociation.fltr.data.AdminPhone
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.fragment.app.FragmentActivity
 import org.ascensionassociation.fltr.ui.lock.AppLock
@@ -116,6 +118,8 @@ fun ApplianceScreen(
     onSetThreatAlerts: (Boolean) -> Unit = {},
     onSetRemoteAccess: (Boolean) -> Unit = {},
     onCheckRemote: () -> Unit = {},
+    onRemovePhone: (AdminPhone) -> Unit = {},
+    onInvitePhone: (onLink: (String?) -> Unit) -> Unit = {},
     onResetAppliance: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
@@ -127,7 +131,17 @@ fun ApplianceScreen(
     var choosing by rememberSaveable { mutableStateOf(false) }
     // Not saveable: after the app has been away, the unlock is asked for again.
     var showPairCode by remember { mutableStateOf(false) }
+    var pairLink by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf<AdminPhone?>(null) }
     val context = LocalContext.current
+    // Away from home, changes that weaken protection or cut people off ask for the phone's unlock first,
+    // in case the phone isn't in its parent's hands.
+    val away = state.remote?.away == true
+    val confirmAway: (String, () -> Unit) -> Unit = { title, action ->
+        val activity = context as? FragmentActivity
+        if (!away || activity == null) action()
+        else AppLock.get(activity).authenticate(activity, title) { error -> if (error == null) action() }
+    }
     // Pull down to load the appliance's status again (e.g. its version after an update).
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -188,24 +202,54 @@ fun ApplianceScreen(
                     onPairPhone = {
                         // The code carries the token: ask for the phone's unlock again before showing it.
                         val activity = context as? FragmentActivity
-                        if (activity == null) {
+                        val show = {
+                            pairLink = null
                             showPairCode = true
+                            onInvitePhone { link -> if (link == null) showPairCode = false else pairLink = link }
+                        }
+                        if (activity == null) {
+                            show()
                         } else {
                             AppLock.get(activity).authenticate(activity, "Show the pairing code") { error ->
-                                if (error == null) showPairCode = true
+                                if (error == null) show()
                             }
                         }
                     },
                 )
             }
+            state.phones?.let { phones -> item { AdminPhonesCard(phones, onRemove = { removing = it }) } }
             state.remote?.takeIf { it.available }?.let { remote ->
                 item { RemoteAccessCard(remote, pairing.away?.peerId, onSetRemoteAccess, onCheckRemote) }
             }
             item { HouseholdPageCard(https = state.status?.pageHttps == true) }
-            state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
-            state.ipv6Blocked?.let { blocked -> item { Ipv6BlockCard(blocked, onSetIpv6Blocked) } }
-            state.oisdBig?.let { big -> item { OisdCard(big, onSetOisdBig) } }
-            state.threatAlerts?.let { on -> item { ThreatAlertsCard(on, onSetThreatAlerts) } }
+            state.signIn?.let { on ->
+                item {
+                    SignInCard(on, state.users.any { it.hasPin }) { v ->
+                        if (v) onSetSignIn(true) else confirmAway("Turn off sign-in") { onSetSignIn(false) }
+                    }
+                }
+            }
+            state.ipv6Blocked?.let { blocked ->
+                item {
+                    Ipv6BlockCard(blocked) { v ->
+                        if (v) onSetIpv6Blocked(true) else confirmAway("Allow IPv6") { onSetIpv6Blocked(false) }
+                    }
+                }
+            }
+            state.oisdBig?.let { big ->
+                item {
+                    OisdCard(big) { v ->
+                        if (v) onSetOisdBig(true) else confirmAway("Block only basic ads") { onSetOisdBig(false) }
+                    }
+                }
+            }
+            state.threatAlerts?.let { on ->
+                item {
+                    ThreatAlertsCard(on) { v ->
+                        if (v) onSetThreatAlerts(true) else confirmAway("Stop watching for hacked devices") { onSetThreatAlerts(false) }
+                    }
+                }
+            }
             state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
             state.status?.takeIf { it.timezone != null }?.let { status ->
                 item { TimeCard(status, state.lastUpdated, onSetTimeZone) }
@@ -230,7 +274,30 @@ fun ApplianceScreen(
     }
 
     if (showPairCode) {
-        PairPhoneDialog(pairing, onDismiss = { showPairCode = false })
+        PairPhoneDialog(pairLink, invited = pairing.phoneId != null, onDismiss = { showPairCode = false })
+    }
+
+    removing?.let { phone ->
+        val name = phone.name ?: "this phone"
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            icon = { Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Remove $name?") },
+            text = {
+                Text(
+                    "It can no longer manage FLTR, at home or away. The other phones stay paired. " +
+                        "To manage FLTR again, it pairs again with a QR code."
+                )
+            },
+            confirmButton = {
+                Button(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { removing = null; confirmAway("Remove $name") { onRemovePhone(phone) } },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                ) { Text("Remove") }
+            },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { removing = null }) { Text("Cancel") } },
+        )
     }
 
     if (confirmForget) {
@@ -278,7 +345,7 @@ fun ApplianceScreen(
             confirmButton = {
                 Button(
                     shape = MaterialTheme.shapes.small,
-                    onClick = { confirmReset = false; onResetAppliance() },
+                    onClick = { confirmReset = false; confirmAway("Erase FLTR for a new owner") { onResetAppliance() } },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) { Text("Erase and reset") }
             },
@@ -947,6 +1014,52 @@ private fun ConnectionCard(onPairPhone: () -> Unit) {
             Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.size(10.dp))
             Text("Pair another admin phone", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+/** The admin phones paired with FLTR (0.6.0), and removing one without unpairing the others. */
+@Composable
+private fun AdminPhonesCard(phones: List<AdminPhone>, onRemove: (AdminPhone) -> Unit) {
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Admin phones", style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Phones that can manage FLTR. Remove one that's lost or no longer used: the others stay paired.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        phones.forEach { phone ->
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        (phone.name ?: "A phone") + if (phone.`this`) " (this phone)" else "",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    val details = listOfNotNull(
+                        parseTime(phone.added)?.let { "paired ${formatRelative(it)}" },
+                        if (phone.`this`) null else parseTime(phone.lastSeen)?.let { "last used ${formatRelative(it)}" },
+                        if (phone.remote) "manages FLTR away from home" else null,
+                    )
+                    if (details.isNotEmpty()) {
+                        Text(
+                            details.joinToString(" · ").replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (!phone.`this`) {
+                    TextButton(shape = MaterialTheme.shapes.small, onClick = { onRemove(phone) }) {
+                        Text("Remove", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
         }
     }
 }

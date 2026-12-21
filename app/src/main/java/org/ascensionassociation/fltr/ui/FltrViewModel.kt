@@ -18,13 +18,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.ascensionassociation.fltr.FltrApplication
 import org.ascensionassociation.fltr.alerts.AlertPrefs
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.ApiException
 import org.ascensionassociation.fltr.data.AwayAccess
 import org.ascensionassociation.fltr.data.AwayRoute
+import org.ascensionassociation.fltr.data.AdminPhone
+import org.ascensionassociation.fltr.data.PhoneToken
 import org.ascensionassociation.fltr.data.RemoteStatus
 import org.ascensionassociation.fltr.data.Bedtime
 import org.ascensionassociation.fltr.data.allowanceWeek
@@ -109,6 +114,10 @@ data class HomeState(
     val homePause: HomePause? = null,
     /** Remote access; null from an appliance before 0.5.0, or a phone the helper isn't built for. */
     val remote: RemoteStatus? = null,
+    /** The admin phones; null from an appliance before 0.6.0. */
+    val phones: List<AdminPhone>? = null,
+    /** Just paired: ask once whether to manage FLTR away from home. */
+    val offerRemote: Boolean = false,
 ) {
     fun session(id: String?): SignInSession? = id?.let { sid -> sessions.firstOrNull { it.id == sid } }
 
@@ -281,7 +290,11 @@ class FltrViewModel(
             try {
                 // The appliance closes pairing as it hands over the token, so a
                 // Cancel mid-way must not drop it: finish and save regardless.
-                savePairing(withContext(NonCancellable) { finder.claim(appliance) })
+                savePairing(withContext(NonCancellable) {
+                    val claimed = finder.claim(appliance)
+                    // If the trade fails, the next refresh at home tries again.
+                    try { PhoneToken.ensure(claimed, phoneName()) } catch (_: ApiException) { claimed }
+                })
             } catch (e: ApiException) {
                 val message = when (e) {
                     is ApiException.AlreadyPaired -> ALREADY_PAIRED
@@ -304,7 +317,15 @@ class FltrViewModel(
     }
 
     fun forgetAppliance() {
-        awayRoute?.tunnel?.stop()
+        // Unpair this phone on the appliance too, if it can be reached: its token stops working there.
+        val old = api
+        val phoneId = _pairing.value?.phoneId
+        viewModelScope.launch {
+            if (old != null && phoneId != null) {
+                try { withTimeoutOrNull(10_000) { old.removePhone(phoneId) } } catch (_: ApiException) {}
+            }
+            awayRoute?.tunnel?.stop()
+        }
         credentials.clear()
         events?.clear()
         backgroundAlerts(false)
@@ -348,8 +369,9 @@ class FltrViewModel(
         _pairState.value = PairState.Checking
         pairJob = viewModelScope.launch {
             try {
-                FltrApi(pairing).status()
-                savePairing(pairing)
+                val own = PhoneToken.ensure(pairing, phoneName())
+                FltrApi(own).status()
+                savePairing(own)
             } catch (e: ApiException) {
                 val offline = e is ApiException.Unreachable || e is ApiException.NotHome
                 val message = when {
@@ -358,7 +380,9 @@ class FltrViewModel(
                     offline && !homeNetwork.localNetworkAllowed() -> LOCAL_NETWORK_BLOCKED
                     offline -> "Couldn't reach FLTR at ${pairing.displayHost}. Is this phone on your home Wi-Fi?"
                     e is ApiException.Unauthorized ->
-                        "That code has been replaced. Show a fresh one with “ramekin restart fltr”."
+                        "That code has expired or been used. Show a fresh one on a paired phone, or with “ramekin restart fltr”."
+                    e is ApiException.AlreadyPaired ->
+                        "Too many phones are paired with FLTR. Remove one on a paired phone first."
                     else -> e.message ?: "Pairing failed."
                 }
                 _pairState.value = PairState.Failed(message, pairing, canSaveAnyway = offline)
@@ -369,8 +393,12 @@ class FltrViewModel(
     /** Just paired: give the appliance this phone's timezone, unless a parent already chose one. */
     private var adoptPhoneZone = false
 
+    /** Just paired: once the first refresh shows remote access is offered, ask about it. */
+    private var offerRemoteOnce = false
+
     private fun savePairing(pairing: Pairing) {
         adoptPhoneZone = true
+        offerRemoteOnce = true
         paired()
         credentials.save(pairing)
         events?.clear()
@@ -498,6 +526,73 @@ class FltrViewModel(
             tunnel.stop()
             saveAway(pairing.copy(away = null))
             _messages.send("Remote access is off on this phone")
+        }
+    }
+
+    private val tokenLock = Mutex()
+
+    /** The appliance is from before FLTR 0.6.0: this phone keeps the pairing code's token. */
+    private var ownTokenUnsupported = false
+
+    /**
+     * A phone paired before FLTR 0.6.0 trades the pairing code's token for
+     * its own, at home, and returns the API with it; null if there's nothing
+     * to do, or it can't now (the refresh then says why).
+     */
+    private suspend fun ownToken(): FltrApi? = tokenLock.withLock {
+        val pairing = _pairing.value ?: return null
+        if (pairing.phoneId != null || ownTokenUnsupported || !homeNetwork.onLocalNetwork()) return null
+        val own = try {
+            PhoneToken.ensure(pairing, phoneName())
+        } catch (e: ApiException) {
+            return null
+        }
+        if (own.phoneId == null) {
+            ownTokenUnsupported = true
+            return null
+        }
+        if (_pairing.value != pairing) return null // forgotten or paired again meanwhile
+        saveAway(own)
+        val api = this.api ?: return null
+        // Remote access turned on with the old token is off on FLTR 0.6.0: turn it on again.
+        own.away?.let { away ->
+            try {
+                api.addRemotePhone(away.peerId, phoneName())
+            } catch (_: ApiException) {
+            }
+        }
+        api
+    }
+
+    private fun phoneName() = android.os.Build.MODEL.take(64)
+
+    /** Says no to the question after pairing; Settings can still turn remote access on. */
+    fun dismissRemoteOffer() = _home.update { it.copy(offerRemote = false) }
+
+    /** Unpairs another admin phone: it can't manage FLTR any more, at home or away. */
+    fun removePhone(phone: AdminPhone) = launchCall { api ->
+        val list = api.removePhone(phone.id)
+        _home.update { it.copy(phones = list) }
+        _messages.send("Removed ${phone.name ?: "the phone"}. It can no longer manage FLTR.")
+    }
+
+    /**
+     * Makes the pairing link another phone scans: with FLTR 0.6.0, a code that
+     * pairs one phone within 10 minutes; before, this phone's own pairing.
+     * [onLink] gets null if it couldn't.
+     */
+    fun invitePhone(onLink: (String?) -> Unit) {
+        val pairing = _pairing.value ?: return onLink(null)
+        if (pairing.phoneId == null) return onLink(pairing.toLink())
+        val api = api ?: return onLink(null)
+        viewModelScope.launch {
+            try {
+                val invite = api.invitePhone()
+                onLink(Pairing(url = pairing.url, token = invite.token, pin = pairing.pin).toLink())
+            } catch (e: ApiException) {
+                _messages.send(messageFor(e))
+                onLink(null)
+            }
         }
     }
 
@@ -704,7 +799,7 @@ class FltrViewModel(
     }
 
     private suspend fun refresh(showSpinner: Boolean) {
-        val api = api ?: return
+        val api = ownToken() ?: api ?: return
         val started = ++refreshStarted
         if (showSpinner) _home.update { it.copy(refreshing = true) }
         try {
@@ -748,6 +843,11 @@ class FltrViewModel(
             } catch (e: ApiException.NotFound) {
                 null // an appliance from before remote access
             }
+            val phones = if (_pairing.value?.phoneId == null) null else try {
+                api.phones()
+            } catch (e: ApiException.NotFound) {
+                null // an appliance from before a token for each phone
+            }
             // On screen counts as told: no notification for these later.
             events?.takeUnnotified(status.events)
             refreshSucceeded = maxOf(refreshSucceeded, started)
@@ -756,7 +856,14 @@ class FltrViewModel(
                     status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
                     newEvents = unseen, requests = requests, signIn = signIn, sessions = sessions, ipv6Blocked = ipv6Blocked,
                     oisdBig = oisdBig, threatAlerts = threatAlerts, homePause = homePause, remote = remote,
+                    phones = phones,
                 )
+            }
+            if (offerRemoteOnce) {
+                offerRemoteOnce = false
+                if (remote?.available == true && _pairing.value?.away == null && homeNetwork.onLocalNetwork()) {
+                    _home.update { it.copy(offerRemote = true) }
+                }
             }
         } catch (e: ApiException) {
             if (started > refreshSucceeded) _home.update { it.copy(problem = problemFor(e)) }

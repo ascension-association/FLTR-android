@@ -65,6 +65,31 @@ class FltrApiTest {
     }
 
     @Test
+    fun tradesThePairingCodeForThisPhonesOwnToken() = runTest {
+        val own = "cd".repeat(32)
+        server.enqueue(json("""{"id":"5a1c9e0f2b7d4e63","name":"Pixel 9","token":"$own"}""", code = 201))
+        val pairing = Pairing("https://127.0.0.1:${server.port}", token, PinnedTls.spkiPin(cert.keyPair.public))
+        val traded = PhoneToken.ensure(pairing, "Pixel 9")
+        assertEquals(own, traded.token)
+        assertEquals("5a1c9e0f2b7d4e63", traded.phoneId)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/phones", request.url.encodedPath)
+        assertEquals("Bearer $token", request.headers["Authorization"])
+        assertEquals("""{"name":"Pixel 9"}""", request.body?.utf8())
+
+        // Already traded: nothing to do.
+        assertEquals(traded, PhoneToken.ensure(traded, "Pixel 9"))
+    }
+
+    @Test
+    fun keepsThePairingCodeWithAnApplianceFromBefore() = runTest {
+        server.enqueue(json("""{"error":"404 page not found"}""", code = 404))
+        val pairing = Pairing("https://127.0.0.1:${server.port}", token, PinnedTls.spkiPin(cert.keyPair.public))
+        assertEquals(pairing, PhoneToken.ensure(pairing, "Pixel 9"))
+    }
+
+    @Test
     fun rejectsAnyOtherKey() = runTest {
         server.enqueue(json("{}"))
         val other = HeldCertificate.Builder().build()

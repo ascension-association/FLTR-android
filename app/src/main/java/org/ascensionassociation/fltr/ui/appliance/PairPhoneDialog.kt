@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,19 +25,20 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.google.zxing.BarcodeFormat
 import com.journeyapps.barcodescanner.BarcodeEncoder
-import org.ascensionassociation.fltr.data.Pairing
 
 /**
- * The pairing QR code, made from this phone's own pairing, for another
- * parent's phone to scan. It carries the token, so the dialog is shown only
- * after the phone's unlock and keeps out of screenshots and the recent apps
- * screen.
+ * The pairing QR code for another parent's phone to scan: with FLTR 0.6.0,
+ * a code the appliance made that pairs one phone within 10 minutes
+ * ([invited]); before, this phone's own pairing. It's a secret, so the
+ * dialog is shown only after the phone's unlock and keeps out of
+ * screenshots and the recent apps screen.
  */
 @Composable
-fun PairPhoneDialog(pairing: Pairing, onDismiss: () -> Unit) {
-    val qr = remember(pairing) {
-        runCatching { BarcodeEncoder().encodeBitmap(pairing.toLink(), BarcodeFormat.QR_CODE, 720, 720).asImageBitmap() }
-            .getOrNull()
+fun PairPhoneDialog(link: String?, invited: Boolean, onDismiss: () -> Unit) {
+    val qr = remember(link) {
+        link?.let {
+            runCatching { BarcodeEncoder().encodeBitmap(it, BarcodeFormat.QR_CODE, 720, 720).asImageBitmap() }.getOrNull()
+        }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -46,9 +48,12 @@ fun PairPhoneDialog(pairing: Pairing, onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     "On the other phone, join your home Wi-Fi, install FLTR and scan this code. " +
-                        "It can then do everything this phone can."
+                        "It can then do everything this phone can." +
+                        if (invited) " The code pairs one phone, within 10 minutes." else ""
                 )
-                if (qr != null) {
+                if (link == null) {
+                    CircularProgressIndicator(Modifier.padding(24.dp))
+                } else if (qr != null) {
                     // Black on white whatever the theme, so every scanner can read it.
                     Image(
                         bitmap = qr,
@@ -65,7 +70,8 @@ fun PairPhoneDialog(pairing: Pairing, onDismiss: () -> Unit) {
                     Text("Couldn't make the QR code.", color = MaterialTheme.colorScheme.error)
                 }
                 Text(
-                    "Show it only to people you trust. Removing a phone later unpairs every phone, " +
+                    if (invited) "Show it only to people you trust. You can remove a phone later under Admin phones."
+                    else "Show it only to people you trust. Removing a phone later unpairs every phone, " +
                         "and each one pairs again.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

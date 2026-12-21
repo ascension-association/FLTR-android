@@ -262,6 +262,24 @@ class FltrApi(
     suspend fun removeRemotePhone(peerId: String): RemoteStatus =
         call("DELETE", url("remote", "phones", peerId), null, RemoteStatus.serializer())
 
+    /**
+     * Pairs this phone (FLTR 0.6.0), with the pairing code's token: the
+     * appliance answers with a token of this phone's own. Older appliances
+     * answer 404.
+     */
+    suspend fun pairPhone(name: String): PairedPhone =
+        call("POST", url("phones"), json(PhoneNameBody.serializer(), PhoneNameBody(name)), PairedPhone.serializer())
+
+    /** The admin phones paired with the appliance (FLTR 0.6.0). */
+    suspend fun phones(): List<AdminPhone> = get(url("phones"), ListSerializer(AdminPhone.serializer()))
+
+    /** Unpairs an admin phone, cutting it off at home and away. */
+    suspend fun removePhone(id: String): List<AdminPhone> =
+        call("DELETE", url("phones", id), null, ListSerializer(AdminPhone.serializer()))
+
+    /** A code that pairs one more phone, once, within 10 minutes. */
+    suspend fun invitePhone(): PhoneInvite = call("POST", url("phones", "invite"), null, PhoneInvite.serializer())
+
     /** Blocked domains by kind and the last speed test. Appliances from before 0.3.3 answer 404. */
     suspend fun metrics(): FltrMetrics = get(url("metrics"), FltrMetrics.serializer())
 

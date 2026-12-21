@@ -739,3 +739,27 @@ data class RemotePhone(
 
 @Serializable
 data class RemotePhoneBody(val name: String)
+
+/** An admin phone paired with the appliance (GET /phones, FLTR 0.6.0). */
+@Serializable
+data class AdminPhone(
+    val id: String,
+    val name: String? = null,
+    val added: String? = null,
+    @SerialName("last_seen") val lastSeen: String? = null,
+    /** The phone asking. */
+    val `this`: Boolean = false,
+    /** Has remote access on. */
+    val remote: Boolean = false,
+)
+
+/** POST /phones: the token this phone uses from now on. */
+@Serializable
+data class PairedPhone(val id: String, val name: String? = null, val token: String)
+
+/** POST /phones/invite: a code that pairs one more phone, once, until [expires]. */
+@Serializable
+data class PhoneInvite(val token: String, val expires: String? = null)
+
+@Serializable
+data class PhoneNameBody(val name: String)

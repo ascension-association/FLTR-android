@@ -14,6 +14,10 @@ import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -122,6 +126,12 @@ fun FltrApp(vm: FltrViewModel) {
 private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.Pairing, snackbar: SnackbarHostState) {
     val state by vm.home.collectAsStateWithLifecycle()
     AskForAlerts()
+    if (state.offerRemote) {
+        OfferRemoteAccess(
+            onYes = { vm.dismissRemoteOffer(); vm.setRemoteAccess(true) },
+            onNo = vm::dismissRemoteOffer,
+        )
+    }
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -423,6 +433,8 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onSetThreatAlerts = vm::setThreatAlerts,
                     onSetRemoteAccess = vm::setRemoteAccess,
                     onCheckRemote = vm::checkRemote,
+                    onRemovePhone = vm::removePhone,
+                    onInvitePhone = vm::invitePhone,
                 )
             }
             composable(
@@ -472,6 +484,28 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
             )
         }
     }
+}
+
+/**
+ * Asked once, after pairing on the home Wi-Fi with an appliance that offers
+ * remote access: Yes is the recommended answer, and Settings can change it.
+ */
+@Composable
+private fun OfferRemoteAccess(onYes: () -> Unit, onNo: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo,
+        icon = { Icon(Icons.Rounded.Public, contentDescription = null) },
+        title = { Text("Manage FLTR away from home?") },
+        text = {
+            Text(
+                "Change settings and see alerts from anywhere, not just on your home Wi-Fi. " +
+                    "This phone reaches FLTR through FLTR's relays, which only pass along encrypted traffic. " +
+                    "You can change this later in Settings."
+            )
+        },
+        confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = onYes) { Text("Turn on") } },
+        dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = onNo) { Text("Not now") } },
+    )
 }
 
 /**

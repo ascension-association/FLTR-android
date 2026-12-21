@@ -688,13 +688,7 @@ private fun ThreatAlertsCard(on: Boolean, onSet: (Boolean) -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "FLTR tells you when a device tries to reach many addresses on the internet, as a taken-over camera or computer does. " +
-                "A smart home device that does is kept to its usual sites, so it keeps working. " +
-                "With FLTR 0.4.12 or newer, it also tells you about risky connections: a password sent without encryption, " +
-                "a known exploit pattern, a machine-made site name of the kind unwanted software uses, " +
-                "or, with FLTR 0.4.13, the fingerprint of known unwanted software. " +
-                "With FLTR 0.4.14, it also tells you when a smart home device sends far more to the internet in an hour " +
-                "than it learned to send in its first week.",
+            "Heuristic monitor for devices acting like a bot or controlled by a botnet.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

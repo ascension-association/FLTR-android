@@ -73,7 +73,6 @@ import org.ascensionassociation.fltr.ui.devices.DevicesGuideDialog
 import org.ascensionassociation.fltr.ui.devices.DevicesScreen
 import org.ascensionassociation.fltr.ui.family.FamilyScreen
 import org.ascensionassociation.fltr.ui.pair.PairScreen
-import org.ascensionassociation.fltr.ui.protect.ProtectScreen
 import org.ascensionassociation.fltr.ui.protect.rememberTurnOnProtect
 import org.ascensionassociation.fltr.ui.sheets.AddPersonSheet
 import org.ascensionassociation.fltr.ui.user.UserScreen
@@ -104,7 +103,6 @@ fun FltrApp(vm: FltrViewModel) {
     AskForLocalNetwork(onAllowed = { if (pairing != null) vm.localNetworkAllowed() })
 
     val current = pairing
-    val protectOpen by vm.protectOpen.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize()) {
         // Not paired yet, or a pairing link arrived while paired: show pairing.
         if (current == null || pairState != PairState.Idle) {
@@ -117,16 +115,11 @@ fun FltrApp(vm: FltrViewModel) {
                     onConfirm = vm::confirmPairing,
                     onSaveAnyway = vm::savePairingAnyway,
                     onDismiss = vm::dismissPairing,
-                    onProtect = vm::openProtect,
                 )
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
         } else {
             Home(vm, current, snackbar)
-        }
-        // Over the screen it was opened from, which stays as it was for Back.
-        if (protectOpen && pairState == PairState.Idle) {
-            ProtectScreen(paired = current != null, onBack = vm::closeProtect)
         }
     }
 }
@@ -451,7 +444,6 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onCheckRemote = vm::checkRemote,
                     onRemovePhone = vm::removePhone,
                     onInvitePhone = vm::invitePhone,
-                    onOpenProtect = vm::openProtect,
                 )
             }
             composable(

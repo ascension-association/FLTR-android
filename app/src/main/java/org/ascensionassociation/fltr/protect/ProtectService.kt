@@ -95,7 +95,7 @@ class ProtectService : VpnService() {
                     setConfigureIntent(
                         PendingIntent.getActivity(
                             this@ProtectService, 0,
-                            Intent(this@ProtectService, MainActivity::class.java).setAction(MainActivity.ACTION_PROTECT),
+                            Intent(this@ProtectService, MainActivity::class.java),
                             PendingIntent.FLAG_IMMUTABLE,
                         )
                     )

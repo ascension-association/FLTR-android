@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,6 +48,7 @@ import org.ascensionassociation.fltr.data.FoundAppliance
 import org.ascensionassociation.fltr.ui.PairState
 import org.ascensionassociation.fltr.ui.components.Astronaut
 import org.ascensionassociation.fltr.ui.components.StickerCard
+import org.ascensionassociation.fltr.ui.protect.RoamingProtectionCard
 import org.ascensionassociation.fltr.ui.theme.Brand
 
 @Composable
@@ -60,7 +60,6 @@ fun PairScreen(
     onConfirm: (org.ascensionassociation.fltr.data.Pairing) -> Unit,
     onSaveAnyway: (org.ascensionassociation.fltr.data.Pairing) -> Unit,
     onDismiss: () -> Unit,
-    onProtect: () -> Unit = {},
 ) {
     var showPaste by rememberSaveable { mutableStateOf(false) }
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
@@ -98,13 +97,31 @@ fun PairScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Healthy screen time for the whole family. Let's connect this phone to your FLTR appliance.",
+                "Healthy screen time for the whole family.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 420.dp),
             )
             Spacer(Modifier.height(24.dp))
+
+            // First: on a phone that won't manage an appliance (a child's, most often), this is why FLTR is here.
+            RoamingProtectionCard(paired = false, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp))
+
+            Spacer(Modifier.height(32.dp))
+            Text(
+                "Managing a FLTR appliance?",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                "Connect this phone to it.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
+            )
 
             StickerCard(Modifier.fillMaxWidth().widthIn(max = 480.dp)) {
                 Step(1, "Join your home Wi-Fi", "FLTR can only be managed from inside your home.")
@@ -134,22 +151,6 @@ fun PairScreen(
                 Text("Paste a pairing link instead")
             }
 
-            Spacer(Modifier.height(24.dp))
-            // No appliance needed: the phone filters itself (FLTR 0.7.0).
-            StickerCard(Modifier.fillMaxWidth().widthIn(max = 480.dp), onClick = onProtect) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.size(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Roaming protection (free)", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "No appliance? Protect this device on any network, even when traveling.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
         }
     }
 

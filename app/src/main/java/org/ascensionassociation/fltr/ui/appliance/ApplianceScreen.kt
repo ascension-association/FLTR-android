@@ -26,13 +26,11 @@ import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Public
-import org.ascensionassociation.fltr.protect.ProtectState
-import org.ascensionassociation.fltr.protect.ProtectService
 import org.ascensionassociation.fltr.data.AdminPhone
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.fragment.app.FragmentActivity
-import org.ascensionassociation.fltr.ui.protect.ProtectPill
+import org.ascensionassociation.fltr.ui.protect.RoamingProtectionCard
 import org.ascensionassociation.fltr.ui.lock.AppLock
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -125,7 +123,6 @@ fun ApplianceScreen(
     onRemovePhone: (AdminPhone) -> Unit = {},
     onInvitePhone: (onLink: (String?) -> Unit) -> Unit = {},
     onResetAppliance: () -> Unit = {},
-    onOpenProtect: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
         onLoadAllowlist()
@@ -204,9 +201,12 @@ fun ApplianceScreen(
             }
             state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
             item { HouseholdPageCard(https = state.status?.pageHttps == true) }
-            item { ProtectPhoneCard(onOpenProtect) }
+            item { RoamingProtectionCard(paired = true, modifier = Modifier.fillMaxWidth()) }
             item {
-                ConnectionCard(
+                AdminPhonesCard(
+                    state.phones,
+                    state.devices,
+                    onRemove = { removing = it },
                     onPairPhone = {
                         // The code carries the token: ask for the phone's unlock again before showing it.
                         val activity = context as? FragmentActivity
@@ -225,7 +225,6 @@ fun ApplianceScreen(
                     },
                 )
             }
-            state.phones?.let { phones -> item { AdminPhonesCard(phones, state.devices, onRemove = { removing = it }) } }
             state.remote?.takeIf { it.available }?.let { remote ->
                 item { RemoteAccessCard(remote, pairing.away?.peerId, onSetRemoteAccess, onCheckRemote) }
             }
@@ -923,26 +922,6 @@ private fun TimeZoneDialog(current: String, onPick: (String) -> Unit, onDismiss:
     )
 }
 
-/** Roaming protection (FLTR 0.7.0): the phone filters itself on any network. */
-@Composable
-private fun ProtectPhoneCard(onOpen: () -> Unit) {
-    val status by ProtectService.status.collectAsStateWithLifecycle()
-    StickerCard(Modifier.fillMaxWidth(), onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.size(12.dp))
-            Text("Roaming protection", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            ProtectPill(status.state)
-        }
-        Text(
-            "Protect this device on any network, even when traveling.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-    }
-}
-
 /** Which notifications FLTR sends, for a parent who'd rather not be interrupted. */
 @Composable
 private fun NotificationsCard() {
@@ -1019,28 +998,14 @@ private fun Toggle(title: String, detail: String, checked: Boolean, onChange: (B
     }
 }
 
-@Composable
-private fun ConnectionCard(onPairPhone: () -> Unit) {
-    StickerCard(Modifier.fillMaxWidth()) {
-        Text("Pairing", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(12.dp))
-        // The card's one everyday action: filled, in the brand color, and a size up from other buttons.
-        Button(
-            shape = MaterialTheme.shapes.small,
-            onClick = onPairPhone,
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.size(10.dp))
-            Text("Pair another admin phone", style = MaterialTheme.typography.titleMedium)
-        }
-    }
-}
-
 /** The admin phones paired with FLTR (0.6.0), and removing one without unpairing the others. */
 @Composable
-private fun AdminPhonesCard(phones: List<AdminPhone>, devices: List<SeenDevice>, onRemove: (AdminPhone) -> Unit) {
+private fun AdminPhonesCard(
+    phones: List<AdminPhone>?,
+    devices: List<SeenDevice>,
+    onRemove: (AdminPhone) -> Unit,
+    onPairPhone: () -> Unit,
+) {
     StickerCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -1049,11 +1014,13 @@ private fun AdminPhonesCard(phones: List<AdminPhone>, devices: List<SeenDevice>,
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "Phones that can manage FLTR. Remove one that's lost or no longer used: the others stay paired.",
+            // Appliances before FLTR 0.6.0 don't list their phones.
+            if (phones == null) "Phones that can manage FLTR."
+            else "Phones that can manage FLTR. Remove one that's lost or no longer used: the others stay paired.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        phones.forEach { phone ->
+        phones.orEmpty().forEach { phone ->
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -1080,6 +1047,18 @@ private fun AdminPhonesCard(phones: List<AdminPhone>, devices: List<SeenDevice>,
                     }
                 }
             }
+        }
+        Spacer(Modifier.height(14.dp))
+        // The card's one everyday action: filled, in the brand color, and a size up from other buttons.
+        Button(
+            shape = MaterialTheme.shapes.small,
+            onClick = onPairPhone,
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.size(10.dp))
+            Text("Pair another admin phone", style = MaterialTheme.typography.titleMedium)
         }
     }
 }

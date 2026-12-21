@@ -100,13 +100,14 @@ object ProtectionAlerts {
 
     /**
      * Whether [e] gets a notification: someone online late at night, or
-     * something posing as a smart home device, or a device trying to reach
-     * many internet addresses. VPN or proxy lookups FLTR
+     * something posing as a smart home device, a device trying to reach
+     * many internet addresses, or a risky connection. VPN or proxy lookups FLTR
      * blocked ([ProtectionEvent.KIND_BYPASS]) don't: they're usually a
      * phone's own privacy feature, and there's nothing to do about them.
      */
     fun pushes(e: ProtectionEvent): Boolean =
-        e.kind == ProtectionEvent.KIND_NIGHT || e.kind == ProtectionEvent.KIND_IMPOSTOR || e.kind == ProtectionEvent.KIND_MANY_ADDRESSES
+        e.kind == ProtectionEvent.KIND_NIGHT || e.kind == ProtectionEvent.KIND_IMPOSTOR || e.kind == ProtectionEvent.KIND_MANY_ADDRESSES ||
+            e.kind == ProtectionEvent.KIND_RISKY_CONNECTION
 
     /** Whether [e] gets a notification: a settings change, going online at bedtime, or an adult site. */
     fun pushes(e: BlockEntry): Boolean =
@@ -125,7 +126,7 @@ object ProtectionAlerts {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Late at night, and smart home devices", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "When someone without a bedtime is online late at night, something may be posing as a smart home device, or a device tries to reach many addresses"
+                description = "When someone without a bedtime is online late at night, something may be posing as a smart home device, a device tries to reach many addresses, or makes a risky connection"
             }
         )
         for (e in events) if (!post(context, e, quietly = false)) return
@@ -364,6 +365,12 @@ object ProtectionAlerts {
         ProtectionEvent.KIND_MANY_ADDRESSES ->
             if (e.held) "${e.devices.firstOrNull() ?: "A device"} is kept to its usual sites"
             else "${e.devices.firstOrNull() ?: "A device"} tried to reach many addresses"
+        ProtectionEvent.KIND_RISKY_CONNECTION -> (e.devices.firstOrNull() ?: "A device") + when (e.risks.firstOrNull()) {
+            ProtectionEvent.RISK_EXPLOIT -> " sent a known exploit pattern"
+            ProtectionEvent.RISK_PASSWORD -> " sent a password unencrypted"
+            ProtectionEvent.RISK_MADE_UP_NAME -> " reached a machine-made name"
+            else -> " made an unusual connection"
+        }
         ProtectionEvent.KIND_IPV6 -> "IPv6 gets around FLTR"
         ProtectionEvent.KIND_IPV6_OFF -> "IPv6 no longer gets around FLTR"
         ProtectionEvent.KIND_ONE_WAY -> "FLTR fixed a way around it"

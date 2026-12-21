@@ -187,6 +187,7 @@ private fun eventIcon(event: ProtectionEvent) = when {
     event.kind == ProtectionEvent.KIND_BYPASS -> Icons.Rounded.VpnLock
     event.kind == ProtectionEvent.KIND_IMPOSTOR -> Icons.Rounded.GppMaybe
     event.kind == ProtectionEvent.KIND_MANY_ADDRESSES -> Icons.Rounded.GppMaybe
+    event.kind == ProtectionEvent.KIND_RISKY_CONNECTION -> Icons.Rounded.GppMaybe
     event.warning -> Icons.Rounded.Warning
     event.kind == ProtectionEvent.KIND_REQUEST -> Icons.Rounded.NotificationsActive
     event.kind == ProtectionEvent.KIND_NIGHT -> Icons.Rounded.Bedtime
@@ -394,7 +395,7 @@ fun EventDetailsDialog(
     val facts = listOfNotNull(
         event.user?.let { "Person" to displayName(it) },
         event.devices.takeIf { it.isNotEmpty() }?.let { (if (it.size > 1) "Devices" else "Device") to it.joinToString(", ") },
-        event.sites.takeIf { it.isNotEmpty() }?.let { "Services" to it.joinToString(", ") },
+        event.sites.takeIf { it.isNotEmpty() }?.let { (if (event.kind == ProtectionEvent.KIND_RISKY_CONNECTION) "Sites" else "Services") to it.joinToString(", ") },
         event.addresses.takeIf { it > 0 }?.let { "Tried" to "$it addresses" + event.ports.takeIf { p -> p.isNotEmpty() }?.let { p -> ", on ports ${p.joinToString(", ")}" }.orEmpty() },
         when {
             from != null && to != null -> "When" to "${at(from)} to ${formatClock(to)}"
@@ -415,6 +416,9 @@ fun EventDetailsDialog(
                         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
                         Text(value, style = MaterialTheme.typography.bodyMedium)
                     }
+                }
+                if (event.kind == ProtectionEvent.KIND_RISKY_CONNECTION && event.mac != null && event.risks.isNotEmpty() && event.sites.isNotEmpty()) {
+                    TextButton(shape = MaterialTheme.shapes.small, onClick = { onDismiss(); threat.expected(event) }) { Text("That was expected") }
                 }
                 if (event.kind == ProtectionEvent.KIND_MANY_ADDRESSES && event.mac != null) {
                     val context = LocalContext.current

@@ -29,6 +29,9 @@ class PushesTest {
         assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_IMPOSTOR)))
         assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_MANY_ADDRESSES)))
         assertEquals(true, event(ProtectionEvent.KIND_MANY_ADDRESSES).grows)
+        assertEquals(true, ProtectionAlerts.pushes(event(ProtectionEvent.KIND_RISKY_CONNECTION)))
+        assertEquals(true, event(ProtectionEvent.KIND_RISKY_CONNECTION).grows)
+        assertEquals(true, event(ProtectionEvent.KIND_RISKY_CONNECTION).warning)
         assertEquals(true, event(ProtectionEvent.KIND_BYPASS).grows)
         assertEquals(false, event(ProtectionEvent.KIND_BYPASS).warning)
         for (k in listOf(ProtectionEvent.KIND_BYPASS, ProtectionEvent.KIND_OFFLINE, ProtectionEvent.KIND_WAITING, ProtectionEvent.KIND_REQUEST, ProtectionEvent.KIND_STEER_CONFLICT)) {
@@ -126,5 +129,23 @@ class PushesTest {
         assertEquals(listOf(23), e.ports)
         assertEquals("Living room plug is kept to its usual sites", ProtectionAlerts.title(e))
         assertEquals("Living room plug tried to reach many addresses", ProtectionAlerts.title(e.copy(held = false)))
+    }
+
+    @Test
+    fun riskyConnectionParsesAndNamesTheRisk() {
+        val e = org.ascensionassociation.fltr.data.FltrApi.JSON.decodeFromString(
+            ProtectionEvent.serializer(),
+            """{"id": 8, "kind": "risky_connection", "message": "m", "device": "mac aa:bb:cc:dd:ee:20", "mac": "aa:bb:cc:dd:ee:20",
+               "devices": ["Front door camera"], "risks": ["clear_text_password"], "sites": ["cam.example"]}""",
+        )
+        assertEquals(listOf("cam.example"), e.sites)
+        assertEquals("Front door camera sent a password unencrypted", ProtectionAlerts.title(e))
+        assertEquals("Front door camera reached a machine-made name", ProtectionAlerts.title(e.copy(risks = listOf(ProtectionEvent.RISK_MADE_UP_NAME))))
+        assertEquals("Front door camera made an unusual connection", ProtectionAlerts.title(e.copy(risks = listOf("something_new"))))
+        val body = org.ascensionassociation.fltr.data.FltrApi.JSON.encodeToString(
+            org.ascensionassociation.fltr.data.ExpectedBody.serializer(),
+            org.ascensionassociation.fltr.data.ExpectedBody(ProtectionEvent.KIND_MANY_ADDRESSES),
+        )
+        assertEquals("""{"kind":"many_addresses"}""", body)
     }
 }

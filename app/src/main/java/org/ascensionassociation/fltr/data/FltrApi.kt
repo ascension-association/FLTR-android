@@ -170,8 +170,8 @@ class FltrApi(
         call("PUT", url("threat-alerts"), json(ThreatAlertsSetting.serializer(), ThreatAlertsSetting(on)), ThreatAlertsSetting.serializer())
 
     /** "That was expected" for the device with [mac]'s alerts of [kind] (FLTR 0.4.11). */
-    suspend fun expected(mac: String, kind: String) {
-        execute("PUT", url("devices", mac, "expected"), json(ExpectedBody.serializer(), ExpectedBody(kind)))
+    suspend fun expected(mac: String, kind: String, risk: String? = null, sites: List<String>? = null) {
+        execute("PUT", url("devices", mac, "expected"), json(ExpectedBody.serializer(), ExpectedBody(kind, risk, sites)))
     }
 
     /** Lets a device FLTR keeps to its usual sites reach any site again (FLTR 0.4.11). */

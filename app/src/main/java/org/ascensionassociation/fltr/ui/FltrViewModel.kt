@@ -452,15 +452,26 @@ class FltrViewModel(
     fun setThreatAlerts(on: Boolean) = launchCall { api ->
         val now = api.setThreatAlerts(on).on
         _home.update { it.copy(threatAlerts = now) }
-        _messages.send(if (now) "FLTR watches for devices reaching many addresses again" else "FLTR no longer watches for devices reaching many addresses")
+        _messages.send(if (now) "FLTR watches for devices behaving unusually again" else "FLTR no longer watches for devices behaving unusually")
     }
 
-    /** "That was expected", for a threat alert: no more such alerts for the device for a week, and it's let go if kept. */
+    /**
+     * "That was expected", for a threat alert: for many addresses, no more
+     * such alerts for the device for a week, and it's let go if kept; for a
+     * risky connection, none for that risk on those sites again.
+     */
     fun alertExpected(event: ProtectionEvent) = launchCall { api ->
         val mac = event.mac ?: return@launchCall
+        val who = event.devices.firstOrNull() ?: "it"
+        if (event.kind == ProtectionEvent.KIND_RISKY_CONNECTION) {
+            val risk = event.risks.firstOrNull() ?: return@launchCall
+            api.expected(mac, event.kind, risk, event.sites)
+            _messages.send("Got it: no such alerts for $who on " + (if (event.sites.size == 1) "that site" else "those sites"))
+            return@launchCall
+        }
         api.expected(mac, event.kind)
         refreshDevicesNow(api)
-        _messages.send("Got it: no such alerts for ${event.devices.firstOrNull() ?: "it"} for a week")
+        _messages.send("Got it: no such alerts for $who for a week")
     }
 
     /** Lets a device FLTR keeps to its usual sites reach any site again. */

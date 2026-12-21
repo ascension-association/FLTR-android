@@ -122,9 +122,15 @@ data class ProtectionEvent(
     val addresses: Int = 0,
     val ports: List<Int> = emptyList(),
     val held: Boolean = false,
+    /**
+     * For [KIND_RISKY_CONNECTION] (FLTR 0.4.12): the risk, one of
+     * [RISK_EXPLOIT], [RISK_PASSWORD] or [RISK_MADE_UP_NAME], with [device],
+     * [mac] and the sites it was seen with in [sites].
+     */
+    val risks: List<String> = emptyList(),
 ) {
     /** Bad news: protection stopped or was off for a while, or a device was busy late at night. Other events are reassurance. */
-    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_IMPOSTOR || kind == KIND_MANY_ADDRESSES
+    val warning: Boolean get() = kind == KIND_WAITING || kind == KIND_OFFLINE || kind == KIND_NIGHT || kind == KIND_IPV6 || kind == KIND_PIN_LOCKED || kind == KIND_STEER_CONFLICT || kind == KIND_LARGE_NETWORK || kind == KIND_IMPOSTOR || kind == KIND_MANY_ADDRESSES || kind == KIND_RISKY_CONNECTION
 
     /**
      * [message], for showing. Appliances before 0.4.4 worded [KIND_BYPASS]
@@ -144,7 +150,7 @@ data class ProtectionEvent(
         )
 
     /** Kinds the appliance updates as they go on (one per person per night or day): their notifications are kept up to date. */
-    val grows: Boolean get() = kind == KIND_NIGHT || kind == KIND_BYPASS || kind == KIND_MANY_ADDRESSES
+    val grows: Boolean get() = kind == KIND_NIGHT || kind == KIND_BYPASS || kind == KIND_MANY_ADDRESSES || kind == KIND_RISKY_CONNECTION
 
     companion object {
         const val KIND_WAITING = "waiting"
@@ -158,6 +164,11 @@ data class ProtectionEvent(
         const val KIND_IMPOSTOR = "smart_home_impostor"
         /** A device tried to reach many internet addresses (FLTR 0.4.11): one per device per day. */
         const val KIND_MANY_ADDRESSES = "many_addresses"
+        /** A device's connection had a flow risk (FLTR 0.4.12): one per device, risk and day. */
+        const val KIND_RISKY_CONNECTION = "risky_connection"
+        const val RISK_EXPLOIT = "possible_exploit"
+        const val RISK_PASSWORD = "clear_text_password"
+        const val RISK_MADE_UP_NAME = "dga_domain"
         /** The router offers IPv6 ([Protection.ipv6]), and [KIND_IPV6_OFF] when it stopped. */
         const val KIND_IPV6 = "ipv6"
         const val KIND_IPV6_OFF = "ipv6_off"
@@ -568,7 +579,7 @@ data class ThreatAlertsSetting(val on: Boolean)
 
 /** "That was expected", for a threat alert of [kind] (FLTR 0.4.11). */
 @Serializable
-data class ExpectedBody(val kind: String)
+data class ExpectedBody(val kind: String, val risk: String? = null, val sites: List<String>? = null)
 
 @Serializable
 data class PinBody(val pin: String)

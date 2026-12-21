@@ -747,6 +747,8 @@ data class AdminPhone(
     val name: String? = null,
     val added: String? = null,
     @SerialName("last_seen") val lastSeen: String? = null,
+    /** Its MAC address on the home network (FLTR 0.6.1), to call it by its name in the Devices tab. */
+    val mac: String? = null,
     /** The phone asking. */
     val `this`: Boolean = false,
     /** Has remote access on. */

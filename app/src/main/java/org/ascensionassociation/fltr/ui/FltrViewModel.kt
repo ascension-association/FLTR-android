@@ -573,7 +573,8 @@ class FltrViewModel(
     fun removePhone(phone: AdminPhone) = launchCall { api ->
         val list = api.removePhone(phone.id)
         _home.update { it.copy(phones = list) }
-        _messages.send("Removed ${phone.name ?: "the phone"}. It can no longer manage FLTR.")
+        val name = org.ascensionassociation.fltr.ui.appliance.phoneTitle(phone, _home.value.devices)
+        _messages.send("Removed $name. It can no longer manage FLTR.")
     }
 
     /**

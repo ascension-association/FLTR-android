@@ -217,7 +217,7 @@ fun ApplianceScreen(
                     },
                 )
             }
-            state.phones?.let { phones -> item { AdminPhonesCard(phones, onRemove = { removing = it }) } }
+            state.phones?.let { phones -> item { AdminPhonesCard(phones, state.devices, onRemove = { removing = it }) } }
             state.remote?.takeIf { it.available }?.let { remote ->
                 item { RemoteAccessCard(remote, pairing.away?.peerId, onSetRemoteAccess, onCheckRemote) }
             }
@@ -278,7 +278,7 @@ fun ApplianceScreen(
     }
 
     removing?.let { phone ->
-        val name = phone.name ?: "this phone"
+        val name = phoneTitle(phone, state.devices)
         AlertDialog(
             onDismissRequest = { removing = null },
             icon = { Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
@@ -1020,7 +1020,7 @@ private fun ConnectionCard(onPairPhone: () -> Unit) {
 
 /** The admin phones paired with FLTR (0.6.0), and removing one without unpairing the others. */
 @Composable
-private fun AdminPhonesCard(phones: List<AdminPhone>, onRemove: (AdminPhone) -> Unit) {
+private fun AdminPhonesCard(phones: List<AdminPhone>, devices: List<SeenDevice>, onRemove: (AdminPhone) -> Unit) {
     StickerCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -1038,7 +1038,7 @@ private fun AdminPhonesCard(phones: List<AdminPhone>, onRemove: (AdminPhone) -> 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        (phone.name ?: "A phone") + if (phone.`this`) " (this phone)" else "",
+                        phoneTitle(phone, devices) + if (phone.`this`) " (this phone)" else "",
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     val details = listOfNotNull(
@@ -1063,6 +1063,11 @@ private fun AdminPhonesCard(phones: List<AdminPhone>, onRemove: (AdminPhone) -> 
         }
     }
 }
+
+/** What to call an admin phone: its name in the Devices tab, else the model it gave when it paired. */
+internal fun phoneTitle(phone: AdminPhone, devices: List<SeenDevice>): String =
+    phone.mac?.let { mac -> devices.firstOrNull { it.mac.equals(mac, ignoreCase = true) }?.title }
+        ?: phone.name ?: "A phone"
 
 /** Actions that can't be undone, apart from everything else at the bottom of Settings. */
 @Composable

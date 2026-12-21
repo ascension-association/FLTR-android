@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val fltrAwayDir = layout.buildDirectory.dir("generated/fltrAway/jniLibs")
+
 android {
     namespace = "org.ascensionassociation.fltr"
     // 37.1: Compose 1.13 requires compiling against it. targetSdk (below)
@@ -58,8 +60,26 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // fltr-away runs as a program, so Android must unpack it to the
+        // app's native library directory, where programs may run.
+        jniLibs.useLegacyPackaging = true
     }
+
+    sourceSets.getByName("main").jniLibs.directories.add(fltrAwayDir.get().asFile.path)
 }
+
+// fltr-away, the app's way to its appliance away from home: plain Go,
+// built by tools/build-fltr-away.sh from the FLTR-appliance commit in
+// tools/fltr-away.version, for arm64 phones.
+val buildFltrAway by tasks.registering(Exec::class) {
+    val script = rootProject.file("tools/build-fltr-away.sh")
+    inputs.file(script)
+    inputs.file(rootProject.file("tools/fltr-away.version"))
+    inputs.property("localAppliance", providers.environmentVariable("FLTR_APPLIANCE_DIR").orElse(""))
+    outputs.dir(fltrAwayDir)
+    commandLine("sh", script.path, fltrAwayDir.get().asFile.path)
+}
+tasks.named("preBuild") { dependsOn(buildFltrAway) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)

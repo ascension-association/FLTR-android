@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -22,6 +23,9 @@ import org.ascensionassociation.fltr.FltrApplication
 import org.ascensionassociation.fltr.alerts.AlertPrefs
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.ApiException
+import org.ascensionassociation.fltr.data.AwayAccess
+import org.ascensionassociation.fltr.data.AwayRoute
+import org.ascensionassociation.fltr.data.RemoteStatus
 import org.ascensionassociation.fltr.data.Bedtime
 import org.ascensionassociation.fltr.data.allowanceWeek
 import org.ascensionassociation.fltr.data.baseAndOverrides
@@ -62,6 +66,8 @@ import org.ascensionassociation.fltr.util.formatUntil
 sealed interface Problem {
     /** Unreachable or 403. [onLocalNetwork] is false on mobile data. */
     data class OffHomeNetwork(val onLocalNetwork: Boolean) : Problem
+    /** Remote access is on, but neither the home network nor the relays reach the appliance. */
+    data object AwayUnreachable : Problem
     /** On Wi-Fi, but Android 17 hasn't let the app reach the home network ("Nearby devices"). */
     data object LocalNetworkBlocked : Problem
     data object Unpaired : Problem
@@ -101,6 +107,8 @@ data class HomeState(
     val threatAlerts: Boolean? = null,
     /** Whether the whole home is paused; null from an appliance without it (before 0.3.13). */
     val homePause: HomePause? = null,
+    /** Remote access; null from an appliance before 0.5.0, or a phone the helper isn't built for. */
+    val remote: RemoteStatus? = null,
 ) {
     fun session(id: String?): SignInSession? = id?.let { sid -> sessions.firstOrNull { it.id == sid } }
 
@@ -153,7 +161,12 @@ class FltrViewModel(
     private val blocksSeen: (Instant) -> Unit = {},
     /** Just paired with an appliance: what it had before counts as read. */
     private val paired: () -> Unit = {},
+    /** The way to the appliance away from home (null: none, e.g. in tests). */
+    private val awayRoute: AwayRoute? = null,
 ) : ViewModel() {
+
+    private fun newApi(pairing: Pairing) = FltrApi(pairing, route = awayRoute)
+
 
     private val _openActivity = MutableStateFlow(false)
     /** A notification asked to show the Activity tab; FltrApp goes there, then calls [activityOpened]. */
@@ -213,7 +226,7 @@ class FltrViewModel(
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
-    private var api: FltrApi? = _pairing.value?.let(::FltrApi)
+    private var api: FltrApi? = _pairing.value?.let(::newApi)
     private var pairJob: Job? = null
 
     // ---- Pairing -------------------------------------------------------
@@ -291,6 +304,7 @@ class FltrViewModel(
     }
 
     fun forgetAppliance() {
+        awayRoute?.tunnel?.stop()
         credentials.clear()
         events?.clear()
         backgroundAlerts(false)
@@ -361,7 +375,7 @@ class FltrViewModel(
         credentials.save(pairing)
         events?.clear()
         backgroundAlerts(true)
-        api = FltrApi(pairing)
+        api = newApi(pairing)
         _home.value = HomeState()
         _pairing.value = pairing
         _pairState.value = PairState.Idle
@@ -449,6 +463,50 @@ class FltrViewModel(
     }
 
     /** Turns watching for devices behaving as if taken over on or off. */
+    /**
+     * Turns remote access on for this phone (only on the home network: the
+     * appliance learns the phone's peer ID there) or off. On, the app
+     * reaches the appliance through FLTR's relays when it's away from home.
+     */
+    fun setRemoteAccess(on: Boolean) = launchCall { api ->
+        val pairing = _pairing.value ?: return@launchCall
+        val tunnel = awayRoute?.tunnel ?: return@launchCall
+        if (on) {
+            if (!homeNetwork.onLocalNetwork()) {
+                _messages.send("Connect to your home Wi-Fi to turn this on.")
+                return@launchCall
+            }
+            val (key, peer) = pairing.away?.let { it.key to it.peerId } ?: try {
+                withContext(Dispatchers.IO) { tunnel.newKey() }
+            } catch (e: java.io.IOException) {
+                _messages.send("Couldn't set up remote access on this phone.")
+                return@launchCall
+            }
+            val status = api.addRemotePhone(peer, android.os.Build.MODEL.take(64))
+            val appliance = status.peerId ?: return@launchCall
+            saveAway(pairing.copy(away = AwayAccess(key, peer, appliance)))
+            _home.update { it.copy(remote = status) }
+            _messages.send("You can now manage FLTR away from home on this phone")
+        } else {
+            pairing.away?.let { away ->
+                try {
+                    _home.update { it.copy(remote = api.removeRemotePhone(away.peerId)) }
+                } catch (e: ApiException.NotFound) {
+                    // The appliance had already forgotten it (a new token or a reset).
+                }
+            }
+            tunnel.stop()
+            saveAway(pairing.copy(away = null))
+            _messages.send("Remote access is off on this phone")
+        }
+    }
+
+    private fun saveAway(pairing: Pairing) {
+        credentials.save(pairing)
+        _pairing.value = pairing
+        api = newApi(pairing)
+    }
+
     fun setThreatAlerts(on: Boolean) = launchCall { api ->
         val now = api.setThreatAlerts(on).on
         _home.update { it.copy(threatAlerts = now) }
@@ -672,6 +730,11 @@ class FltrViewModel(
             } catch (e: ApiException.NotFound) {
                 null // an appliance from before the home pause
             }
+            val remote = if (awayRoute?.tunnel?.available != true) null else try {
+                api.remote()
+            } catch (e: ApiException.NotFound) {
+                null // an appliance from before remote access
+            }
             // On screen counts as told: no notification for these later.
             events?.takeUnnotified(status.events)
             refreshSucceeded = maxOf(refreshSucceeded, started)
@@ -679,7 +742,7 @@ class FltrViewModel(
                 it.copy(
                     status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
                     newEvents = unseen, requests = requests, signIn = signIn, sessions = sessions, ipv6Blocked = ipv6Blocked,
-                    oisdBig = oisdBig, threatAlerts = threatAlerts, homePause = homePause,
+                    oisdBig = oisdBig, threatAlerts = threatAlerts, homePause = homePause, remote = remote,
                 )
             }
         } catch (e: ApiException) {
@@ -1154,6 +1217,7 @@ class FltrViewModel(
     private fun problemFor(e: ApiException): Problem = when (e) {
         is ApiException.Unreachable, is ApiException.NotHome ->
             if (homeNetwork.onLocalNetwork() && !homeNetwork.localNetworkAllowed()) Problem.LocalNetworkBlocked
+            else if (_pairing.value?.away != null && awayRoute?.tunnel?.available == true) Problem.AwayUnreachable
             else Problem.OffHomeNetwork(homeNetwork.onLocalNetwork())
         is ApiException.Unauthorized -> Problem.Unpaired
         is ApiException.WrongAppliance -> Problem.WrongAppliance
@@ -1164,7 +1228,7 @@ class FltrViewModel(
     private fun messageFor(e: ApiException): String = when (e) {
         is ApiException.Unreachable, is ApiException.NotHome ->
             if (homeNetwork.onLocalNetwork() && !homeNetwork.localNetworkAllowed()) LOCAL_NETWORK_BLOCKED
-            else if (homeNetwork.onLocalNetwork()) "Couldn't reach FLTR. Try again in a moment."
+            else if (_pairing.value?.away != null || homeNetwork.onLocalNetwork()) "Couldn't reach FLTR. Try again in a moment."
             else "Connect to your home Wi-Fi to make changes."
         else -> e.message ?: "Something went wrong."
     }
@@ -1194,6 +1258,7 @@ class FltrViewModel(
                     backgroundAlerts = { on -> if (on) ProtectionAlerts.schedule(app) else ProtectionAlerts.cancel(app) },
                     blocksSeen = { AlertPrefs.get(app).markBlocksSeen(it) },
                     paired = { AlertPrefs.get(app).startAlertsNow() },
+                    awayRoute = app.awayRoute,
                 )
             }
         }

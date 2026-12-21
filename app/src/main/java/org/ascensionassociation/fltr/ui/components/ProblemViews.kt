@@ -37,6 +37,7 @@ import org.ascensionassociation.fltr.ui.Problem
 
 private fun Problem.title(): String = when (this) {
     is Problem.OffHomeNetwork -> if (onLocalNetwork) "Can't reach FLTR" else "Connect to your home Wi-Fi"
+    Problem.AwayUnreachable -> "Can't reach FLTR"
     Problem.LocalNetworkBlocked -> "Allow FLTR on your home Wi-Fi"
     Problem.Unpaired -> "This phone was unpaired"
     Problem.WrongAppliance -> "That's not your FLTR appliance"
@@ -49,6 +50,8 @@ private fun Problem.body(): String = when (this) {
         if (onLocalNetwork) "FLTR only answers on your home network. Check that this phone is on your home Wi-Fi " +
             "(not a guest network) and that the FLTR appliance is plugged in."
         else "For safety, FLTR can only be managed from your home network. Join your home Wi-Fi and we'll reconnect."
+    Problem.AwayUnreachable -> "Your FLTR appliance isn't answering, at home or away. Check that it's plugged in and " +
+        "your home internet is working; it can take a minute after the appliance starts."
     Problem.LocalNetworkBlocked -> "Android needs your OK for FLTR to reach the appliance on your home Wi-Fi. " +
         "Tap Allow, then allow Nearby devices."
     Problem.Unpaired -> "Someone reset FLTR's pairing. Show a new code with “ramekin restart fltr”, then scan it."

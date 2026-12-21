@@ -2,6 +2,7 @@ package org.ascensionassociation.fltr.data
 
 import java.io.IOException
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -54,8 +55,15 @@ sealed class ApiException(message: String, cause: Throwable? = null) : Exception
 class FltrApi(
     private val pairing: Pairing,
     private val client: OkHttpClient = PinnedTls.client(pairing.pin),
+    /** The way away from home, when this phone has remote access ([Pairing.away]). */
+    private val route: AwayRoute? = null,
 ) {
     private val base: HttpUrl = pairing.url.toHttpUrl()
+
+    // Away, a connection first crosses the relays: allow it more time.
+    private val awayClient: OkHttpClient by lazy {
+        client.newBuilder().connectTimeout(30, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    }
 
     suspend fun status(): FltrStatus = get(url("status"), FltrStatus.serializer())
 
@@ -243,6 +251,17 @@ class FltrApi(
         return all
     }
 
+    /** Remote access (FLTR 0.5.0): the appliance's peer ID and the phones that have it. Older appliances answer 404. */
+    suspend fun remote(): RemoteStatus = get(url("remote"), RemoteStatus.serializer())
+
+    /** Turns remote access on for the phone with [peerId]; only on the home network. */
+    suspend fun addRemotePhone(peerId: String, name: String): RemoteStatus =
+        call("PUT", url("remote", "phones", peerId), json(RemotePhoneBody.serializer(), RemotePhoneBody(name)), RemoteStatus.serializer())
+
+    /** Turns remote access off for the phone with [peerId]. */
+    suspend fun removeRemotePhone(peerId: String): RemoteStatus =
+        call("DELETE", url("remote", "phones", peerId), null, RemoteStatus.serializer())
+
     /** Blocked domains by kind and the last speed test. Appliances from before 0.3.3 answer 404. */
     suspend fun metrics(): FltrMetrics = get(url("metrics"), FltrMetrics.serializer())
 
@@ -261,8 +280,50 @@ class FltrApi(
     private suspend fun <T> call(method: String, url: HttpUrl, body: RequestBody?, serializer: KSerializer<T>): T =
         JSON.decodeFromString(serializer, execute(method, url, body))
 
-    /** Sends a request and returns the response body; throws [ApiException] on any failure. */
-    private suspend fun execute(method: String, url: HttpUrl, body: RequestBody?): String =
+    /**
+     * Sends a request and returns the response body; throws [ApiException]
+     * on any failure. With remote access, a request the home network can't
+     * carry (the appliance can't be reached, or answers that this isn't its
+     * home network) goes away from home instead, and the other way round;
+     * the way that worked is tried first next time.
+     */
+    private suspend fun execute(method: String, url: HttpUrl, body: RequestBody?): String {
+        val away = pairing.away
+        if (away == null || route == null || !route.tunnel.available) return send(method, url, body, client)
+        val awayFirst = route.awayFirst()
+        val ways = if (awayFirst) listOf(true, false) else listOf(false, true)
+        var failure: ApiException? = null
+        for (viaAway in ways) {
+            try {
+                val text = if (viaAway) {
+                    val port = withContext(Dispatchers.IO) {
+                        try {
+                            route.tunnel.port(away)
+                        } catch (e: IOException) {
+                            throw ApiException.Unreachable(e)
+                        }
+                    }
+                    send(method, url.newBuilder().host("127.0.0.1").port(port).build(), body, awayClient)
+                } else {
+                    send(method, url, body, client)
+                }
+                route.worked(viaAway)
+                return text
+            } catch (e: ApiException.Unreachable) {
+                failure = failure ?: e
+            } catch (e: ApiException.NotHome) {
+                // Away, a failed TLS handshake means the relays couldn't reach the appliance.
+                failure = failure ?: if (viaAway) ApiException.Unreachable(e) else e
+            } catch (e: ApiException.WrongAppliance) {
+                // On someone else's Wi-Fi, another device may answer at the appliance's home address.
+                if (viaAway) throw e
+                failure = failure ?: e
+            }
+        }
+        throw failure!!
+    }
+
+    private suspend fun send(method: String, url: HttpUrl, body: RequestBody?, client: OkHttpClient): String =
         withContext(Dispatchers.IO) {
             val request = Request.Builder()
                 .url(url)

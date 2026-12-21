@@ -715,3 +715,27 @@ data class SpeedTestResult(
     /** The test server: its name, e.g. "Denver, USA (Sharktech)" (a location code like "DEN" before FLTR 0.3.8). */
     val server: String? = null,
 )
+
+/** GET /remote (FLTR 0.5.0): remote access, through FLTR's relays. */
+@Serializable
+data class RemoteStatus(
+    val available: Boolean = false,
+    @SerialName("peer_id") val peerId: String? = null,
+    val on: Boolean = false,
+    val reserved: Int = 0,
+    @SerialName("relay_count") val relayCount: Int = 0,
+    val phones: List<RemotePhone> = emptyList(),
+    /** This request came away from home. */
+    val away: Boolean = false,
+)
+
+@Serializable
+data class RemotePhone(
+    @SerialName("peer_id") val peerId: String,
+    val name: String? = null,
+    val added: String? = null,
+    val connected: Boolean = false,
+)
+
+@Serializable
+data class RemotePhoneBody(val name: String)

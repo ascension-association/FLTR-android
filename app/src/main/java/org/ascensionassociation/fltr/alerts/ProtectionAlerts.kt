@@ -395,10 +395,13 @@ class ProtectionCheckService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val app = application as FltrApplication
         val pairing = app.credentials.load()
-        if (pairing == null || !app.homeNetwork.onLocalNetwork() || !app.homeNetwork.localNetworkAllowed()) return false
+        if (pairing == null) return false
+        // Away from home (or on another Wi-Fi), the check goes through the relays if this phone has remote access.
+        val away = pairing.away != null && app.away.available
+        if (!away && (!app.homeNetwork.onLocalNetwork() || !app.homeNetwork.localNetworkAllowed())) return false
         running = scope.launch {
             try {
-                val api = FltrApi(pairing)
+                val api = FltrApi(pairing, route = app.awayRoute)
                 val status = api.status()
                 ProtectionAlerts.notify(app, app.events.takeUnnotified(status.events))
                 ProtectionAlerts.refresh(app, status.events.filter { it.grows })

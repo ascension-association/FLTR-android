@@ -421,6 +421,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onSetIpv6Blocked = vm::setIpv6Blocked,
                     onSetOisdBig = vm::setOisdBig,
                     onSetThreatAlerts = vm::setThreatAlerts,
+                    onSetRemoteAccess = vm::setRemoteAccess,
                 )
             }
             composable(

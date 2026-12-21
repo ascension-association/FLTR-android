@@ -15,7 +15,13 @@ import kotlinx.serialization.Serializable
  * token, and [pin] the SHA-256 of the certificate's SubjectPublicKeyInfo.
  */
 @Serializable
-data class Pairing(val url: String, val token: String, val pin: String) {
+data class Pairing(
+    val url: String,
+    val token: String,
+    val pin: String,
+    /** Set while this phone has remote access to the appliance (FLTR 0.5.0). */
+    val away: AwayAccess? = null,
+) {
 
     /** The host (and port, if not 443) to show people, e.g. `192.168.1.1:8443`. */
     val displayHost: String
@@ -89,3 +95,13 @@ data class Pairing(val url: String, val token: String, val pin: String) {
 }
 
 class InvalidPairingException(message: String) : IllegalArgumentException(message)
+
+/**
+ * This phone's way to the appliance away from home: its libp2p key (base64,
+ * kept encrypted with the rest of the pairing), its peer ID, which the
+ * appliance knows it by, and the appliance's peer ID, which it dials.
+ */
+@Serializable
+data class AwayAccess(val key: String, val peerId: String, val appliancePeer: String) {
+    override fun toString() = "AwayAccess(peerId=$peerId, appliancePeer=$appliancePeer)"
+}

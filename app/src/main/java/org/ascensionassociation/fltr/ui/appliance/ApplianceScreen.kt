@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.material.icons.rounded.Check
+import org.ascensionassociation.fltr.data.RemoteStatus
 import org.ascensionassociation.fltr.data.ProtocolList
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -111,6 +112,7 @@ fun ApplianceScreen(
     onSetIpv6Blocked: (Boolean) -> Unit = {},
     onSetOisdBig: (Boolean) -> Unit = {},
     onSetThreatAlerts: (Boolean) -> Unit = {},
+    onSetRemoteAccess: (Boolean) -> Unit = {},
     onResetAppliance: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
@@ -192,6 +194,9 @@ fun ApplianceScreen(
                         }
                     },
                 )
+            }
+            state.remote?.takeIf { it.available }?.let { remote ->
+                item { RemoteAccessCard(remote, pairing.away?.peerId, onSetRemoteAccess) }
             }
             item { HouseholdPageCard(https = state.status?.pageHttps == true) }
             state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
@@ -516,6 +521,43 @@ private fun OisdCard(big: Boolean, onSet: (Boolean) -> Unit) {
  * Whether FLTR watches for devices behaving as if something unwanted took
  * them over (FLTR 0.4.11), on by default.
  */
+/**
+ * Remote access (FLTR 0.5.0): this phone manages FLTR from anywhere,
+ * through FLTR's relays, which carry only encrypted traffic. [mine] is this
+ * phone's peer ID while it has remote access.
+ */
+@Composable
+private fun RemoteAccessCard(remote: RemoteStatus, mine: String?, onSet: (Boolean) -> Unit) {
+    val on = mine != null && remote.phones.any { it.peerId == mine }
+    val others = remote.phones.count { it.peerId != mine }
+    StickerCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Text("Manage FLTR away from home", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Switch(checked = on, onCheckedChange = onSet)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            when {
+                on && remote.away -> "You're connected away from home."
+                on && remote.relayCount > 0 ->
+                    "On. FLTR is reachable through ${remote.reserved} of its ${remote.relayCount} relays."
+                on -> "On. FLTR is connecting to its relays."
+                else -> "Change settings and see alerts from anywhere, not just on your home Wi-Fi. " +
+                    "This phone reaches FLTR through FLTR's relays, which only pass along encrypted traffic. " +
+                    "Turn it on here, on your home Wi-Fi."
+            } + when (others) {
+                0 -> ""
+                1 -> " One other phone has it on."
+                else -> " $others other phones have it on."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Composable
 private fun ThreatAlertsCard(on: Boolean, onSet: (Boolean) -> Unit) {
     StickerCard(Modifier.fillMaxWidth()) {

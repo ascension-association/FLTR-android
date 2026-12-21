@@ -163,7 +163,13 @@ data class ProtectionEvent(
     /** Kinds the appliance updates as they go on (one per person per night or day): their notifications are kept up to date. */
     val grows: Boolean get() = kind == KIND_NIGHT || kind == KIND_BYPASS || kind == KIND_MANY_ADDRESSES || kind == KIND_RISKY_CONNECTION || kind == KIND_LARGE_UPLOAD
 
+    /** A kind this app knows; a newer appliance's others show as a new kind of alert. */
+    val known: Boolean get() = kind in KNOWN_KINDS
+
     companion object {
+        /** Network protection's states (GET /status), whose changes are events too. */
+        const val KIND_STEERING = "steering"
+        const val KIND_BRIDGE = "bridge"
         const val KIND_WAITING = "waiting"
         const val KIND_OFFLINE = "offline"
         const val KIND_ROUTER_SIDE = "router_side"
@@ -197,6 +203,12 @@ data class ProtectionEvent(
         const val KIND_STEER_CONFLICT = "steer_conflict"
         /** The home network is too large for FLTR to scan, or it steers as many devices as it can. */
         const val KIND_LARGE_NETWORK = "large_network"
+
+        private val KNOWN_KINDS = setOf(
+            KIND_STEERING, KIND_BRIDGE, KIND_WAITING, KIND_OFFLINE, KIND_ROUTER_SIDE, KIND_REQUEST, KIND_NIGHT,
+            KIND_BYPASS, KIND_IMPOSTOR, KIND_MANY_ADDRESSES, KIND_RISKY_CONNECTION, KIND_LARGE_UPLOAD,
+            KIND_IPV6, KIND_IPV6_OFF, KIND_ONE_WAY, KIND_SIGNIN, KIND_PIN_LOCKED, KIND_STEER_CONFLICT, KIND_LARGE_NETWORK,
+        )
     }
 }
 

@@ -229,6 +229,9 @@ fun EventRow(event: ProtectionEvent, onClick: (() -> Unit)? = null, onSetBedtime
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (!event.known) {
+                Text("Update the FLTR app to act on it", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
             if (onSetBedtime != null) {
                 Text("Set a bedtime", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }

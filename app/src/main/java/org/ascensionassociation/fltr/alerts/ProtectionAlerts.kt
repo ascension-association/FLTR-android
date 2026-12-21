@@ -381,7 +381,9 @@ object ProtectionAlerts {
         ProtectionEvent.KIND_PIN_LOCKED -> "Too many wrong PINs"
         ProtectionEvent.KIND_STEER_CONFLICT -> "Another device is redirecting traffic"
         ProtectionEvent.KIND_LARGE_NETWORK -> "Some devices may not be protected"
-        else -> "FLTR's protection changed"
+        ProtectionEvent.KIND_STEERING, ProtectionEvent.KIND_BRIDGE -> "FLTR's protection changed"
+        // From an appliance newer than this app: its message says what happened.
+        else -> "New kind of alert"
     }
 }
 

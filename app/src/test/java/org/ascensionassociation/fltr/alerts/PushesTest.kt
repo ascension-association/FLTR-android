@@ -157,4 +157,16 @@ class PushesTest {
         )
         assertEquals("""{"kind":"many_addresses"}""", body)
     }
+
+    @Test
+    fun unknownKindIsANewKindOfAlert() {
+        val e = ProtectionEvent(id = 9, kind = "something_new", message = "FLTR noticed something new.")
+        assertEquals(false, e.known)
+        assertEquals("New kind of alert", ProtectionAlerts.title(e))
+        assertEquals(false, ProtectionAlerts.pushes(e))
+        // Protection's own states are known, with their usual title.
+        val steering = ProtectionEvent(id = 10, kind = ProtectionEvent.KIND_STEERING)
+        assertEquals(true, steering.known)
+        assertEquals("FLTR's protection changed", ProtectionAlerts.title(steering))
+    }
 }

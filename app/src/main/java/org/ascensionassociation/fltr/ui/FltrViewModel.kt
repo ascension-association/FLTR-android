@@ -828,12 +828,12 @@ class FltrViewModel(
             _messages.send(e.message ?: "FLTR said no")
             return@launchCall
         }
-        api.setBedtime(name, Bedtime.DEFAULT)
+        api.setBedtime(name, Bedtime.SYSTEM)
         // The name typed for it, or its old title when it had none: saved as the device's name too.
         if (label.isNotBlank() && label.trim() != device.name.orEmpty()) api.setName("mac", mac, label.trim())
         reloadUsers(api)
         refreshDevicesNow(api)
-        _messages.send("${displayName(name)} is a shared device, offline 9 PM to 6 AM")
+        _messages.send("${displayName(name)} is a shared device, offline 10:30 PM to 4:30 AM")
     }
 
     /** Says [device] is really itself after an impostor alert (a reset or update changed it). */

@@ -204,8 +204,11 @@ data class FltrUser(
 @Serializable
 data class Bedtime(val from: String, val to: String, val days: Map<String, BedtimeDay>? = null) {
     companion object {
-        /** What a new bedtime starts as. */
+        /** What a bedtime starts as when a parent turns it on for someone. */
         val DEFAULT = Bedtime("21:00", "06:00")
+
+        /** The bedtime FLTR gives on its own, such as a new shared device's: the late-night hours. */
+        val SYSTEM = Bedtime("22:30", "04:30")
     }
 }
 

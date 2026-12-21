@@ -758,7 +758,7 @@ private fun AssignSheet(
                     Text(
                         listOfNotNull(
                             device.user?.let { "It's taken off ${displayName(it)}." },
-                            "It gets its own bedtime, 9 PM to 6 AM to start, and no daily limit: change either on its page in Family. " +
+                            "It gets its own bedtime, 10:30 PM to 4:30 AM to start, and no daily limit: change either on its page in Family. " +
                                 "Copying its address gets no one past that bedtime, and FLTR tells you if something seems to be posing as it.",
                         ).joinToString(" "),
                     )

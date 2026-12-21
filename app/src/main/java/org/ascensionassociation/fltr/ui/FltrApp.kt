@@ -422,6 +422,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onSetOisdBig = vm::setOisdBig,
                     onSetThreatAlerts = vm::setThreatAlerts,
                     onSetRemoteAccess = vm::setRemoteAccess,
+                    onCheckRemote = vm::checkRemote,
                 )
             }
             composable(

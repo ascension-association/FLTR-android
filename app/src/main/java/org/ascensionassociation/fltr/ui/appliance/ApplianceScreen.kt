@@ -39,6 +39,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import kotlinx.coroutines.delay
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -113,6 +115,7 @@ fun ApplianceScreen(
     onSetOisdBig: (Boolean) -> Unit = {},
     onSetThreatAlerts: (Boolean) -> Unit = {},
     onSetRemoteAccess: (Boolean) -> Unit = {},
+    onCheckRemote: () -> Unit = {},
     onResetAppliance: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) {
@@ -196,7 +199,7 @@ fun ApplianceScreen(
                 )
             }
             state.remote?.takeIf { it.available }?.let { remote ->
-                item { RemoteAccessCard(remote, pairing.away?.peerId, onSetRemoteAccess) }
+                item { RemoteAccessCard(remote, pairing.away?.peerId, onSetRemoteAccess, onCheckRemote) }
             }
             item { HouseholdPageCard(https = state.status?.pageHttps == true) }
             state.signIn?.let { on -> item { SignInCard(on, state.users.any { it.hasPin }, onSetSignIn) } }
@@ -527,9 +530,28 @@ private fun OisdCard(big: Boolean, onSet: (Boolean) -> Unit) {
  * phone's peer ID while it has remote access.
  */
 @Composable
-private fun RemoteAccessCard(remote: RemoteStatus, mine: String?, onSet: (Boolean) -> Unit) {
+private fun RemoteAccessCard(remote: RemoteStatus, mine: String?, onSet: (Boolean) -> Unit, onCheck: () -> Unit) {
     val on = mine != null && remote.phones.any { it.peerId == mine }
     val others = remote.phones.count { it.peerId != mine }
+    // Until every relay holds a place for the appliance, it's still enabling: check again every few seconds.
+    val enabling = on && !remote.away && (remote.relayCount == 0 || remote.reserved < remote.relayCount)
+    // After two minutes it shows a warning instead of the spinner, and keeps checking, less often.
+    var stuck by remember { mutableStateOf(false) }
+    LaunchedEffect(enabling) {
+        stuck = false
+        if (!enabling) return@LaunchedEffect
+        val started = System.currentTimeMillis()
+        while (true) {
+            delay(if (stuck) 15_000 else 3_000)
+            onCheck()
+            if (System.currentTimeMillis() - started > 120_000) stuck = true
+        }
+    }
+    val otherPhones = when (others) {
+        0 -> ""
+        1 -> " One other phone has it on."
+        else -> " $others other phones have it on."
+    }
     StickerCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -538,23 +560,53 @@ private fun RemoteAccessCard(remote: RemoteStatus, mine: String?, onSet: (Boolea
             Switch(checked = on, onCheckedChange = onSet)
         }
         Spacer(Modifier.height(6.dp))
-        Text(
-            when {
-                on && remote.away -> "You're connected away from home."
-                on && remote.relayCount > 0 ->
-                    "On. FLTR is reachable through ${remote.reserved} of its ${remote.relayCount} relays."
-                on -> "On. FLTR is connecting to its relays."
-                else -> "Change settings and see alerts from anywhere, not just on your home Wi-Fi. " +
-                    "This phone reaches FLTR through FLTR's relays, which only pass along encrypted traffic. " +
-                    "Turn it on here, on your home Wi-Fi."
-            } + when (others) {
-                0 -> ""
-                1 -> " One other phone has it on."
-                else -> " $others other phones have it on."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        val style = MaterialTheme.typography.bodyMedium
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
+        if (enabling && stuck) {
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(
+                    Icons.Rounded.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 2.dp).size(16.dp),
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    "FLTR can't reach its relays yet, so this phone can't reach it away from home. " +
+                        "FLTR keeps trying. Check that the appliance is online." + otherPhones,
+                    style = style,
+                    color = color,
+                )
+            }
+        } else if (enabling) {
+            Row(verticalAlignment = Alignment.Top) {
+                CircularProgressIndicator(
+                    Modifier.padding(top = 2.dp).size(16.dp),
+                    strokeWidth = 2.dp,
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    "Enabling… " + (
+                        if (remote.relayCount > 0) "FLTR is reachable through ${remote.reserved} of its ${remote.relayCount} relays."
+                        else "FLTR is connecting to its relays."
+                    ) + otherPhones,
+                    style = style,
+                    color = color,
+                )
+            }
+        } else {
+            Text(
+                when {
+                    on && remote.away -> "You're connected away from home."
+                    on -> "On."
+                    else -> "Change settings and see alerts from anywhere, not just on your home Wi-Fi. " +
+                        "This phone reaches FLTR through FLTR's relays, which only pass along encrypted traffic. " +
+                        "Turn it on here, on your home Wi-Fi."
+                } + otherPhones,
+                style = style,
+                color = color,
+            )
+        }
     }
 }
 

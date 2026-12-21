@@ -501,6 +501,19 @@ class FltrViewModel(
         }
     }
 
+    /** Loads remote access status again, quietly: the card polls it while the relays connect. */
+    fun checkRemote() {
+        val api = api ?: return
+        viewModelScope.launch {
+            val status = try {
+                api.remote()
+            } catch (e: ApiException) {
+                return@launch
+            }
+            _home.update { it.copy(remote = status) }
+        }
+    }
+
     private fun saveAway(pairing: Pairing) {
         credentials.save(pairing)
         _pairing.value = pairing

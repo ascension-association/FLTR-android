@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +65,9 @@ import org.ascensionassociation.fltr.data.FltrUser
 import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.UserDevice
 import org.ascensionassociation.fltr.ui.HomeState
+import org.ascensionassociation.fltr.ui.activity.AlertDetailsDialog
+import org.ascensionassociation.fltr.ui.activity.AlertItem
+import org.ascensionassociation.fltr.ui.activity.AllowSiteDialog
 import org.ascensionassociation.fltr.ui.activity.BlockRow
 import org.ascensionassociation.fltr.ui.components.Illustrated
 import org.ascensionassociation.fltr.ui.components.PersonAvatar
@@ -121,8 +125,13 @@ fun UserScreen(
     onLoadDevices: () -> Unit,
     onSetBedtime: (FltrUser, Bedtime?) -> Unit = { _, _ -> },
     onSetPin: (FltrUser, String?) -> Unit = { _, _ -> },
+    onAllowSite: (domain: String) -> Unit = {},
+    /** Allows a site on one device only, by its MAC address (FLTR 0.3.12 and later). */
+    onAllowOnDevice: (mac: String, what: String, domain: String) -> Unit = { _, _, _ -> },
 ) {
     val user = state.user(name)
+    var allowing by remember { mutableStateOf<BlockEntry?>(null) }
+    var blockDetails by remember { mutableStateOf<BlockEntry?>(null) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var addDevice by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -185,7 +194,26 @@ fun UserScreen(
                     onRemove = { onRemoveDevice(user, it) },
                 )
             }
-            item { RecentBlocks(state.blocks.filter { it.user == user.name && !it.allowed && !it.isChange }.take(8)) }
+            item {
+                RecentBlocks(
+                    state.blocks.filter { it.user == user.name && !it.allowed && !it.isChange }.take(8),
+                    devices = state.devices,
+                    onAllow = { allowing = it },
+                    onDetails = { blockDetails = it },
+                )
+            }
+        }
+
+        allowing?.let { e ->
+            val what = e.deviceLabel(state.devices)
+            AllowSiteDialog(
+                e, what,
+                onAllow = { d, mac -> allowing = null; if (mac != null) onAllowOnDevice(mac, what, d) else onAllowSite(d) },
+                onDismiss = { allowing = null },
+            )
+        }
+        blockDetails?.let { e ->
+            AlertDetailsDialog(AlertItem.Block(e, state.blocks.indexOf(e)), state.devices, onDismiss = { blockDetails = null })
         }
 
         if (addDevice) {
@@ -712,13 +740,38 @@ private fun DeviceRow(device: UserDevice, seen: List<SeenDevice>, onRemove: (Dev
     }
 }
 
+/**
+ * The person's latest blocks. Tapping one offers to allow the site, as in
+ * Activity, or shows its details when it can't be allowed.
+ */
 @Composable
-private fun RecentBlocks(blocks: List<BlockEntry>) {
+private fun RecentBlocks(
+    blocks: List<BlockEntry>,
+    devices: List<SeenDevice>,
+    onAllow: (BlockEntry) -> Unit,
+    onDetails: (BlockEntry) -> Unit,
+) {
     if (blocks.isEmpty()) return
     Column {
         SectionTitle("Recently blocked")
+        if (blocks.any { it.canAllow }) {
+            Text(
+                "Tap a blocked site to allow it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
         StickerCard(Modifier.fillMaxWidth()) {
-            blocks.forEach { BlockRow(it, showUser = false) }
+            blocks.forEach { e ->
+                BlockRow(
+                    e,
+                    showUser = false,
+                    onClick = if (e.canAllow) ({ onAllow(e) }) else ({ onDetails(e) }),
+                    devices = devices,
+                    onClickLabel = if (e.canAllow) "Allow this site" else "Show details",
+                )
+            }
         }
     }
 }

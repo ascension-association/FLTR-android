@@ -223,7 +223,7 @@ fun ActivityScreen(
  * too. [onAllow] gets the MAC address for one device, null for all.
  */
 @Composable
-private fun AllowSiteDialog(entry: BlockEntry, what: String, onAllow: (domain: String, mac: String?) -> Unit, onDismiss: () -> Unit) {
+fun AllowSiteDialog(entry: BlockEntry, what: String, onAllow: (domain: String, mac: String?) -> Unit, onDismiss: () -> Unit) {
     val host = entry.host.orEmpty()
     val listed = entry.entry?.takeIf { it.isNotBlank() && it != host }
     var choice by remember { mutableStateOf(host) }

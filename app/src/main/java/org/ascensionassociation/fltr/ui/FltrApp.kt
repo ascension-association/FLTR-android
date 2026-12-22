@@ -468,6 +468,8 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onLoadDevices = vm::refreshDevices,
                     onSetBedtime = vm::setBedtime,
                     onSetPin = vm::setPin,
+                    onAllowSite = { vm.allowSite(it) },
+                    onAllowOnDevice = { mac, what, domain -> vm.allowOnDevice(mac, what, domain, true) },
                 )
             }
         }

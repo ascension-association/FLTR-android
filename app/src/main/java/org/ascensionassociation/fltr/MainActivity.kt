@@ -19,6 +19,7 @@ import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.FltrApi
 import org.ascensionassociation.fltr.data.Pairing
+import org.ascensionassociation.fltr.protect.ProtectService
 import org.ascensionassociation.fltr.ui.FltrApp
 import org.ascensionassociation.fltr.ui.FltrViewModel
 import org.ascensionassociation.fltr.ui.lock.AppLock
@@ -75,6 +76,7 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         // Hide FLTR's screens from the recent apps list.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+        ProtectService.resume(this)
         canUnlock = lock.available(this)
         if (!locked && stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt >= AppLock.GRACE_MILLIS) {
             locked = true

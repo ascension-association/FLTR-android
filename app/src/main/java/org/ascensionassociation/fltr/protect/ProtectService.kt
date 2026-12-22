@@ -3,6 +3,7 @@ package org.ascensionassociation.fltr.protect
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -10,6 +11,8 @@ import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.util.Log
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +59,8 @@ class ProtectService : VpnService() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // Android gives a foreground service a few seconds to say so, whatever happens next.
+        if (intent?.action == ACTION_RESUME) goForeground()
         // Started by the app, after a restart, or by Android's always-on VPN.
         if (prepare(this) != null) {
             // Android no longer lets FLTR run a VPN: another VPN app took over.
@@ -67,6 +72,16 @@ class ProtectService : VpnService() {
         ProtectPrefs.get(this).on = true
         if (vpn?.isActive != true) vpn = scope.launch { run() }
         return START_STICKY
+    }
+
+    private fun goForeground() {
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+        } else {
+            0
+        }
+        runCatching { ServiceCompat.startForeground(this, ProtectNotice.STARTING_ID, ProtectNotice.starting(this), type) }
+            .onFailure { Log.w(TAG, "starting in the foreground", it) }
     }
 
     private suspend fun run() {
@@ -117,6 +132,8 @@ class ProtectService : VpnService() {
             return
         }
         _status.update { it.copy(state = ProtectState.On, problem = null) }
+        // Android itself keeps a VPN's service going from here.
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         checkVpnSettings()
         watchNetwork()
         // Lists a day old or more are downloaded again; a failure is tried again sooner.
@@ -176,6 +193,8 @@ class ProtectService : VpnService() {
      * proven by the appliance's pinned certificate; null elsewhere.
      */
     private fun homeResolver(): String? {
+        // The pairing can't be read before the first unlock; [unlocked] looks again then.
+        if (!unlockedSinceStart()) return null
         val app = application as FltrApplication
         val pairing = app.credentials.load() ?: return null
         if (!app.homeNetwork.onLocalNetwork() || !app.homeNetwork.localNetworkAllowed()) return null
@@ -204,6 +223,7 @@ class ProtectService : VpnService() {
         vpn?.cancel()
         vpn = null
         current?.stop()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         _status.update { it.copy(state = ProtectState.Off, atHome = false) }
     }
 
@@ -230,6 +250,7 @@ class ProtectService : VpnService() {
         private const val TAG = "fltr-protect"
         private const val MTU = 1500
         private const val ACTION_STOP = "org.ascensionassociation.fltr.protect.STOP"
+        private const val ACTION_RESUME = "org.ascensionassociation.fltr.protect.RESUME"
         private const val REFRESH_EVERY = 6 * 60 * 60 * 1000L
         private const val RETRY_AFTER = 15 * 60 * 1000L
 
@@ -245,10 +266,15 @@ class ProtectService : VpnService() {
             running?.takeIf { _status.value.state == ProtectState.On }?.checkVpnSettings()
         }
 
+        /** The phone was unlocked for the first time since it started, so the pairing can be read. */
+        fun unlocked() {
+            running?.takeIf { _status.value.state == ProtectState.On }?.recheckHome()
+        }
+
         /** The filter, loading its lists from disk the first time (about a second). */
         @Synchronized
         private fun filter(context: Context): Protection =
-            current ?: Mobile.newProtection(context.filesDir.resolve("protect").path).also { current = it }
+            current ?: Mobile.newProtection(protectDir(context).path).also { current = it }
 
         /** Today's count and the lists' size, or null before the filter has loaded. */
         fun numbers(): ProtectNumbers? = current?.let {
@@ -258,6 +284,19 @@ class ProtectService : VpnService() {
         /** Starts protection; the app has asked Android's permission ([VpnService.prepare]) first. */
         fun start(context: Context) {
             context.startService(Intent(context, ProtectService::class.java))
+        }
+
+        /**
+         * Starts protection again if it should be on and isn't: after a
+         * restart or an update, or when the app opens and finds it off.
+         * As a foreground service, which Android allows in the background
+         * after a restart; Android 8 to 11 refuse any other kind then.
+         */
+        fun resume(context: Context) {
+            if (!ProtectPrefs.get(context).on || _status.value.state != ProtectState.Off || prepare(context) != null) return
+            runCatching {
+                ContextCompat.startForegroundService(context, Intent(context, ProtectService::class.java).setAction(ACTION_RESUME))
+            }.onFailure { Log.w(TAG, "turning protection back on", it) }
         }
 
         fun stop(context: Context) {

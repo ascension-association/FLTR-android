@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Keeps the alert check scheduled, and roaming protection on, after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Starting roaming protection after a restart: Android 8 to 11 only allow it as a foreground service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <!-- The QR scanner asks for the camera only when you tap "Scan". -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -49,10 +52,15 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <!-- Roaming protection: a VPN that carries only DNS, filtered on the phone. -->
+        <!-- Roaming protection: a VPN that carries only DNS, filtered on the phone.
+             It works before the phone is first unlocked after a restart. Being the VPN app
+             is what allows systemExempted; lint only knows of the alarm permissions. -->
         <service
             android:name=".protect.ProtectService"
+            android:directBootAware="true"
             android:exported="false"
+            android:foregroundServiceType="systemExempted"
+            tools:ignore="ForegroundServicePermission"
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter>
                 <action android:name="android.net.VpnService" />
@@ -62,8 +70,10 @@
         <!-- Turns roaming protection back on after a restart or an update. -->
         <receiver
             android:name=".protect.ProtectRestart"
+            android:directBootAware="true"
             android:exported="false">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>

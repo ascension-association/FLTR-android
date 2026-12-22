@@ -1,5 +1,6 @@
 package org.ascensionassociation.fltr.protect
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -11,10 +12,12 @@ import androidx.core.app.NotificationManagerCompat
 import org.ascensionassociation.fltr.R
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
 
-/** Tells the person when Android's VPN settings keep roaming protection from working. */
+/** Roaming protection's notifications: a phone setting keeps it from working, or it's starting after a restart. */
 object ProtectNotice {
     private const val CHANNEL = "protect"
     private const val LOCKDOWN_ID = 7001
+    private const val STARTING_CHANNEL = "protect_starting"
+    const val STARTING_ID = 7002
 
     const val LOCKDOWN_TITLE = "Turn off “Block connections without VPN”"
     const val LOCKDOWN_TEXT =
@@ -47,6 +50,19 @@ object ProtectNotice {
             NotificationManagerCompat.from(context).notify(LOCKDOWN_ID, n)
         } catch (_: SecurityException) {
         }
+    }
+
+    /** Android wants one to start protection after a restart; it's gone once protection is on. */
+    fun starting(context: Context): Notification {
+        context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+            NotificationChannel(STARTING_CHANNEL, "Roaming protection starting", NotificationManager.IMPORTANCE_MIN).apply {
+                description = "For a moment after the phone restarts"
+            }
+        )
+        return NotificationCompat.Builder(context, STARTING_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Turning on roaming protection")
+            .build()
     }
 
     fun clear(context: Context) {

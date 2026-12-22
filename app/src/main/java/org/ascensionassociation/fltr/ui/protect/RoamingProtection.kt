@@ -148,7 +148,8 @@ private fun VpnSettingsAdvice(status: ProtectStatus) {
         Warning(ProtectNotice.LOCKDOWN_TITLE, ProtectNotice.LOCKDOWN_TEXT, "Open VPN settings", open)
     } else {
         Text(
-            "To keep it on after a restart, tap the gear next to FLTR in VPN settings and turn on Always-on VPN. " +
+            "FLTR turns it back on after a restart. To have Android keep it on too, tap the gear next to FLTR in VPN " +
+                "settings and turn on Always-on VPN. " +
                 "Leave “Block connections without VPN” off.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

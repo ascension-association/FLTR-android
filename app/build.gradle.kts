@@ -82,7 +82,7 @@ val buildFltrAway by tasks.registering(Exec::class) {
 }
 tasks.named("preBuild") { dependsOn(buildFltrAway) }
 
-// The on-device filter for Protect this phone (FLTR 0.7.0): FLTR-appliance's
+// The on-device filter for Roaming protection (FLTR 0.6.3): FLTR-appliance's
 // mobile/ package at the same commit, bound by gomobile into an AAR by
 // tools/build-fltr-mobile.sh. It needs the NDK in the Android SDK.
 val buildFltrMobile by tasks.registering(Exec::class) {

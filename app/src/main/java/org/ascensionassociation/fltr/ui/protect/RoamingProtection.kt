@@ -51,7 +51,7 @@ import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.formatRelative
 
 /**
- * Roaming protection (FLTR 0.7.0): the phone filters itself on any network.
+ * Roaming protection (FLTR 0.6.3): the phone filters itself on any network.
  * One card, in Settings on a paired phone and first on the welcome screen on
  * one that isn't (most often a child's): the switch, what it did today, and
  * what to change in Android's settings when something gets in its way.

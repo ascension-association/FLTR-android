@@ -32,7 +32,7 @@ import org.ascensionassociation.fltr.filter.mobile.Mobile
 import org.ascensionassociation.fltr.filter.mobile.Protection
 
 /**
- * Roaming protection (FLTR 0.7.0): a VPN that carries only DNS. It routes
+ * Roaming protection (FLTR 0.6.3): a VPN that carries only DNS. It routes
  * just the resolver addresses, which are also its DNS servers, so every
  * other packet goes around it, and the app itself is left out of it so the
  * filter's own lookups and list downloads go straight to the network.

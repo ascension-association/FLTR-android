@@ -1,5 +1,6 @@
 package org.ascensionassociation.fltr.ui.devices
 
+import org.ascensionassociation.fltr.ui.lock.AppLock
 import org.ascensionassociation.fltr.data.suggestedOwner
 import org.ascensionassociation.fltr.data.kind
 import org.ascensionassociation.fltr.data.description
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.ascensionassociation.fltr.data.DeviceBody
@@ -502,6 +504,7 @@ private fun AssignSheet(
     owner: FltrUser?,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     var confirmShared by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
     var confirmSmartHome by remember { mutableStateOf(false) }
@@ -655,7 +658,11 @@ private fun AssignSheet(
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
                     shape = MaterialTheme.shapes.small,
-                    onClick = { if (device.smartHome) onSmartHome(false, false) else confirmSmartHome = true },
+                    onClick = {
+                        // It's no longer kept to its usual sites then: ask for the phone's unlock again.
+                        if (device.smartHome) AppLock.get(context).confirm(context, "Not a smart home device") { onSmartHome(false, false) }
+                        else confirmSmartHome = true
+                    },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
                     Icon(Icons.Rounded.Sensors, contentDescription = null)
@@ -745,7 +752,11 @@ private fun AssignSheet(
                 )
             },
             confirmButton = {
-                Button(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false; onForget() }) { Text("Remove") }
+                Button(shape = MaterialTheme.shapes.small, onClick = {
+                    // Removing a smart home device frees it from its usual sites too, so it asks for the unlock as well.
+                    if (device.smartHome) AppLock.get(context).confirm(context, "Remove from list") { confirmForget = false; onForget() }
+                    else { confirmForget = false; onForget() }
+                }) { Text("Remove") }
             },
             dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmForget = false }) { Text("Cancel") } },
         )

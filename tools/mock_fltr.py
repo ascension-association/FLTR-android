@@ -3,7 +3,9 @@
 
 Serves HTTPS on port 8443 with a self-signed certificate, keeps sample
 people, devices and blocks in memory, and prints a pairing link. The
-Android emulator reaches this machine at 10.0.2.2.
+Android emulator reaches this machine at 10.0.2.2. It listens on this
+machine only, which the emulator can reach; for a phone on the same network,
+set MOCK_FLTR_HOST to this machine's address there.
 
     python3 tools/mock_fltr.py                  # then, in another terminal:
     adb shell am start -a android.intent.action.VIEW -d "'<printed link>'"
@@ -208,13 +210,14 @@ class H(BaseHTTPRequestHandler):
             lst = (body or {}).get("protocols")
             if lst is not None:
                 known = {x.lower() for v in CATEGORIES.values() for x in v} | {"category:" + k.lower() for k in CATEGORIES}
-                lst = list(dict.fromkeys(x.strip() for x in lst if x.strip()))
+                lst = list({x.strip().lower(): x.strip() for x in lst if x.strip()}.values())
                 if not lst: return self.reply(400, {"error": "protocols: choose at least one"})
                 bad = [x for x in lst if x.lower() not in known]
                 if bad: return self.reply(400, {"error": f"unknown nDPI protocol {bad[0]!r}"})
             old, new = protocols or DEFAULT_PROTOCOLS, lst or DEFAULT_PROTOCOLS
-            add = [x for x in new if x.lower() not in {y.lower() for y in old}]
-            rem = [x for x in old if x.lower() not in {y.lower() for y in new}]
+            was, will = {x.lower() for x in old}, {x.lower() for x in new}
+            add = [x for x in new if x.lower() not in was]
+            rem = [x for x in old if x.lower() not in will]
             if add or rem:
                 change("protocols", "", "; ".join((["back to the appliance's default"] if lst is None else []) +
                     (["now manages " + ", ".join(add)] if add else []) + (["no longer manages " + ", ".join(rem)] if rem else [])))
@@ -295,10 +298,18 @@ class H(BaseHTTPRequestHandler):
         return self.reply(405, {"error": "method"})
 
     do_GET = do_PUT = do_POST = do_DELETE = handle_any
-    def log_message(self, fmt, *a): sys.stderr.write("%s %s\n" % (self.command, self.path))
+    # %a: a request can hold terminal control characters.
+    def log_message(self, fmt, *a): sys.stderr.write("%a\n" % (fmt % a))
+
+class Server(ThreadingHTTPServer):
+    """Each connection's TLS handshake is in its own thread, with a time limit: one that says nothing holds up no other."""
+    def finish_request(self, request, client_address):
+        request.settimeout(10)
+        try:
+            with ctx.wrap_socket(request, server_side=True) as tls: self.RequestHandlerClass(tls, client_address, self)
+        except OSError as e:  # not TLS, too slow, or gone
+            sys.stderr.write("%s: %a\n" % (client_address[0], str(e)))
 
 print("Pairing link:\n  fltr://pair?" + urlencode({"url": f"https://{HOST}:8443", "token": TOKEN, "pin": PIN}), flush=True)
-srv = ThreadingHTTPServer(("0.0.0.0", 8443), H)
 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(CERT, KEY)
-srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
-srv.serve_forever()
+Server(("0.0.0.0" if "MOCK_FLTR_HOST" in os.environ else "127.0.0.1", 8443), H).serve_forever()

@@ -7,6 +7,9 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import okio.Buffer
+import okio.GzipSink
+import okio.buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -75,6 +78,20 @@ class ApplianceFinderTest {
     fun probeTakesAnOlderApplianceAsNotExpired() = runTest {
         server.enqueue(json("""{"fltr":true,"name":"fltr-1","open":false}"""))
         assertEquals(FoundAppliance(url, pin, "fltr-1", open = false, expired = false), finder.probe(url))
+    }
+
+    @Test
+    fun probeReadsOnlyALittleOfAnAnswer() = runTest {
+        // A small gzipped answer that unzips to 64 MB, in what would otherwise be FLTR's.
+        val zipped = Buffer()
+        GzipSink(zipped).buffer().use { out ->
+            out.writeUtf8("""{"fltr":true,"name":"fltr-1","open":true,"pad":"""")
+            val spaces = ByteArray(1024 * 1024) { ' '.code.toByte() }
+            repeat(64) { out.write(spaces) }
+            out.writeUtf8("\"}")
+        }
+        server.enqueue(MockResponse.Builder().addHeader("Content-Encoding", "gzip").body(zipped).build())
+        assertNull(finder.probe(url))
     }
 
     @Test

@@ -80,7 +80,7 @@ class ApplianceFinder(
                 // for a self-signed certificate, so it reports none there.
                 val leaf = recorder.leaf
                 if (!response.isSuccessful || leaf == null) return@withContext null
-                val info = FltrApi.JSON.decodeFromString(PairInfo.serializer(), response.body.string())
+                val info = FltrApi.JSON.decodeFromString(PairInfo.serializer(), response.peekBody(MAX_ANSWER).string())
                 if (!info.fltr) return@withContext null
                 FoundAppliance(baseUrl, PinnedTls.spkiPin(leaf.publicKey), info.name, info.open, info.expired)
             }
@@ -105,7 +105,7 @@ class ApplianceFinder(
                 .build()
             val text = try {
                 client.newCall(request).execute().use { response ->
-                    val body = response.body.string()
+                    val body = response.peekBody(MAX_ANSWER).string()
                     if (!response.isSuccessful) {
                         throw FltrApi.httpError(response.code, body, response.header("Retry-After"))
                     }
@@ -135,6 +135,9 @@ class ApplianceFinder(
     private data class TokenBody(val token: String)
 
     companion object {
+        /** Bytes read of an answer, once unzipped: anything may answer here, and FLTR's are tiny. */
+        private const val MAX_ANSWER = 64 * 1024L
+
         private val TOKEN = Regex("[0-9a-fA-F]{64}")
 
         /** How many hosts are probed at once. */

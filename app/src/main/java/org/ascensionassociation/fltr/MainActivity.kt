@@ -4,7 +4,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -39,14 +39,17 @@ class MainActivity : FragmentActivity() {
     private var canUnlock by mutableStateOf(true)
     /** Bumped each time the app locks, to ask for the fingerprint once per lock. */
     private var lockCount by mutableStateOf(0)
-    private var stoppedAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // After rotation, stay as we were; on a fresh start, always locked.
-        locked = savedInstanceState?.getBoolean(KEY_LOCKED) ?: true
+        // Hide FLTR's screens from the recent apps list. Before Android 13 that takes screenshots with it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+        else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // After rotation, stay as we were; on a fresh start, or once Android ended the app, always locked.
+        if (savedInstanceState == null) lock.lock()
+        locked = !lock.stillUnlocked()
         if (locked) lockCount++
         // Only on a fresh start: after rotation the link was already handled.
         if (savedInstanceState == null) {
@@ -74,11 +77,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Hide FLTR's screens from the recent apps list.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         ProtectService.resume(this)
         canUnlock = lock.available(this)
-        if (!locked && stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt >= AppLock.GRACE_MILLIS) {
+        if (!locked && !lock.stillUnlocked()) {
             locked = true
             lockError = null
             lockCount++
@@ -91,12 +92,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) stoppedAt = SystemClock.elapsedRealtime()
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(KEY_LOCKED, locked)
+        if (!isChangingConfigurations) lock.left()
     }
 
     private fun unlock() {
@@ -108,6 +104,7 @@ class MainActivity : FragmentActivity() {
         }
         lock.authenticate(this, "Unlock FLTR") { error ->
             if (error == null) {
+                lock.unlocked()
                 locked = false
                 lockError = null
             } else {
@@ -157,7 +154,6 @@ class MainActivity : FragmentActivity() {
     }
 
     private companion object {
-        const val KEY_LOCKED = "locked"
         /** lockError while the phone has no screen lock (not shown as an error). */
         const val NO_LOCK = "no-lock"
     }

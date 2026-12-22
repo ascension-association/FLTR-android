@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Public
 import org.ascensionassociation.fltr.data.AdminPhone
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.QrCode2
-import androidx.fragment.app.FragmentActivity
 import org.ascensionassociation.fltr.ui.protect.RoamingProtectionCard
 import org.ascensionassociation.fltr.ui.lock.AppLock
 import androidx.compose.material.icons.rounded.Schedule
@@ -136,13 +135,11 @@ fun ApplianceScreen(
     var pairLink by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<AdminPhone?>(null) }
     val context = LocalContext.current
-    // Away from home, changes that weaken protection or cut people off ask for the phone's unlock first,
-    // in case the phone isn't in its parent's hands.
-    val away = state.remote?.away == true
-    val confirmAway: (String, () -> Unit) -> Unit = { title, action ->
-        val activity = context as? FragmentActivity
-        if (!away || activity == null) action()
-        else AppLock.get(activity).authenticate(activity, title) { error -> if (error == null) action() }
+    // Once this phone can manage FLTR away from home, changes that weaken protection or cut people off ask for
+    // its unlock first, in case it isn't in its parent's hands. At home too: which way a change goes is only
+    // known as it's sent.
+    val confirmIfRemote: (String, () -> Unit) -> Unit = { title, action ->
+        if (pairing.away == null) action() else AppLock.get(context).confirm(context, title, action)
     }
     // Pull down to load the appliance's status again (e.g. its version after an update).
     PullToRefreshBox(
@@ -209,18 +206,10 @@ fun ApplianceScreen(
                     onRemove = { removing = it },
                     onPairPhone = {
                         // The code carries the token: ask for the phone's unlock again before showing it.
-                        val activity = context as? FragmentActivity
-                        val show = {
+                        AppLock.get(context).confirm(context, "Show the pairing code") {
                             pairLink = null
                             showPairCode = true
                             onInvitePhone { link -> if (link == null) showPairCode = false else pairLink = link }
-                        }
-                        if (activity == null) {
-                            show()
-                        } else {
-                            AppLock.get(activity).authenticate(activity, "Show the pairing code") { error ->
-                                if (error == null) show()
-                            }
                         }
                     },
                 )
@@ -231,21 +220,21 @@ fun ApplianceScreen(
             state.ipv6Blocked?.let { blocked ->
                 item {
                     Ipv6BlockCard(blocked) { v ->
-                        if (v) onSetIpv6Blocked(true) else confirmAway("Allow IPv6") { onSetIpv6Blocked(false) }
+                        if (v) onSetIpv6Blocked(true) else confirmIfRemote("Allow IPv6") { onSetIpv6Blocked(false) }
                     }
                 }
             }
             state.oisdBig?.let { big ->
                 item {
                     OisdCard(big) { v ->
-                        if (v) onSetOisdBig(true) else confirmAway("Block only basic ads") { onSetOisdBig(false) }
+                        if (v) onSetOisdBig(true) else confirmIfRemote("Block only basic ads") { onSetOisdBig(false) }
                     }
                 }
             }
             state.threatAlerts?.let { on ->
                 item {
                     ThreatAlertsCard(on) { v ->
-                        if (v) onSetThreatAlerts(true) else confirmAway("Stop watching for hacked devices") { onSetThreatAlerts(false) }
+                        if (v) onSetThreatAlerts(true) else confirmIfRemote("Stop watching for hacked devices") { onSetThreatAlerts(false) }
                     }
                 }
             }
@@ -260,7 +249,7 @@ fun ApplianceScreen(
             state.signIn?.let { on ->
                 item {
                     SignInCard(on, state.users.any { it.hasPin }) { v ->
-                        if (v) onSetSignIn(true) else confirmAway("Turn off sign-in") { onSetSignIn(false) }
+                        if (v) onSetSignIn(true) else confirmIfRemote("Turn off sign-in") { onSetSignIn(false) }
                     }
                 }
             }
@@ -297,7 +286,7 @@ fun ApplianceScreen(
             confirmButton = {
                 Button(
                     shape = MaterialTheme.shapes.small,
-                    onClick = { removing = null; confirmAway("Remove $name") { onRemovePhone(phone) } },
+                    onClick = { removing = null; confirmIfRemote("Remove $name") { onRemovePhone(phone) } },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) { Text("Remove") }
             },
@@ -350,7 +339,7 @@ fun ApplianceScreen(
             confirmButton = {
                 Button(
                     shape = MaterialTheme.shapes.small,
-                    onClick = { confirmReset = false; confirmAway("Erase FLTR for a new owner") { onResetAppliance() } },
+                    onClick = { confirmReset = false; confirmIfRemote("Erase FLTR for a new owner") { onResetAppliance() } },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) { Text("Erase and reset") }
             },

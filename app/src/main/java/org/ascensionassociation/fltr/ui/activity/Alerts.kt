@@ -1,7 +1,6 @@
 package org.ascensionassociation.fltr.ui.activity
 
 import org.ascensionassociation.fltr.ui.lock.AppLock
-import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -435,20 +434,15 @@ fun EventDetailsDialog(
                     }
                 }
                 if (event.kind == ProtectionEvent.KIND_MANY_ADDRESSES && event.mac != null) {
+                    // Both let a kept device out, which undoes FLTR's protection: ask for the phone's unlock again.
                     val context = LocalContext.current
                     Row {
-                        TextButton(shape = MaterialTheme.shapes.small, onClick = { onDismiss(); threat.expected(event) }) { Text("That was expected") }
+                        TextButton(shape = MaterialTheme.shapes.small, onClick = {
+                            AppLock.get(context).confirm(context, "That was expected") { onDismiss(); threat.expected(event) }
+                        }) { Text("That was expected") }
                         if (event.held) {
                             TextButton(shape = MaterialTheme.shapes.small, onClick = {
-                                // Letting it out undoes FLTR's protection: ask for the phone's unlock again.
-                                val activity = context as? FragmentActivity
-                                if (activity == null) {
-                                    onDismiss(); threat.letGo(event)
-                                } else {
-                                    AppLock.get(activity).authenticate(activity, "Let it reach any site") { error ->
-                                        if (error == null) { onDismiss(); threat.letGo(event) }
-                                    }
-                                }
+                                AppLock.get(context).confirm(context, "Let it reach any site") { onDismiss(); threat.letGo(event) }
                             }) { Text("Let it reach any site") }
                         }
                     }

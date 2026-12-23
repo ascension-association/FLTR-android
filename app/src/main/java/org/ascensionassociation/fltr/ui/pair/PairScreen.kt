@@ -139,7 +139,7 @@ fun PairScreen(
             }
             Spacer(Modifier.height(if (basicOpen) 24.dp else 12.dp))
             FoldButton(
-                "Managing a FLTR appliance?",
+                "FLTR appliance admin",
                 managing,
                 onClick = {
                     managing = !managing
@@ -153,7 +153,7 @@ fun PairScreen(
             )
             if (managing) {
                 Text(
-                    "Connect this phone to it.",
+                    "Plug your FLTR appliance into your router, then connect this phone to it.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

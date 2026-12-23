@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
@@ -34,12 +36,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,8 +57,12 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlinx.coroutines.launch
+import org.ascensionassociation.fltr.BuildConfig
 import org.ascensionassociation.fltr.data.FoundAppliance
+import org.ascensionassociation.fltr.protect.ProtectPrefs
 import org.ascensionassociation.fltr.ui.PairState
+import org.ascensionassociation.fltr.ui.UiPrefs
 import org.ascensionassociation.fltr.ui.components.Astronaut
 import org.ascensionassociation.fltr.ui.components.StickerCard
 import org.ascensionassociation.fltr.ui.protect.RoamingProtectionCard
@@ -65,6 +79,14 @@ fun PairScreen(
     onDismiss: () -> Unit,
 ) {
     var showPaste by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val prefs = UiPrefs.get(context)
+    // Until it's opened or closed once, open where protection is already on.
+    val basicOpen = prefs.basicOpen ?: remember { ProtectPrefs.get(context).on }
+    var managing by rememberSaveable { mutableStateOf(false) }
+    var manageTop by remember { mutableIntStateOf(0) }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         result.contents?.let(onCode)
     }
@@ -72,7 +94,7 @@ fun PairScreen(
         scanner.launch(
             ScanOptions()
                 .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                .setPrompt("Point at the QR code from FLTR's log")
+                .setPrompt("Point at the pairing code on the other phone")
                 .setBeepEnabled(false)
                 .setOrientationLocked(false)
         )
@@ -82,7 +104,7 @@ fun PairScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -108,52 +130,70 @@ fun PairScreen(
             )
             Spacer(Modifier.height(24.dp))
 
-            // First: on a phone that won't manage an appliance (a child's, most often), this is why FLTR is here.
-            RoamingProtectionCard(paired = false, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp))
-
-            Spacer(Modifier.height(32.dp))
-            Text(
+            // Some phones only filter themselves (a child's, say), and a parent's gets paired: each opens what it needs.
+            // The first part is remembered, so it's what opens there from then on.
+            FoldButton("Basic protection?", basicOpen, onClick = { prefs.setBasicOpen(!basicOpen) })
+            if (basicOpen) {
+                RoamingProtectionCard(paired = false, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().widthIn(max = 480.dp))
+            }
+            Spacer(Modifier.height(if (basicOpen) 24.dp else 12.dp))
+            FoldButton(
                 "Managing a FLTR appliance?",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
+                managing,
+                onClick = {
+                    managing = !managing
+                    // Its steps open below the edge of most screens: bring them up.
+                    if (managing) scope.launch {
+                        repeat(2) { withFrameNanos {} }
+                        scroll.animateScrollTo(manageTop)
+                    }
+                },
+                modifier = Modifier.onPlaced { manageTop = it.positionInParent().y.toInt() },
             )
-            Text(
-                "Connect this phone to it.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
-            )
-
-            StickerCard(Modifier.fillMaxWidth().widthIn(max = 480.dp)) {
-                Step(1, "Join your home Wi-Fi", "FLTR can only be managed from inside your home.")
-                Step(2, "Find your appliance", "The first phone to pair with a new FLTR appliance does it with one tap.")
-                Step(
-                    3,
-                    "Pairing another phone?",
-                    "Scan the QR code from “ramekin logs fltr”. Keep it private: anyone who has it can change FLTR's settings.",
+            if (managing) {
+                Text(
+                    "Connect this phone to it.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 16.dp),
                 )
+
+                StickerCard(Modifier.fillMaxWidth().widthIn(max = 480.dp)) {
+                    Step(1, "Join your home Wi-Fi", "Pairing works at home. After that, you can also manage FLTR away from home.")
+                    Step(2, "Find your appliance", "The first phone to pair with a new FLTR appliance does it with one tap.")
+                    Step(
+                        3,
+                        "Pairing another phone?",
+                        "On a phone that's already paired, open Settings, then Admin phones, and scan its pairing code with this one.",
+                    )
+                }
+
+                Spacer(Modifier.height(24.dp))
+                Button(shape = MaterialTheme.shapes.small, onClick = onFind, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
+                    Icon(Icons.Rounded.Search, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text("Find my FLTR appliance")
+                }
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = scan, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
+                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text("Scan pairing code")
+                }
+                TextButton(shape = MaterialTheme.shapes.small, onClick = { showPaste = true }, modifier = Modifier.padding(top = 4.dp)) {
+                    Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text("Paste a pairing link instead")
+                }
             }
 
-            Spacer(Modifier.height(24.dp))
-            Button(shape = MaterialTheme.shapes.small, onClick = onFind, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
-                Icon(Icons.Rounded.Search, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text("Find my FLTR appliance")
-            }
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = scan, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).height(56.dp)) {
-                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text("Scan pairing code")
-            }
-            TextButton(shape = MaterialTheme.shapes.small, onClick = { showPaste = true }, modifier = Modifier.padding(top = 4.dp)) {
-                Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text("Paste a pairing link instead")
-            }
-
+            Text(
+                "FLTR ${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 24.dp),
+            )
         }
     }
 
@@ -233,6 +273,24 @@ fun PairScreen(
                 }
             },
         )
+    }
+}
+
+/** A button that opens and closes the part of the page below it. */
+@Composable
+private fun FoldButton(text: String, open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(
+        shape = MaterialTheme.shapes.small,
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 480.dp)
+            .height(56.dp)
+            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
+    ) {
+        Text(text)
+        Spacer(Modifier.size(8.dp))
+        Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
     }
 }
 

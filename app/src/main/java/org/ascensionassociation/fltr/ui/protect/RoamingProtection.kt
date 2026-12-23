@@ -52,8 +52,8 @@ import org.ascensionassociation.fltr.util.formatRelative
 
 /**
  * Roaming protection (FLTR 0.6.3): the phone filters itself on any network.
- * One card, in Settings on a paired phone and first on the welcome screen on
- * one that isn't (most often a child's): the switch, what it did today, and
+ * One card, in Settings on a paired phone and under "Basic protection?" on the
+ * welcome screen on one that isn't: the switch, what it did today, and
  * what to change in Android's settings when something gets in its way.
  */
 @Composable
@@ -93,12 +93,8 @@ fun RoamingProtectionCard(paired: Boolean, modifier: Modifier = Modifier) {
             ProtectPill(status.state)
             numbers?.takeIf { on }?.let { n ->
                 Spacer(Modifier.size(10.dp))
-                val count = NumberFormat.getIntegerInstance()
                 Text(
-                    buildList {
-                        add("${count.format(n.blockedToday)} blocked today")
-                        if (n.listsUpdated > 0) add("lists updated ${formatRelative(Instant.ofEpochSecond(n.listsUpdated))}")
-                    }.joinToString(" · "),
+                    numbersText(n),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -136,6 +132,15 @@ fun RoamingProtectionCard(paired: Boolean, modifier: Modifier = Modifier) {
         if (on) VpnSettingsAdvice(status)
         PrivateDnsWarning()
     }
+}
+
+/** What it did today, then how many sites its lists block and how old they are. */
+internal fun numbersText(n: ProtectNumbers, now: Instant = Instant.now()): String {
+    val count = NumberFormat.getIntegerInstance()
+    val today = "${count.format(n.blockedToday)} blocked today"
+    if (n.listsUpdated <= 0) return today
+    val sites = if (n.domains > 0) "${count.format(n.domains)} sites on its lists, updated" else "Lists updated"
+    return "$today\n$sites ${formatRelative(Instant.ofEpochSecond(n.listsUpdated), now)}"
 }
 
 /** Android's always-on VPN starts protection with the phone; "Block connections without VPN" would cut everything off. */

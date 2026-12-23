@@ -22,7 +22,18 @@ class UiPrefs private constructor(context: Context) {
         prefs.edit { putBoolean(KEY_DEVICES_GUIDE_HIDDEN, true) }
     }
 
+    /** Whether the welcome screen's "Basic protection?" part is open; null until it's opened or closed once. */
+    var basicOpen by mutableStateOf(if (prefs.contains(KEY_BASIC_OPEN)) prefs.getBoolean(KEY_BASIC_OPEN, false) else null)
+        private set
+
+    @JvmName("saveBasicOpen")
+    fun setBasicOpen(open: Boolean) {
+        basicOpen = open
+        prefs.edit { putBoolean(KEY_BASIC_OPEN, open) }
+    }
+
     companion object {
+        private const val KEY_BASIC_OPEN = "basic_open"
         private const val KEY_DEVICES_GUIDE_HIDDEN = "devices_guide_hidden"
 
         @Volatile private var instance: UiPrefs? = null

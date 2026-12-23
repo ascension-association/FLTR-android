@@ -37,8 +37,9 @@ import org.ascensionassociation.fltr.filter.mobile.Protection
 
 /**
  * Roaming protection (FLTR 0.6.3): a VPN that carries only DNS. It routes
- * just the resolver addresses, which are also its DNS servers, so every
- * other packet goes around it, and the app itself is left out of it so the
+ * just the resolver addresses, which are also its DNS servers, and the few
+ * networks it blocks ([Mobile.blockedRoutes]), where it refuses every
+ * connection. Every other packet goes around it, and the app itself is left out of it so the
  * filter's own lookups and list downloads go straight to the network.
  * FLTR-appliance's filter, bound into the app ([Protection]), answers each
  * lookup with the appliance's default lists, refreshed once a day.
@@ -106,6 +107,10 @@ class ProtectService : VpnService() {
                 .addDnsServer(Mobile.ResolverV6)
                 .addDisallowedApplication(packageName)
                 .apply {
+                    for (route in Mobile.blockedRoutes().split(' ')) {
+                        val (address, bits) = route.split('/')
+                        addRoute(address, bits.toInt())
+                    }
                     // Metered or not as the network underneath is.
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setMetered(false)
                     setConfigureIntent(

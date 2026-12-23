@@ -153,7 +153,7 @@ fun PairScreen(
             )
             if (managing) {
                 Text(
-                    "Plug your FLTR appliance into your router, then connect this phone to it.",
+                    "Plug your FLTR appliance into your router, then tap the Find button below.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

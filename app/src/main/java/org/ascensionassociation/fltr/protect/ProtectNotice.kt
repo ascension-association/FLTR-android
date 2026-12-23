@@ -29,8 +29,8 @@ object ProtectNotice {
         if (!ProtectionAlerts.allowed(context)) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Roaming protection", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When a phone setting keeps roaming protection from working"
+            NotificationChannel(CHANNEL, "Protection", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "When a phone setting keeps protection from working"
             }
         )
         val open = PendingIntent.getActivity(
@@ -55,13 +55,13 @@ object ProtectNotice {
     /** Android wants one to start protection after a restart; it's gone once protection is on. */
     fun starting(context: Context): Notification {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(STARTING_CHANNEL, "Roaming protection starting", NotificationManager.IMPORTANCE_MIN).apply {
+            NotificationChannel(STARTING_CHANNEL, "Protection starting", NotificationManager.IMPORTANCE_MIN).apply {
                 description = "For a moment after the phone restarts"
             }
         )
         return NotificationCompat.Builder(context, STARTING_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Turning on roaming protection")
+            .setContentTitle("Turning on protection")
             .build()
     }
 

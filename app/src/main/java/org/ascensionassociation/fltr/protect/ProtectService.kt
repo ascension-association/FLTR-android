@@ -31,6 +31,7 @@ import okhttp3.Request
 import org.ascensionassociation.fltr.FltrApplication
 import org.ascensionassociation.fltr.MainActivity
 import org.ascensionassociation.fltr.data.PinnedTls
+import kotlinx.serialization.json.Json
 import org.ascensionassociation.fltr.filter.mobile.Mobile
 import org.ascensionassociation.fltr.filter.mobile.Protection
 
@@ -65,7 +66,7 @@ class ProtectService : VpnService() {
         if (prepare(this) != null) {
             // Android no longer lets FLTR run a VPN: another VPN app took over.
             ProtectPrefs.get(this).on = false
-            fail("Another VPN app is on. Turn on roaming protection again to use FLTR's instead.")
+            fail("Another VPN app is on. Turn on protection again to use FLTR's instead.")
             stopSelf()
             return START_NOT_STICKY
         }
@@ -276,9 +277,13 @@ class ProtectService : VpnService() {
         private fun filter(context: Context): Protection =
             current ?: Mobile.newProtection(protectDir(context).path).also { current = it }
 
-        /** Today's count and the lists' size, or null before the filter has loaded. */
+        /** Today's count and what the lists hold, or null before the filter has loaded. */
         fun numbers(): ProtectNumbers? = current?.let {
-            ProtectNumbers(blockedToday = it.blockedToday(), domains = it.domains(), listsUpdated = it.listsUpdated())
+            ProtectNumbers(
+                blockedToday = it.blockedToday(),
+                blockedSites = runCatching { Json.decodeFromString<Map<String, Int>>(it.categories()) }.getOrDefault(emptyMap()),
+                listsUpdated = it.listsUpdated(),
+            )
         }
 
         /** Starts protection; the app has asked Android's permission ([VpnService.prepare]) first. */
@@ -321,4 +326,5 @@ data class ProtectStatus(
     val lockdown: Boolean = false,
 )
 
-data class ProtectNumbers(val blockedToday: Long, val domains: Long, val listsUpdated: Long)
+/** [blockedSites]: how many sites the lists block by category. */
+data class ProtectNumbers(val blockedToday: Long, val blockedSites: Map<String, Int>, val listsUpdated: Long)

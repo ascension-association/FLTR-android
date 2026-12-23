@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -46,15 +48,17 @@ import org.ascensionassociation.fltr.protect.ProtectNumbers
 import org.ascensionassociation.fltr.protect.ProtectService
 import org.ascensionassociation.fltr.protect.ProtectState
 import org.ascensionassociation.fltr.protect.ProtectStatus
+import org.ascensionassociation.fltr.ui.components.BlockedSitesCard
 import org.ascensionassociation.fltr.ui.components.StickerCard
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.formatRelative
 
 /**
  * Roaming protection (FLTR 0.6.3): the phone filters itself on any network.
- * One card, in Settings on a paired phone and under "Basic protection?" on the
+ * In Settings on a paired phone and under "Basic protection" on the
  * welcome screen on one that isn't: the switch, what it did today, and
  * what to change in Android's settings when something gets in its way.
+ * The welcome screen also shows the sites its lists block.
  */
 @Composable
 fun RoamingProtectionCard(paired: Boolean, modifier: Modifier = Modifier) {
@@ -71,77 +75,86 @@ fun RoamingProtectionCard(paired: Boolean, modifier: Modifier = Modifier) {
     val turnOn = rememberTurnOnProtect()
     val on = status.state == ProtectState.On
 
-    StickerCard(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.size(12.dp))
-            Text("Roaming protection", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (status.state == ProtectState.Starting) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
-            } else {
-                Switch(checked = on, onCheckedChange = { if (it) turnOn() else ProtectService.stop(context) })
-            }
-        }
-        Text(
-            if (paired) "Protect this device on any network, even when traveling."
-            else "Protect this device on any network, even when traveling. Free, and no FLTR appliance needed.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProtectPill(status.state)
-            numbers?.takeIf { on }?.let { n ->
-                Spacer(Modifier.size(10.dp))
+    Column(modifier) {
+        StickerCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.size(12.dp))
                 Text(
-                    numbersText(n),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // "Roaming" is away from an appliance's network: without one, it's just protection.
+                    if (paired) "Roaming protection" else "Enable protection",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
                 )
+                if (status.state == ProtectState.Starting) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                } else {
+                    Switch(checked = on, onCheckedChange = { if (it) turnOn() else ProtectService.stop(context) })
+                }
             }
-        }
-        if (on && numbers?.listsUpdated == 0L) {
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.size(10.dp))
-                Text("Downloading its lists…", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        if (on && status.atHome) {
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(
-                    "At home, your FLTR appliance filters this device instead.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        status.problem?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp))
-        }
-        if (status.state == ProtectState.Off) {
             Text(
-                "Android runs one VPN at a time, so turning this on replaces another VPN app's.",
-                style = MaterialTheme.typography.bodySmall,
+                if (paired) "Protect this device on any network, even when traveling."
+                else "Protect this device on any network, even when traveling. Free, and no FLTR appliance needed.",
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 10.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                ProtectPill(status.state)
+                numbers?.takeIf { on }?.let { n ->
+                    Spacer(Modifier.size(10.dp))
+                    Text(
+                        numbersText(n),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (on && numbers?.listsUpdated == 0L) {
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.size(10.dp))
+                    Text("Downloading its lists…", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (on && status.atHome) {
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        "At home, your FLTR appliance filters this device instead.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            status.problem?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp))
+            }
+            if (status.state == ProtectState.Off) {
+                Text(
+                    "Android runs one VPN at a time, so turning this on replaces another VPN app's.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            if (on) VpnSettingsAdvice(status)
+            PrivateDnsWarning()
         }
-        if (on) VpnSettingsAdvice(status)
-        PrivateDnsWarning()
+        // Once its lists are downloaded. A paired phone has the appliance's in Metrics.
+        numbers?.takeIf { on && !paired && it.listsUpdated > 0 }?.blockedSites?.takeIf { it.isNotEmpty() }?.let { sites ->
+            Spacer(Modifier.height(16.dp))
+            BlockedSitesCard(sites, sites.values.sum())
+        }
     }
 }
 
-/** What it did today, then how many sites its lists block and how old they are. */
-internal fun numbersText(n: ProtectNumbers, now: Instant = Instant.now()): String {
-    val count = NumberFormat.getIntegerInstance()
-    val today = "${count.format(n.blockedToday)} blocked today"
-    if (n.listsUpdated <= 0) return today
-    val sites = if (n.domains > 0) "${count.format(n.domains)} sites on its lists, updated" else "Lists updated"
-    return "$today\n$sites ${formatRelative(Instant.ofEpochSecond(n.listsUpdated), now)}"
-}
+/** What it did today and how old its lists are. */
+internal fun numbersText(n: ProtectNumbers, now: Instant = Instant.now()): String = buildList {
+    add("${NumberFormat.getIntegerInstance().format(n.blockedToday)} blocked today")
+    if (n.listsUpdated > 0) add("lists updated ${formatRelative(Instant.ofEpochSecond(n.listsUpdated), now)}")
+}.joinToString(" · ")
 
 /** Android's always-on VPN starts protection with the phone; "Block connections without VPN" would cut everything off. */
 @Composable

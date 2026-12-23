@@ -22,7 +22,7 @@ class UiPrefs private constructor(context: Context) {
         prefs.edit { putBoolean(KEY_DEVICES_GUIDE_HIDDEN, true) }
     }
 
-    /** Whether the welcome screen's "Basic protection?" part is open; null until it's opened or closed once. */
+    /** Whether the welcome screen's "Basic protection" part is open; null until it's opened or closed once. */
     var basicOpen by mutableStateOf(if (prefs.contains(KEY_BASIC_OPEN)) prefs.getBoolean(KEY_BASIC_OPEN, false) else null)
         private set
 

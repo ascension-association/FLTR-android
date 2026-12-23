@@ -122,7 +122,7 @@ fun PairScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Healthy screen time for the whole family.",
+                "Internet protection for all.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -132,7 +132,7 @@ fun PairScreen(
 
             // Some phones only filter themselves (a child's, say), and a parent's gets paired: each opens what it needs.
             // The first part is remembered, so it's what opens there from then on.
-            FoldButton("Basic protection?", basicOpen, onClick = { prefs.setBasicOpen(!basicOpen) })
+            FoldButton("Basic protection", basicOpen, onClick = { prefs.setBasicOpen(!basicOpen) })
             if (basicOpen) {
                 RoamingProtectionCard(paired = false, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().widthIn(max = 480.dp))
             }
@@ -288,7 +288,7 @@ private fun FoldButton(text: String, open: Boolean, onClick: () -> Unit, modifie
             .height(56.dp)
             .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
     ) {
-        Text(text)
+        Text(text, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.size(8.dp))
         Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
     }

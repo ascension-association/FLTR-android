@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Speed
@@ -29,7 +28,6 @@ import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -72,6 +70,8 @@ import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.data.summarizeUsage
 import org.ascensionassociation.fltr.ui.MetricsState
 import org.ascensionassociation.fltr.ui.appliance.categoryLabel
+import org.ascensionassociation.fltr.ui.components.BlockedSitesCard
+import org.ascensionassociation.fltr.ui.components.CardTitle
 import org.ascensionassociation.fltr.ui.components.Illustrated
 import org.ascensionassociation.fltr.ui.components.PersonAvatar
 import org.ascensionassociation.fltr.ui.components.StickerCard
@@ -136,29 +136,12 @@ fun MetricsScreen(
                 item { LookupsCard(usage, state.period) }
             }
             state.metrics?.blockedDomains?.let { domains ->
-                item { BlockedCard(domains, state.metrics.blockedDomainsTotal) }
+                item { BlockedSitesCard(domains, state.metrics.blockedDomainsTotal) }
             }
             // Internet use right above the speed test: both about the connection.
             item { UsageCard(usage, buckets.map { it.second }, state.period) }
             item { SpeedTestCard(state.metrics?.speedTest, state.testing, onSpeedTest) }
         }
-    }
-}
-
-@Composable
-private fun CardTitle(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.size(12.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium)
-    }
-    subtitle?.let {
-        Text(
-            it,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-        )
     }
 }
 
@@ -467,34 +450,6 @@ private fun topApps(c: CategoryTime): String? =
     c.apps.filter { it.first !in PLAIN_WEB && it.first != OTHER_WEBSITES }
         .take(3).takeIf { it.isNotEmpty() }
         ?.joinToString { (app, s) -> "$app ${formatDuration(s)}" }
-
-@Composable
-private fun BlockedCard(domains: Map<String, Int>, total: Int) {
-    StickerCard(Modifier.fillMaxWidth()) {
-        CardTitle(Icons.Rounded.Block, "Blocked sites", "FLTR is protecting you from all of these")
-        Spacer(Modifier.height(8.dp))
-        TableRow("Category", "Sites", header = true)
-        domains.entries.sortedByDescending { it.value }.forEach { (cat, n) ->
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            TableRow(cat, formatCount(n))
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        TableRow("Total", formatCount(total), header = true)
-    }
-}
-
-/** One row of a two-column table: a name on the left, a number right-aligned. */
-@Composable
-private fun TableRow(label: String, value: String, header: Boolean = false) {
-    val style = if (header) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = style, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, style = style, textAlign = TextAlign.End)
-    }
-}
 
 /** A labelled horizontal bar: name and value as text, the bar for the comparison. */
 @Composable

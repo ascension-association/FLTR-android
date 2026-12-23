@@ -26,6 +26,10 @@ class HomeNetwork(private val context: Context) {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
+    /** True when Android found the active network to reach the internet. */
+    fun online(): Boolean =
+        connectivity?.getNetworkCapabilities(connectivity.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+
     /** The phone's IPv4 subnet on the active network, where an FLTR appliance would be, or null. */
     fun subnet(): Subnet? {
         val cm = connectivity ?: return null

@@ -464,7 +464,7 @@ data class BlockEntry(
         const val REASON_CHANGE = "change"
         const val REASON_BEDTIME = "bedtime"
         /** List categories FLTR keeps blocked whatever is allowed (filter.lockedCategories on the appliance). */
-        val LOCKED_CATEGORIES = setOf("Adult content", "Malware", "Phishing", "Spyware", "Filter bypass", "VPNs & proxies")
+        val LOCKED_CATEGORIES = setOf("Adult content", "Malware", "Phishing", "Spyware", "Filter bypass", "VPNs & proxies", "FLTR test page")
     }
 }
 

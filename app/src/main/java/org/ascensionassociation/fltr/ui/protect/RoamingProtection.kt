@@ -38,11 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.NumberFormat
 import java.time.Instant
 import kotlinx.coroutines.delay
+import org.ascensionassociation.fltr.data.HomeNetwork
 import org.ascensionassociation.fltr.protect.ProtectNotice
 import org.ascensionassociation.fltr.protect.ProtectNumbers
 import org.ascensionassociation.fltr.protect.ProtectService
@@ -57,7 +59,8 @@ import org.ascensionassociation.fltr.util.formatRelative
  * Roaming protection (FLTR 0.6.3): the phone filters itself on any network.
  * In Settings on a paired phone and under "Basic protection" on the
  * welcome screen on one that isn't: the switch, what it did today, and
- * what to change in Android's settings when something gets in its way.
+ * a page to test it with, and what to change in Android's settings when
+ * something gets in its way.
  * The welcome screen also shows the sites its lists block.
  */
 @Composable
@@ -139,6 +142,8 @@ fun RoamingProtectionCard(paired: Boolean, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
+            // Once its lists are downloaded, as the test is of the whole filter.
+            if (on && (numbers?.listsUpdated ?: 0L) > 0) TestPage()
             if (on) VpnSettingsAdvice(status)
             PrivateDnsWarning()
         }
@@ -155,6 +160,43 @@ internal fun numbersText(n: ProtectNumbers, now: Instant = Instant.now()): Strin
     add("${NumberFormat.getIntegerInstance().format(n.blockedToday)} blocked today")
     if (n.listsUpdated > 0) add("lists updated ${formatRelative(Instant.ofEpochSecond(n.listsUpdated), now)}")
 }.joinToString(" · ")
+
+/** FLTR's own test page, which its filter blocks (filter.TestPage) and which says how to fix protection when it loads. */
+private const val TEST_PAGE = "test.fltr.us"
+
+/**
+ * Opens [TEST_PAGE] in the browser. The app can't check by itself: it's left
+ * out of its own VPN, and a browser may have its own way around it. Without
+ * internet nothing loads, which would look like a pass, so it says so instead.
+ */
+@Composable
+private fun TestPage() {
+    val context = LocalContext.current
+    val uri = LocalUriHandler.current
+    val network = remember { HomeNetwork(context) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.padding(top = 14.dp)) {
+        Text("Check that it works", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "This opens a test page in your browser. If FLTR is working, the page won't load. " +
+                "To check another browser, type $TEST_PAGE into it.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+        )
+        OutlinedButton(
+            shape = MaterialTheme.shapes.small,
+            onClick = {
+                problem = if (!network.online()) "This device isn't online. Connect to the internet, then try again."
+                else if (runCatching { uri.openUri("https://$TEST_PAGE") }.isFailure) "No browser opened. Type $TEST_PAGE into your browser."
+                else null
+            },
+        ) { Text("Open test page") }
+        problem?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
 
 /** Android's always-on VPN starts protection with the phone; "Block connections without VPN" would cut everything off. */
 @Composable

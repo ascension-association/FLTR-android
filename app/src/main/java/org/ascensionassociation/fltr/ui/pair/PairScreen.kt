@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -279,9 +280,13 @@ fun PairScreen(
 /** A button that opens and closes the part of the page below it. */
 @Composable
 private fun FoldButton(text: String, open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(
+    Button(
         shape = MaterialTheme.shapes.small,
         onClick = onClick,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 480.dp)

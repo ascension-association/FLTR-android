@@ -129,7 +129,7 @@ data class HomeState(
     fun user(name: String): FltrUser? = users.firstOrNull { it.name == name }
 }
 
-/** The Metrics tab. */
+/** The Usage tab. */
 data class MetricsState(
     val period: MetricsPeriod = MetricsPeriod.Week,
     /** The hourly history of the last 7 days; null until loaded. */
@@ -1293,7 +1293,7 @@ class FltrViewModel(
 
     fun setMetricsPeriod(period: MetricsPeriod) = _metrics.update { it.copy(period = period) }
 
-    /** Loads the Metrics tab: the week's history, blocked domains, the last speed test. */
+    /** Loads the Usage tab: the week's history, blocked domains, the last speed test. */
     fun loadMetrics() = launchCall { api ->
         _metrics.update { it.copy(loading = true) }
         try {

@@ -24,7 +24,7 @@ import org.ascensionassociation.fltr.data.formatCount
 
 /**
  * How many sites the block lists hold by category: the appliance's in
- * Metrics, and the phone's own under Basic protection.
+ * Usage, and the phone's own under Basic protection.
  */
 @Composable
 fun BlockedSitesCard(domains: Map<String, Int>, total: Int) {

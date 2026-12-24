@@ -147,7 +147,7 @@ fun RoamingProtectionCard(paired: Boolean, modifier: Modifier = Modifier) {
             if (on) VpnSettingsAdvice(status)
             PrivateDnsWarning()
         }
-        // Once its lists are downloaded. A paired phone has the appliance's in Metrics.
+        // Once its lists are downloaded. A paired phone has the appliance's in Usage.
         numbers?.takeIf { on && !paired && it.listsUpdated > 0 }?.blockedSites?.takeIf { it.isNotEmpty() }?.let { sites ->
             Spacer(Modifier.height(16.dp))
             BlockedSitesCard(sites, sites.values.sum())

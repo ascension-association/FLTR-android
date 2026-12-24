@@ -4,7 +4,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
-/** The time range the Metrics tab shows. */
+/** The time range the Usage tab shows. */
 enum class MetricsPeriod(val label: String) {
     Today("Today"),
     Week("Last 7 days"),

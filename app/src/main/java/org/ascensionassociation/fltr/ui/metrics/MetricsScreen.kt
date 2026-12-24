@@ -115,7 +115,7 @@ fun MetricsScreen(
                 item {
                     Illustrated(
                         title = "Update your FLTR appliance",
-                        body = "Metrics need FLTR 0.3.3 or later. The appliance updates itself within a day.",
+                        body = "Usage needs FLTR 0.3.3 or later. The appliance updates itself within a day.",
                     )
                 }
                 return@LazyColumn

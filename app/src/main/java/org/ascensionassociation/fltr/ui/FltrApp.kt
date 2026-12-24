@@ -85,8 +85,8 @@ import org.ascensionassociation.fltr.ui.family.ProtectionBadge
 private enum class Tab(val route: String, val label: String, val title: String, val icon: ImageVector) {
     Family("family", "Family", "Family", Icons.Rounded.FamilyRestroom),
     Devices("devices", "Devices", "Devices", Icons.Rounded.Devices),
-    // Metrics in the middle; the Activity route keeps its name, shown as Blocked.
-    Metrics("metrics", "Metrics", "Metrics", Icons.Rounded.Insights),
+    // Usage in the middle. The Metrics and Activity routes keep their names, shown as Usage and Blocked.
+    Metrics("metrics", "Usage", "Usage", Icons.Rounded.Insights),
     Activity("activity", "Blocked", "Blocked", Icons.Rounded.Block),
     Appliance("appliance", "Settings", "Settings", Icons.Rounded.Settings),
 }

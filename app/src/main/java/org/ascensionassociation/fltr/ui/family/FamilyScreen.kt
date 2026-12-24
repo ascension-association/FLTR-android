@@ -79,6 +79,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import org.ascensionassociation.fltr.alerts.AlertPrefs
 import androidx.compose.material.icons.rounded.PersonAdd
+import org.ascensionassociation.fltr.ui.components.ExpandButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,10 +103,14 @@ fun FamilyScreen(
     // then the newest two others. Only what notifies (settings changes, bedtime,
     // adult sites, late nights) or warns is here and counts as unread; other
     // blocks, such as ads, are in the Activity tab, and requests have their own card.
-    val feed = alertFeed(
-        state.blocks.filter(ProtectionAlerts::pushes),
-        state.status?.events.orEmpty().filter { ProtectionAlerts.pushes(it) || it.warning },
-    )
+    val feed = remember(state.blocks, state.status?.events) {
+        alertFeed(
+            state.blocks.filter(ProtectionAlerts::pushes),
+            state.status?.events.orEmpty().filter { ProtectionAlerts.pushes(it) || it.warning },
+        )
+    }
+    // Looked at less often than people, so folded away.
+    var showShared by rememberSaveable { mutableStateOf(false) }
     val important = state.newEvents.filter { it.warning }.map { it.id }.toSet()
     val context = LocalContext.current
     val prefs = remember { AlertPrefs.get(context) }
@@ -172,9 +177,9 @@ fun FamilyScreen(
             }
             if (shared.isNotEmpty()) {
                 item(key = "h-shared") {
-                    Text("Shared devices", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                    ExpandButton("Shared devices", "${shared.size}", open = showShared, onToggle = { showShared = !showShared })
                 }
-                items(shared, key = { it.name }) { user ->
+                if (showShared) items(shared, key = { it.name }) { user ->
                     UserCard(
                         user = user,
                         onClick = { onOpenUser(user.name) },

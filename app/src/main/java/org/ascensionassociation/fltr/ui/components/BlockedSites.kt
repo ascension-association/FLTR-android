@@ -21,16 +21,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.ascensionassociation.fltr.data.formatCount
+import androidx.compose.foundation.layout.Column
 
 /**
- * How many sites the block lists hold by category: the appliance's in
- * Usage, and the phone's own under Basic protection.
+ * How many sites the phone's own block lists hold by category, under Basic
+ * protection. The appliance's are behind the Protected badge ([BlockedSitesTable]).
  */
 @Composable
 fun BlockedSitesCard(domains: Map<String, Int>, total: Int) {
     StickerCard(Modifier.fillMaxWidth()) {
         CardTitle(Icons.Rounded.Block, "Blocked sites", "FLTR is protecting you from all of these")
         Spacer(Modifier.height(8.dp))
+        BlockedSitesTable(domains, total)
+    }
+}
+
+/** Sites blocked by category, most first, and in total. */
+@Composable
+fun BlockedSitesTable(domains: Map<String, Int>, total: Int) {
+    Column {
         TableRow("Category", "Sites", header = true)
         domains.entries.sortedByDescending { it.value }.forEach { (cat, n) ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

@@ -122,13 +122,30 @@ class FltrApi(
     }
 
     /** Recent blocks, oldest first, as the API returns them. */
-    suspend fun blocks(user: String? = null, since: Instant? = null, limit: Int = 200): List<BlockEntry> {
+    suspend fun blocks(user: String? = null, since: Instant? = null, until: Instant? = null, limit: Int = 200): List<BlockEntry> {
         val u = url("blocks").newBuilder().apply {
             user?.let { addQueryParameter("user", it) }
             since?.let { addQueryParameter("since", it.toString()) }
+            until?.let { addQueryParameter("until", it.toString()) }
             addQueryParameter("limit", limit.coerceIn(1, 1000).toString())
         }.build()
         return get(u, ListSerializer(BlockEntry.serializer()))
+    }
+
+    /** Blocks from [since] until just before [until], newest first, following pages back up to [max]. */
+    suspend fun blocksBetween(since: Instant, until: Instant, max: Int = 5000): BlockPages {
+        val all = mutableListOf<BlockEntry>()
+        var before = until
+        while (all.size < max) {
+            val page = blocks(since = since.minusMillis(1), until = before, limit = BLOCKS_PAGE)
+            val inRange = page.filter { b -> parseTime(b.time)?.isBefore(before) == true }
+            all += inRange.asReversed()
+            // Appliances before 0.6.17 ignore until and send the newest again.
+            if (inRange.size < page.size) return BlockPages(all, outdated = true)
+            if (page.size < BLOCKS_PAGE) return BlockPages(all)
+            before = parseTime(page.first().time) ?: return BlockPages(all)
+        }
+        return BlockPages(all, truncated = true)
     }
 
     /** Requests from FLTR's page, newest first. Appliances older than 0.2.11 answer 404. */
@@ -403,3 +420,12 @@ class FltrApi(
         }
     }
 }
+
+/** How many blocks to ask for at once. */
+const val BLOCKS_PAGE = 500
+
+/**
+ * Blocks of a time range, newest first. [truncated]: there are more, older
+ * ones; [outdated]: the appliance is too old to be asked for a range.
+ */
+data class BlockPages(val blocks: List<BlockEntry>, val truncated: Boolean = false, val outdated: Boolean = false)

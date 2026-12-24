@@ -165,7 +165,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
         vm.refreshNow()
         when (tab) {
             Tab.Devices -> vm.refreshDevices()
-            Tab.Activity -> vm.refreshBlocks()
+            Tab.Activity -> vm.loadBlocked()
             else -> Unit
         }
     }
@@ -184,7 +184,13 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                         if (tab == Tab.Family && status != null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(tab.title, modifier = Modifier.weight(1f))
-                                ProtectionBadge(status, Modifier.padding(end = 12.dp))
+                                val metrics by vm.metrics.collectAsStateWithLifecycle()
+                                ProtectionBadge(
+                                    status, Modifier.padding(end = 12.dp),
+                                    sites = metrics.metrics?.blockedDomains,
+                                    sitesTotal = metrics.metrics?.blockedDomainsTotal ?: 0,
+                                    onOpen = vm::loadBlockedSites,
+                                )
                             }
                         } else if (tab == Tab.Devices && uiPrefs.devicesGuideHidden) {
                             // The guide to finding each child's devices, put away with "Got it".
@@ -401,9 +407,13 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     newest?.let { AlertPrefs.get(context).markAlertsSeen(it) }
                     vm.dismissEvents() // shown here: no longer pinned on the Family tab
                 }
-                LaunchedEffect(Unit) { vm.refreshBlocks() }
+                LaunchedEffect(Unit) { vm.loadBlocked() }
+                val older by vm.olderBlocks.collectAsStateWithLifecycle()
                 ActivityScreen(
                     state = state,
+                    older = older,
+                    onLoadRange = vm::loadBlockRange,
+                    onClearRange = vm::clearBlockRange,
                     contentPadding = padding,
                     refreshing = state.refreshing,
                     onRefresh = refreshLists,

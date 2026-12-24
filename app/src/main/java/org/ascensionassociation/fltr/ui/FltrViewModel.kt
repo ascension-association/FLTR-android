@@ -67,6 +67,10 @@ import org.ascensionassociation.fltr.util.formatClock
 import org.ascensionassociation.fltr.util.formatClockText
 import org.ascensionassociation.fltr.util.formatDuration
 import org.ascensionassociation.fltr.util.formatUntil
+import org.ascensionassociation.fltr.data.BLOCKS_PAGE
+import org.ascensionassociation.fltr.data.BlockPages
+import org.ascensionassociation.fltr.ui.activity.firstBlockedDay
+import java.time.LocalDate
 
 /** Something that stops the app from talking to FLTR, shown in place of (or above) the data. */
 sealed interface Problem {
@@ -128,6 +132,16 @@ data class HomeState(
 
     fun user(name: String): FltrUser? = users.firstOrNull { it.name == name }
 }
+
+/** The Blocked tab's blocks from before the newest ones ([HomeState.blocks]). */
+data class OlderBlocks(
+    /** The rest of the days the tab lists by itself, newest first. */
+    val week: List<BlockEntry> = emptyList(),
+    /** The days the parent picked, their blocks (null while loading), and whether those are all. */
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val picked: BlockPages? = null,
+)
 
 /** The Usage tab. */
 data class MetricsState(
@@ -233,6 +247,10 @@ class FltrViewModel(
     private val _home = MutableStateFlow(HomeState())
     val home: StateFlow<HomeState> = _home.asStateFlow()
 
+    private val _older = MutableStateFlow(OlderBlocks())
+    val olderBlocks: StateFlow<OlderBlocks> = _older.asStateFlow()
+    private var rangeJob: Job? = null
+
     private val _metrics = MutableStateFlow(MetricsState())
     val metrics: StateFlow<MetricsState> = _metrics.asStateFlow()
 
@@ -337,6 +355,8 @@ class FltrViewModel(
         api = null
         _pairing.value = null
         _home.value = HomeState()
+        clearBlockRange()
+        _older.value = OlderBlocks()
         _pairState.value = PairState.Idle
     }
 
@@ -414,6 +434,8 @@ class FltrViewModel(
         backgroundAlerts(true)
         api = newApi(pairing)
         _home.value = HomeState()
+        clearBlockRange()
+        _older.value = OlderBlocks()
         _pairing.value = pairing
         _pairState.value = PairState.Idle
         viewModelScope.launch {
@@ -813,10 +835,49 @@ class FltrViewModel(
         _messages.send("$domain is blocked again")
     }
 
-    fun refreshBlocks() = launchCall { api ->
-        val blocks = api.blocks(limit = 500).asReversed()
+    fun refreshBlocks() = launchCall { api -> refreshBlocksNow(api) }
+
+    private suspend fun refreshBlocksNow(api: FltrApi): List<BlockEntry> {
+        val blocks = api.blocks(limit = BLOCKS_PAGE).asReversed()
         _home.update { it.copy(blocks = blocks) }
         blocks.firstOrNull()?.let { parseTime(it.time) }?.let(blocksSeen)
+        return blocks
+    }
+
+    /** Loads the Blocked tab: the newest blocks, then the rest of its days. */
+    fun loadBlocked() = launchCall { api ->
+        val newest = refreshBlocksNow(api)
+        val zone = ZoneId.systemDefault()
+        val start = firstBlockedDay(LocalDate.now(zone)).atStartOfDay(zone).toInstant()
+        val oldest = newest.lastOrNull()?.let { parseTime(it.time) }
+        val rest = if (newest.size == BLOCKS_PAGE && oldest?.isAfter(start) == true) api.blocksBetween(start, oldest).blocks else emptyList()
+        _older.update { it.copy(week = rest) }
+    }
+
+    /** Loads the blocks of the days [from] to [to] for the Blocked tab. */
+    fun loadBlockRange(from: LocalDate, to: LocalDate) {
+        rangeJob?.cancel()
+        _older.update { it.copy(from = from, to = to, picked = null) }
+        rangeJob = launchCall { api ->
+            val zone = ZoneId.systemDefault()
+            var pages: BlockPages? = null
+            try {
+                pages = api.blocksBetween(from.atStartOfDay(zone).toInstant(), to.plusDays(1).atStartOfDay(zone).toInstant())
+            } finally {
+                // Didn't work (a message says why): as if nothing was picked. Not if other days were picked since.
+                _older.update {
+                    if (it.from != from || it.to != to || it.picked != null) it
+                    else if (pages == null) it.copy(from = null, to = null)
+                    else it.copy(picked = pages)
+                }
+            }
+        }
+    }
+
+    /** Takes the picked days off the Blocked tab. */
+    fun clearBlockRange() {
+        rangeJob?.cancel()
+        _older.update { it.copy(from = null, to = null, picked = null) }
     }
 
     private suspend fun refresh(showSpinner: Boolean) {
@@ -1312,6 +1373,18 @@ class FltrViewModel(
             if (metrics?.speedTest?.running == true) pollSpeedTest(api)
         } finally {
             _metrics.update { it.copy(loading = false) }
+        }
+    }
+
+    /** How many sites are blocked by kind, for the Protected badge. Without them (an older appliance, no connection) it just doesn't show any. */
+    fun loadBlockedSites() {
+        val api = api ?: return
+        viewModelScope.launch {
+            try {
+                val m = api.metrics()
+                _metrics.update { it.copy(metrics = m) }
+            } catch (_: ApiException) {
+            }
         }
     }
 

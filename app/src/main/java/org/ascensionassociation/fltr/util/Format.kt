@@ -52,11 +52,13 @@ fun formatRelative(then: Instant, now: Instant = Instant.now(), zone: ZoneId = Z
 fun formatClock(t: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
     t.atZone(zone).toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
-/** "Today", "Yesterday", or a full date: section headers in the activity list. */
+/** "Today", "Yesterday", or a full date, with the year only if it's another one. */
 fun formatDay(day: LocalDate, today: LocalDate): String = when (day) {
     today -> "Today"
     today.minusDays(1) -> "Yesterday"
-    else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
+    else -> day.format(
+        if (day.year == today.year) DateTimeFormatter.ofPattern("EEEE, MMMM d") else DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL),
+    )
 }
 
 /** "alice" -> "Alice". FLTR user names are ASCII identifiers. */

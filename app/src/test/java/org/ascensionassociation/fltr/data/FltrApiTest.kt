@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 
 /**
  * Runs the API client against an HTTPS server with a self-signed certificate
@@ -376,6 +377,34 @@ class FltrApiTest {
         val url = server.takeRequest().url
         assertEquals("alice", url.queryParameter("user"))
         assertEquals("1000", url.queryParameter("limit"))
+    }
+
+    private fun blocksPage(times: List<Instant>) =
+        json(times.joinToString(",", "[", "]") { """{"time":"$it","class":"DNS","host":"x.example","reason":"blocklist"}""" })
+
+    @Test
+    fun blocksBetweenFollowsPages() = runTest {
+        val start = Instant.parse("2026-12-01T07:00:00Z")
+        val end = start.plusSeconds(86_400)
+        val times = (0 until BLOCKS_PAGE + 20).map { start.plusSeconds(it * 60L) }
+        server.enqueue(blocksPage(times.drop(20)))
+        server.enqueue(blocksPage(times.take(20)))
+        val pages = api().blocksBetween(start, end)
+        assertEquals(times.reversed().map { it.toString() }, pages.blocks.map { it.time })
+        assertFalse(pages.truncated || pages.outdated)
+        assertEquals(end.toString(), server.takeRequest().url.queryParameter("until"))
+        assertEquals(times[20].toString(), server.takeRequest().url.queryParameter("until"))
+    }
+
+    @Test
+    fun blocksBetweenOnAnOldAppliance() = runTest {
+        // Before 0.6.17 it ignores until: only what's in the range counts, and it says so.
+        val start = Instant.parse("2026-12-01T07:00:00Z")
+        val end = start.plusSeconds(86_400)
+        server.enqueue(blocksPage(listOf(end.minusSeconds(60), end.plusSeconds(60))))
+        val pages = api().blocksBetween(start, end)
+        assertEquals(1, pages.blocks.size)
+        assertTrue(pages.outdated)
     }
 
     @Test

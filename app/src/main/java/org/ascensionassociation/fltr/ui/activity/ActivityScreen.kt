@@ -70,6 +70,12 @@ import org.ascensionassociation.fltr.ui.theme.FltrTheme
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatClock
 import org.ascensionassociation.fltr.util.formatDay
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
+import org.ascensionassociation.fltr.ui.OlderBlocks
+import org.ascensionassociation.fltr.ui.components.ExpandButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,13 +93,22 @@ fun ActivityScreen(
     requested: org.ascensionassociation.fltr.ui.ActivityFilter? = null,
     onFiltered: () -> Unit = {},
     threat: ThreatActions = ThreatActions(),
+    /** Blocks from before [HomeState.blocks], and the days picked with "Load more". */
+    older: OlderBlocks = OlderBlocks(),
+    onLoadRange: (LocalDate, LocalDate) -> Unit = { _, _ -> },
+    onClearRange: () -> Unit = {},
 ) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
+    // Days other than today are folded until tapped (by date).
+    var openDays by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var openNewest by rememberSaveable { mutableStateOf(false) }
+    var pickRange by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(requested) {
         requested?.let {
             filter = it.person
             kind = it.kind
+            openNewest = true // what the notification was about may not be from today
             onFiltered()
         }
     }
@@ -103,13 +118,32 @@ fun ActivityScreen(
     var blockDetails by remember { mutableStateOf<AlertItem.Block?>(null) }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    val shown = state.blocks.filter { filter == null || it.user == filter }
-    // Protection events aren't anyone's, so they show only for everyone.
-    val everyKind = alertFeed(shown, if (filter == null) state.status?.events.orEmpty() else emptyList())
+    val weekStart = firstBlockedDay(today)
+    // The days listed by themselves and the picked ones, each block once.
+    val blocks = remember(state.blocks, older) {
+        val oldest = state.blocks.lastOrNull()?.let { parseTime(it.time) }
+        val newest = state.blocks + older.week.filter { b -> oldest == null || parseTime(b.time)?.isBefore(oldest) == true }
+        newest.filter { b -> parseTime(b.time)?.atZone(zone)?.toLocalDate()?.isBefore(weekStart) != true } + older.picked?.blocks.orEmpty()
+    }
+    val everyKind = remember(blocks, state.status?.events, filter, older, today) {
+        // Protection events aren't anyone's, so they show only for everyone.
+        val events = if (filter == null) state.status?.events.orEmpty() else emptyList()
+        alertFeed(blocks.filter { filter == null || it.user == filter }, events).filter { item ->
+            val day = item.time?.atZone(zone)?.toLocalDate() ?: today
+            !day.isBefore(weekStart) || (older.from != null && older.to != null && day in older.from..older.to)
+        }
+    }
     // The kinds there are, to narrow the list to one.
     val kinds = everyKind.map(::alertKind).distinct()
     val feed = if (kind == null || kind !in kinds) everyKind else everyKind.filter { alertKind(it) == kind }
     val byDay = feed.groupBy { it.time?.atZone(zone)?.toLocalDate() ?: today }
+    val (weekDays, pickedDays) = byDay.keys.partition { !it.isBefore(weekStart) }
+    val isOpen = { day: LocalDate -> day == today || day.toString() in openDays || (openNewest && day == byDay.keys.first()) }
+    val toggle = { day: LocalDate ->
+        val open = isOpen(day)
+        if (day == byDay.keys.first()) openNewest = false
+        openDays = if (open) openDays - day.toString() else openDays + day.toString()
+    }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -162,9 +196,13 @@ fun ActivityScreen(
                     }
                 }
             }
-            byDay.forEach { (day, entries) ->
-                item(key = "day-$day") { SectionTitle(formatDay(day, today)) }
-                item(key = "list-$day") {
+            val dayItems = { day: LocalDate ->
+                val entries = byDay.getValue(day)
+                item(key = "day-$day") {
+                    if (day == today) SectionTitle(formatDay(day, today))
+                    else ExpandButton(formatDay(day, today), "${entries.size}", open = isOpen(day), onToggle = { toggle(day) })
+                }
+                if (isOpen(day)) item(key = "list-$day") {
                     StickerCard(Modifier.fillMaxWidth()) {
                         entries.forEach { item ->
                             val e = (item as? AlertItem.Block)?.entry
@@ -186,7 +224,42 @@ fun ActivityScreen(
                     }
                 }
             }
+            weekDays.forEach(dayItems)
+            if (older.from != null && older.to != null) {
+                item(key = "picked") {
+                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatRange(older.from, older.to), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        IconButton(onClick = onClearRange) { Icon(Icons.Rounded.Close, contentDescription = "Remove these days") }
+                    }
+                }
+                pickedDays.forEach(dayItems)
+                item(key = "picked-note") {
+                    val note = when {
+                        older.picked == null -> null
+                        older.picked.outdated -> "Update your FLTR appliance to see all of these days. It updates itself within a day."
+                        older.picked.truncated -> "Only the newest blocks of these days are shown. Pick fewer days to see the rest."
+                        pickedDays.isEmpty() -> "Nothing to show for these days. FLTR removes its oldest blocks as new ones come in."
+                        else -> null
+                    }
+                    if (older.picked == null) {
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    } else if (note != null) {
+                        Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            item(key = "more") {
+                OutlinedButton(
+                    shape = MaterialTheme.shapes.small,
+                    onClick = { pickRange = true },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 52.dp),
+                ) { Text("Load more…", style = MaterialTheme.typography.titleMedium) }
+            }
         }
+    }
+
+    if (pickRange) {
+        BlockRangeDialog(today, onPick = { from, to -> pickRange = false; onLoadRange(from, to) }, onDismiss = { pickRange = false })
     }
 
     blockDetails?.let { item ->

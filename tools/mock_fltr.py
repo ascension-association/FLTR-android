@@ -41,6 +41,10 @@ users = {
                 devices=[("mac", "aa:bb:cc:dd:ee:02", "settings"), ("ip", "192.168.1.40/32", "settings")]),
     "sam": dict(allow=5400, used=600, extra=0, paused=True, managed=False,
                 devices=[("ip", "192.168.1.23/32", "rules")]),
+    "Living_room_TV": dict(allow=10800, used=4200, extra=0, paused=False, managed=True, shared=True,
+                devices=[("mac", "aa:bb:cc:dd:ee:07", "settings")]),
+    "Game_console": dict(allow=3600, used=1200, extra=0, paused=False, managed=True, shared=True,
+                devices=[("mac", "aa:bb:cc:dd:ee:08", "settings")]),
 }
 seen = [
     dict(ip="192.168.1.10", mac="aa:bb:cc:dd:ee:01", client_label="Chrome (QUIC)", host="www.youtube.com", m=1),
@@ -85,7 +89,32 @@ for u, ip, host, lst, cat, h in [
              list=lst, category=cat, entry=host.removeprefix("www."))
     if u: e["user"] = u
     blocks.append(e)
+# A few blocks a day for six weeks, for the Blocked tab's days and date ranges.
+for d in range(1, 43):
+    for k, (u, ip) in enumerate([("alice", "192.168.1.10"), ("bob", "192.168.1.11"), ("alice", "192.168.1.10")]):
+        blocks.append(dict(time=iso(now() - timedelta(days=d, hours=k)), proto="dns", client=ip, client_port=0, server="",
+                           server_port=53, **{"class": "DNS"}, host=f"day{d}-{k}.bet.example", user=u, reason="blocklist",
+                           list="HaGeZi Gambling", category="Gambling", entry="bet.example"))
 blocks.sort(key=lambda e: e["time"])
+
+def history():
+    """Hourly metrics of the last 7 days."""
+    top = now().replace(minute=0, second=0, microsecond=0)
+    out = []
+    for h in range(7 * 24, 0, -1):
+        t = iso(top - timedelta(hours=h))
+        for n, (u, mac) in enumerate([("alice", "aa:bb:cc:dd:ee:01"), ("bob", "aa:bb:cc:dd:ee:02"),
+                                      ("Living_room_TV", "aa:bb:cc:dd:ee:07"), (None, "aa:bb:cc:dd:ee:09")]):
+            if (h + n) % 3: continue
+            who = {"user": u} if u else {}
+            out.append(dict(type="hour", time=t, device="mac " + mac, bytes=(h * 37 + n * 911) % 900 * 10**6, **who,
+                            top_lookups=[dict(domain=d, count=c + n) for d, c in [("youtube.com", 40), ("ggpht.com", 31), ("huion.cn", 22),
+                                         ("wikipedia.org", 12), ("unknown.example", 7), ("17.253.144.10", 3)]]))
+            if u: out.append(dict(type="hour", time=t, user=u, app_seconds={"YouTube": 900, "Roblox": 300 * n, "TLS": 600}))
+    return out
+
+BLOCKED_DOMAINS = {"Ads, trackers & malware": 412345, "Adult content": 1288210, "Gambling": 201554, "VPNs & proxies": 9120,
+                   "Search engines without safe search": 143}
 
 requests = [
     dict(id="r1", time=iso(now() - timedelta(minutes=12)), kind="site", status="pending", ip="192.168.1.10",
@@ -118,7 +147,7 @@ def user_obj(name):
             extra["bedtime_ends"] = end.isoformat()
         extra["bedtime_now"] = active
     return dict(name=name, allowance_seconds=u["allow"], used_seconds=u["used"], all_seconds=u["used"] + 6720, extra_seconds=u["extra"],
-                remaining_seconds=rem, paused=u["paused"], managed=u["managed"], **extra,
+                remaining_seconds=rem, paused=u["paused"], managed=u["managed"], shared=u.get("shared", False), **extra,
                 devices=[dict(type=t, value=v, source=s, **({"name": names[f"{t} {v}"]} if f"{t} {v}" in names else {}))
                          for t, v, s in u["devices"]])
 
@@ -255,9 +284,17 @@ class H(BaseHTTPRequestHandler):
             if nm: names[f"{t} {v}"] = nm
             else: names.pop(f"{t} {v}", None)
             return self.reply(200, dict(type=t, value=v, name=nm))
+        if p == "/api/v1/metrics" and m == "GET":
+            return self.reply(200, dict(blocked_domains=BLOCKED_DOMAINS, blocked_domains_total=sum(BLOCKED_DOMAINS.values()),
+                                        speed_test=dict(available=True, running=False)))
+        if p == "/api/v1/history" and m == "GET":
+            return self.reply(200, history())
         if p == "/api/v1/blocks" and m == "GET":
             q = parse_qs(u.query); lim = int(q.get("limit", ["100"])[0])
-            r = [b for b in blocks if "user" not in q or b.get("user") == q["user"][0]]
+            when = lambda k: datetime.fromisoformat(q[k][0].replace("Z", "+00:00"))
+            at = lambda b: datetime.fromisoformat(b["time"].replace("Z", "+00:00"))
+            r = [b for b in blocks if ("user" not in q or b.get("user") == q["user"][0])
+                 and ("since" not in q or at(b) > when("since")) and ("until" not in q or at(b) < when("until"))]
             return self.reply(200, r[-lim:])
         mm = re.fullmatch(r"/api/v1/users/([A-Za-z0-9_.-]+)(/extra|/pause|/bedtime)?", p)
         if not mm: return self.reply(404, {"error": "not found"})

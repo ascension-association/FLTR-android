@@ -23,13 +23,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.ascensionassociation.fltr.data.FltrStatus
 import org.ascensionassociation.fltr.ui.theme.FltrTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import org.ascensionassociation.fltr.ui.components.BlockedSitesTable
 
 /**
  * Whether the home is protected, as a small badge beside the Family title.
- * Red when it isn't; tapping it says why.
+ * Red when it isn't; tapping it says why, and how many sites FLTR blocks by
+ * kind ([sites], loaded by [onOpen]).
  */
 @Composable
-fun ProtectionBadge(status: FltrStatus, modifier: Modifier = Modifier) {
+fun ProtectionBadge(
+    status: FltrStatus,
+    modifier: Modifier = Modifier,
+    sites: Map<String, Int>? = null,
+    sitesTotal: Int = 0,
+    onOpen: () -> Unit = {},
+) {
     val unprotected = status.protection?.unprotected == true
     // Devices using IPv6 without going through FLTR: still protected, with a warning.
     val ipv6 = status.protection?.ipv6
@@ -37,7 +49,7 @@ fun ProtectionBadge(status: FltrStatus, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     val container = if (unprotected) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
     val content = if (unprotected) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
-    Surface(onClick = { open = true }, shape = MaterialTheme.shapes.extraLarge, color = container, contentColor = content, modifier = modifier) {
+    Surface(onClick = { open = true; onOpen() }, shape = MaterialTheme.shapes.extraLarge, color = container, contentColor = content, modifier = modifier) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 if (ok) Icons.Rounded.Shield else Icons.Rounded.Warning,
@@ -55,13 +67,20 @@ fun ProtectionBadge(status: FltrStatus, modifier: Modifier = Modifier) {
             icon = { Icon(if (ok) Icons.Rounded.Shield else Icons.Rounded.Warning, contentDescription = null) },
             title = { Text(if (unprotected) "Your home isn't protected" else "Your home is protected") },
             text = {
-                Text(
-                    (
-                        status.protection?.message?.takeIf { it.isNotBlank() }
-                            ?: if (status.failClosed) "FLTR is protecting the devices on your home network."
-                            else "FLTR is running, but if it stops, traffic passes unfiltered (fail-open)."
-                        ) + if (ipv6 != null) "\n\nBut some devices use IPv6 without going through FLTR. See the Settings tab." else ""
-                )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        (
+                            status.protection?.message?.takeIf { it.isNotBlank() }
+                                ?: if (status.failClosed) "FLTR is protecting the devices on your home network."
+                                else "FLTR is running, but if it stops, traffic passes unfiltered (fail-open)."
+                            ) + if (ipv6 != null) "\n\nBut some devices use IPv6 without going through FLTR. See the Settings tab." else ""
+                    )
+                    if (!sites.isNullOrEmpty()) {
+                        Spacer(Modifier.height(20.dp))
+                        Text("Blocked sites", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        BlockedSitesTable(sites, sitesTotal)
+                    }
+                }
             },
             confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { open = false }) { Text("OK") } },
         )

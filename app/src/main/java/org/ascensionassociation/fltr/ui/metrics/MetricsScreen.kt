@@ -1,10 +1,12 @@
 package org.ascensionassociation.fltr.ui.metrics
 
+import android.app.SearchManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,10 +21,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.Button
@@ -30,13 +35,16 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,30 +56,34 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import java.time.Instant
 import java.time.ZoneId
 import org.ascensionassociation.fltr.data.CategoryTime
 import org.ascensionassociation.fltr.data.MetricsPeriod
 import org.ascensionassociation.fltr.data.OTHER_WEBSITES
-import org.ascensionassociation.fltr.data.SMART_HOME
 import org.ascensionassociation.fltr.data.PLAIN_WEB
 import org.ascensionassociation.fltr.data.PersonUsage
+import org.ascensionassociation.fltr.data.SMART_HOME
 import org.ascensionassociation.fltr.data.SpeedTestState
 import org.ascensionassociation.fltr.data.categoryIndex
 import org.ascensionassociation.fltr.data.formatBytes
 import org.ascensionassociation.fltr.data.formatCount
 import org.ascensionassociation.fltr.data.parseTime
+import org.ascensionassociation.fltr.data.siteInfo
 import org.ascensionassociation.fltr.data.summarizeUsage
 import org.ascensionassociation.fltr.ui.MetricsState
 import org.ascensionassociation.fltr.ui.appliance.categoryLabel
-import org.ascensionassociation.fltr.ui.components.BlockedSitesCard
 import org.ascensionassociation.fltr.ui.components.CardTitle
+import org.ascensionassociation.fltr.ui.components.ExpandButton
 import org.ascensionassociation.fltr.ui.components.Illustrated
 import org.ascensionassociation.fltr.ui.components.PersonAvatar
 import org.ascensionassociation.fltr.ui.components.StickerCard
@@ -81,8 +93,9 @@ import org.ascensionassociation.fltr.util.formatRelative
 
 /**
  * High-level numbers: each person's internet use and time per kind of app
- * over today or the last 7 days (from the appliance's hourly history), a
- * speed test of the home internet, and how many sites are blocked by kind.
+ * over today or the last 7 days (from the appliance's hourly history), each
+ * behind a button with their name and total, and a speed test of the home
+ * internet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,9 +147,6 @@ fun MetricsScreen(
             item { TimeCard(usage, state.period) }
             if (usage?.any { it.lookups.isNotEmpty() } == true) {
                 item { LookupsCard(usage, state.period) }
-            }
-            state.metrics?.blockedDomains?.let { domains ->
-                item { BlockedSitesCard(domains, state.metrics.blockedDomainsTotal) }
             }
             // Internet use right above the speed test: both about the connection.
             item { UsageCard(usage, buckets.map { it.second }, state.period) }
@@ -213,28 +223,32 @@ private fun UsageCard(usage: List<PersonUsage>?, labels: List<String>, period: M
         CardTitle(
             Icons.Rounded.DataUsage,
             "Internet use",
-            if (period == MetricsPeriod.Today) "By hour, up to the last full hour. Tap a bar for its amount." else "By day. Tap a bar for its amount.",
+            if (period == MetricsPeriod.Today) "By hour, up to the last full hour. Tap a name for the chart, and a bar for its amount." else "By day. Tap a name for the chart, and a bar for its amount.",
         )
         when {
             usage == null -> Loading()
             usage.none { it.totalBytes > 0 } -> Empty("No internet use recorded yet.")
             else -> usage.filter { it.totalBytes > 0 }.forEach { p ->
-                Spacer(Modifier.height(16.dp))
-                PersonHeader(p.user, formatBytes(p.totalBytes))
-                Spacer(Modifier.height(8.dp))
-                BarChart(p.bytes, labels, period, whoName(p.user))
+                PersonSection(p.user, formatBytes(p.totalBytes)) {
+                    BarChart(p.bytes, labels, period, whoName(p.user))
+                }
             }
         }
     }
 }
 
+/** Someone's (or a group of devices') part of a card: a button with their name and total, and [content] once it's opened. */
 @Composable
-private fun PersonHeader(user: String?, value: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (user != null && user != SMART_HOME) PersonAvatar(user, size = 28.dp) else Spacer(Modifier.size(28.dp))
-        Spacer(Modifier.size(10.dp))
+private fun PersonSection(user: String?, value: String, content: @Composable () -> Unit) = key(user) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Spacer(Modifier.height(10.dp))
+    ExpandButton(open, onToggle = { open = !open }) {
+        if (user != null && user != SMART_HOME) PersonAvatar(user, size = 28.dp)
         Text(whoName(user), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyLarge)
+    }
+    if (open) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) { content() }
     }
 }
 
@@ -324,28 +338,27 @@ private fun TimeCard(usage: List<PersonUsage>?, period: MetricsPeriod) {
         CardTitle(
             Icons.Rounded.HourglassTop,
             "Time by kind of app",
-            "Minutes with an app in use, on any of the person's devices. Background traffic isn't counted. Tap a kind of app to see all of its apps.",
+            "Minutes with an app in use, on any of the person's devices. Background traffic isn't counted. Tap a name for the kinds of app, and a kind for all of its apps.",
         )
         val people = usage?.filter { it.time.isNotEmpty() }
         when {
             usage == null -> Loading()
             people.isNullOrEmpty() -> Empty("No app time recorded yet. FLTR 0.3.3 and later record it, hour by hour.")
             else -> people.forEach { p ->
-                Spacer(Modifier.height(16.dp))
-                PersonHeader(p.user, formatDuration(p.time.sumOf { it.seconds }))
-                Spacer(Modifier.height(6.dp))
-                val top = p.time.take(5)
-                val max = top.maxOf { it.seconds }.coerceAtLeast(1)
-                top.forEach { c ->
-                    HBar(categoryLabel(c.category), formatDuration(c.seconds), c.seconds.toFloat() / max, topApps(c), onClick = { open = p.user to c })
-                }
-                if (p.time.size > 5) {
-                    val rest = p.time.drop(5).sumOf { it.seconds }
-                    Text(
-                        "Other kinds: ${formatDuration(rest)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                PersonSection(p.user, formatDuration(p.time.sumOf { it.seconds })) {
+                    val top = p.time.take(5)
+                    val max = top.maxOf { it.seconds }.coerceAtLeast(1)
+                    top.forEach { c ->
+                        HBar(categoryLabel(c.category), formatDuration(c.seconds), c.seconds.toFloat() / max, topApps(c), onClick = { open = p.user to c })
+                    }
+                    if (p.time.size > 5) {
+                        val rest = p.time.drop(5).sumOf { it.seconds }
+                        Text(
+                            "Other kinds: ${formatDuration(rest)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -372,7 +385,11 @@ private fun CategorySheet(user: String?, c: CategoryTime, period: MetricsPeriod,
             val max = c.apps.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
             LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(c.apps, key = { it.first }) { (app, s) ->
-                    HBar(appLabel(app), formatDuration(s), s.toFloat() / max, null)
+                    val site = app.takeIf { '.' in it }
+                    HBar(
+                        appLabel(app), formatDuration(s), s.toFloat() / max, site?.let(::siteInfo),
+                        onClick = site?.let { searchFor(it) }, clickLabel = "Search the web for it", clickIcon = Icons.Rounded.Search,
+                    )
                 }
             }
         }
@@ -390,23 +407,18 @@ private fun LookupsCard(usage: List<PersonUsage>, period: MetricsPeriod) {
         CardTitle(
             Icons.Rounded.TravelExplore,
             "Most looked-up sites",
-            "How often each site was looked up. Apps and pages look up many sites in the background, so it's what's busy, not time spent. Tap one for all of them.",
+            "How often each site was looked up. Apps and pages look up many sites in the background, so it's what's busy, not time spent. Tap a name for the top sites, and a site for all of them.",
         )
         usage.filter { it.lookups.isNotEmpty() }.forEach { p ->
-            Spacer(Modifier.height(16.dp))
-            PersonHeader(p.user, lookupCount(p.lookups.sumOf { it.second }))
-            Spacer(Modifier.height(6.dp))
-            val top = p.lookups.take(5)
-            val max = top.maxOf { it.second }.coerceAtLeast(1)
-            top.forEach { (site, n) ->
-                HBar(site, lookupCount(n), n.toFloat() / max, null, onClick = { open = p }, clickLabel = "See all sites")
-            }
-            if (p.lookups.size > 5) {
-                Text(
-                    "${p.lookups.size - 5} more sites",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            PersonSection(p.user, formatCount(p.lookups.sumOf { it.second }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())) {
+                val top = p.lookups.take(5)
+                val max = top.maxOf { it.second }.coerceAtLeast(1)
+                top.forEach { (site, n) ->
+                    HBar(site, lookupCount(n), n.toFloat() / max, null, onClick = { open = p }, clickLabel = "See all sites")
+                }
+                TextButton(onClick = { open = p }) {
+                    Text(if (p.lookups.size == 1) "See what this site is for" else "See all ${p.lookups.size} sites and what they're for")
+                }
             }
         }
     }
@@ -421,7 +433,7 @@ private fun LookupsSheet(p: PersonUsage, period: MetricsPeriod, onDismiss: () ->
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Text("Most looked-up sites", style = MaterialTheme.typography.titleLarge)
             Text(
-                "${whoName(p.user)} · ${period.label} · ${p.lookups.size} sites",
+                "${whoName(p.user)} · ${period.label} · ${p.lookups.size} sites. Tap a site you don't know to search the web for it.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
@@ -429,8 +441,25 @@ private fun LookupsSheet(p: PersonUsage, period: MetricsPeriod, onDismiss: () ->
             val max = p.lookups.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
             LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(p.lookups, key = { it.first }) { (site, n) ->
-                    HBar(site, lookupCount(n), n.toFloat() / max, null)
+                    HBar(site, lookupCount(n), n.toFloat() / max, siteInfo(site), onClick = searchFor(site), clickLabel = "Search the web for it", clickIcon = Icons.Rounded.Search)
                 }
+            }
+        }
+    }
+}
+
+/** Opens a web search for [site], in whatever the phone searches with. */
+@Composable
+private fun searchFor(site: String): () -> Unit {
+    val context = LocalContext.current
+    return {
+        val query = "what is $site"
+        try {
+            context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query))
+        } catch (_: ActivityNotFoundException) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, "https://duckduckgo.com/?q=${Uri.encode(query)}".toUri()))
+            } catch (_: ActivityNotFoundException) {
             }
         }
     }
@@ -460,6 +489,7 @@ private fun HBar(
     detail: String?,
     onClick: (() -> Unit)? = null,
     clickLabel: String = "See all apps",
+    clickIcon: ImageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
 ) {
     Column(
         Modifier
@@ -471,6 +501,15 @@ private fun HBar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(value, style = MaterialTheme.typography.bodyMedium)
+            // Says a row can be tapped, and what for: more details, or a web search.
+            if (onClick != null) {
+                Icon(
+                    clickIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 6.dp).size(18.dp),
+                )
+            }
         }
         Box(
             Modifier
@@ -485,7 +524,7 @@ private fun HBar(
                 it,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
             )

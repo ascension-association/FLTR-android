@@ -220,6 +220,8 @@ data class FltrUser(
     /** Each day's allowance ("mon" ... "sun"), when days differ (FLTR 0.4.10 and later). */
     @SerialName("allowance_days") val allowanceDays: Map<String, Long>? = null,
     @SerialName("used_seconds") val usedSeconds: Long = 0,
+    /** Today's time with any activity, for comparison: never enforced. Appliances before 0.6.16 don't have it. */
+    @SerialName("all_seconds") val allSeconds: Long? = null,
     @SerialName("extra_seconds") val extraSeconds: Long = 0,
     @SerialName("remaining_seconds") val remainingSeconds: Long = 0,
     val paused: Boolean = false,

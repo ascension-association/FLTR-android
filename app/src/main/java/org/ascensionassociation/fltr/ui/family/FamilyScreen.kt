@@ -327,6 +327,7 @@ private fun guestStays(now: java.time.ZonedDateTime = java.time.ZonedDateTime.no
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UserCard(user: FltrUser, onClick: () -> Unit, onPause: () -> Unit, onExtra: () -> Unit) {
     val extra = FltrTheme.colors
@@ -352,7 +353,11 @@ private fun UserCard(user: FltrUser, onClick: () -> Unit, onPause: () -> Unit, o
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Wraps: with large text, two pills don't fit side by side.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     if (user.paused) {
                         Pill(
                             "Paused",

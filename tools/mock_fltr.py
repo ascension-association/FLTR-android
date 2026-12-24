@@ -117,7 +117,7 @@ def user_obj(name):
             if end <= local: end += timedelta(days=1)
             extra["bedtime_ends"] = end.isoformat()
         extra["bedtime_now"] = active
-    return dict(name=name, allowance_seconds=u["allow"], used_seconds=u["used"], extra_seconds=u["extra"],
+    return dict(name=name, allowance_seconds=u["allow"], used_seconds=u["used"], all_seconds=u["used"] + 6720, extra_seconds=u["extra"],
                 remaining_seconds=rem, paused=u["paused"], managed=u["managed"], **extra,
                 devices=[dict(type=t, value=v, source=s, **({"name": names[f"{t} {v}"]} if f"{t} {v}" in names else {}))
                          for t, v, s in u["devices"]])

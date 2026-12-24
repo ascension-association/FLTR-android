@@ -313,7 +313,7 @@ class FltrApiTest {
     fun decodesUsers() = runTest {
         server.enqueue(
             json(
-                """[{"name":"alice","allowance_seconds":7200,"used_seconds":2580,"extra_seconds":1800,
+                """[{"name":"alice","allowance_seconds":7200,"used_seconds":2580,"all_seconds":9300,"extra_seconds":1800,
                     "remaining_seconds":6420,"paused":false,"managed":true,
                     "devices":[{"type":"mac","value":"aa:bb:cc:dd:ee:01","source":"settings"},
                                {"type":"ip","value":"192.168.1.23/32","source":"rules"}]}]"""
@@ -321,6 +321,7 @@ class FltrApiTest {
         )
         val alice = api().users().single()
         assertEquals(9000, alice.totalSeconds)
+        assertEquals(9300L, alice.allSeconds)
         assertEquals(6420f / 9000f, alice.remainingFraction, 0.0001f)
         assertEquals(listOf("aa:bb:cc:dd:ee:01"), alice.settingsDevices.map { it.value })
         assertFalse(alice.devices[1].editable)

@@ -249,6 +249,7 @@ fun UserScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TodayCard(user: FltrUser) {
     val extra = FltrTheme.colors
@@ -280,7 +281,10 @@ private fun TodayCard(user: FltrUser) {
             Spacer(Modifier.height(12.dp))
             Text(statusLine(user), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Pill("Used ${formatDuration(user.usedSeconds)}")
                 if (user.extraSeconds > 0) {
                     Pill(
@@ -289,6 +293,16 @@ private fun TodayCard(user: FltrUser) {
                         content = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
+            }
+            user.allSeconds?.let {
+                Spacer(Modifier.height(12.dp))
+                Text("All activity today: ${formatDuration(it)}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Everything they did online at home, for comparison. It doesn't use up their time.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }

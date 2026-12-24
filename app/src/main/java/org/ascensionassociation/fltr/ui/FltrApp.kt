@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -79,6 +80,8 @@ import org.ascensionassociation.fltr.ui.user.UserScreen
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import org.ascensionassociation.fltr.alerts.AlertPrefs
 import org.ascensionassociation.fltr.ui.family.ProtectionBadge
 
@@ -221,7 +224,14 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                                 }
                             },
                             icon = { Icon(t.icon, contentDescription = null) },
-                            label = { Text(t.label) },
+                            label = {
+                                // Large text grows these only a little: five labels share the
+                                // width, and "Settings" would reach the edge of the screen.
+                                val density = LocalDensity.current
+                                CompositionLocalProvider(
+                                    LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f)),
+                                ) { Text(t.label, maxLines = 1) }
+                            },
                             colors = NavigationBarItemDefaults.colors(
                                 indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             ),

@@ -298,6 +298,40 @@ class FltrApiTest {
     }
 
     @Test
+    fun linksReleasesAndForgetsPhones() = runTest {
+        server.enqueue(json("""[{"id":"c1","user":"bob","name":"TCL","linked":"2026-12-24T10:00:00Z","last_seen":"2026-12-24T12:00:00Z","app_version":"0.1.0","protected":true}]"""))
+        val phone = api().companions().single()
+        assertEquals("bob", phone.user)
+        assertEquals(true, phone.protected)
+        assertEquals(false, phone.releasing)
+        server.takeRequest()
+
+        server.enqueue(json("""{"token":"$token","expires":"2026-12-24T12:10:00Z"}""", code = 201))
+        assertEquals(token, api().inviteCompanion("bob").token)
+        val invite = server.takeRequest()
+        assertEquals("POST /api/v1/users/bob/companions", "${invite.method} ${invite.url.encodedPath}")
+
+        server.enqueue(json("""{"error":"too many phones are linked; release one first"}""", code = 409))
+        try {
+            api().inviteCompanion("bob")
+            fail("expected Conflict")
+        } catch (e: ApiException.Conflict) {
+            assertEquals("Too many phones are linked; release one first", e.message)
+        }
+        server.takeRequest()
+
+        server.enqueue(json("""[{"id":"c1","user":"bob","releasing":true}]"""))
+        assertEquals(true, api().removeCompanion("c1", forget = false).single().releasing)
+        val release = server.takeRequest()
+        assertEquals("DELETE /api/v1/companions/c1", "${release.method} ${release.url.encodedPath}")
+        assertEquals(null, release.url.query)
+
+        server.enqueue(json("[]"))
+        assertEquals(emptyList<LinkedPhone>(), api().removeCompanion("c1", forget = true))
+        assertEquals("forget=true", server.takeRequest().url.query)
+    }
+
+    @Test
     fun marksTheRouterByThePhonesGateway() {
         val seen = listOf(
             SeenDevice(ip = "192.168.1.1"),

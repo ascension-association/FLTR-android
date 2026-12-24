@@ -124,6 +124,11 @@ requests = [
          mac="aa:bb:cc:dd:ee:02", user="bob", minutes=30, message="Finishing a school video"),
 ]
 
+companions = [
+    dict(id="c0ffee0000000001", user="bob", name="A509DL", linked=iso(now() - timedelta(days=3)),
+         last_seen=iso(now() - timedelta(minutes=4)), app_version="0.0.8-trial", protected=True),
+]
+
 names = {}  # "mac aa:..." or "ip 1.2.3.4/32" -> name
 
 def device_name(ip, mac):
@@ -296,7 +301,15 @@ class H(BaseHTTPRequestHandler):
             r = [b for b in blocks if ("user" not in q or b.get("user") == q["user"][0])
                  and ("since" not in q or at(b) > when("since")) and ("until" not in q or at(b) < when("until"))]
             return self.reply(200, r[-lim:])
-        mm = re.fullmatch(r"/api/v1/users/([A-Za-z0-9_.-]+)(/extra|/pause|/bedtime)?", p)
+        if p == "/api/v1/companions" and m == "GET":
+            return self.reply(200, companions)
+        if p.startswith("/api/v1/companions/") and m == "DELETE":
+            c = next((c for c in companions if c["id"] == p.rsplit("/", 1)[1]), None)
+            if c is None: return self.reply(404, {"error": "no such phone"})
+            if parse_qs(u.query).get("forget") == ["true"]: companions.remove(c)
+            else: c["releasing"] = True
+            return self.reply(200, companions)
+        mm = re.fullmatch(r"/api/v1/users/([A-Za-z0-9_.-]+)(/extra|/pause|/bedtime|/companions)?", p)
         if not mm: return self.reply(404, {"error": "not found"})
         name, sub = mm.groups()
         if sub is None and m == "PUT":
@@ -310,7 +323,11 @@ class H(BaseHTTPRequestHandler):
             return self.reply(200, user_obj(name))
         if name not in users: return self.reply(404, {"error": f'no user "{name}"'})
         if sub is None and m == "GET": return self.reply(200, user_obj(name))
+        if sub == "/companions" and m == "POST":
+            return self.reply(201, dict(token=secrets.token_hex(32), expires=iso(now() + timedelta(minutes=10))))
         if sub is None and m == "DELETE":
+            if any(c["user"] == name for c in companions):
+                return self.reply(409, {"error": f"release {name}'s phone with RoamCompanion first"})
             if not users[name]["managed"]: return self.reply(404, {"error": "no settings"})
             rules = [d for d in users[name]["devices"] if d[2] == "rules"]
             if rules: users[name].update(devices=rules, managed=False)

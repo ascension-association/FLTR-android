@@ -30,6 +30,7 @@ import org.ascensionassociation.fltr.data.ApiException
 import org.ascensionassociation.fltr.data.AwayAccess
 import org.ascensionassociation.fltr.data.AwayRoute
 import org.ascensionassociation.fltr.data.AdminPhone
+import org.ascensionassociation.fltr.data.LinkedPhone
 import org.ascensionassociation.fltr.data.PhoneToken
 import org.ascensionassociation.fltr.data.RemoteStatus
 import org.ascensionassociation.fltr.data.Bedtime
@@ -121,6 +122,8 @@ data class HomeState(
     val remote: RemoteStatus? = null,
     /** The admin phones; null from an appliance before 0.6.0. */
     val phones: List<AdminPhone>? = null,
+    /** The phones with RoamCompanion; null from an appliance before 0.6.18. */
+    val companions: List<LinkedPhone>? = null,
     /** Just paired: ask once whether to manage FLTR away from home. */
     val offerRemote: Boolean = false,
     /** Just paired, and roaming protection is off: ask once about turning it on (after the remote access question). */
@@ -639,6 +642,34 @@ class FltrViewModel(
         }
     }
 
+    /** Makes the link [user]'s phone scans in RoamCompanion; [onLink] gets null if it couldn't. */
+    fun inviteCompanion(user: FltrUser, onLink: (String?) -> Unit) {
+        val pairing = _pairing.value ?: return onLink(null)
+        val api = api ?: return onLink(null)
+        viewModelScope.launch {
+            try {
+                onLink(pairing.toCompanionLink(api.inviteCompanion(user.name).token))
+            } catch (e: ApiException) {
+                _messages.send(messageFor(e))
+                onLink(null)
+            }
+        }
+    }
+
+    /** Has a linked phone release itself, at its next check-in. */
+    fun releaseCompanion(phone: LinkedPhone) = launchCall { api ->
+        val list = api.removeCompanion(phone.id, forget = false)
+        _home.update { it.copy(companions = list) }
+        _messages.send("${phone.title} is released once it's on your home Wi-Fi and in use")
+    }
+
+    /** Drops a linked phone that's lost or was reset. */
+    fun forgetCompanion(phone: LinkedPhone) = launchCall { api ->
+        val list = api.removeCompanion(phone.id, forget = true)
+        _home.update { it.copy(companions = list) }
+        _messages.send("Forgot ${phone.title}")
+    }
+
     /** Loads remote access status again, quietly: the card polls it while the relays connect. */
     fun checkRemote() {
         val api = api ?: return
@@ -930,6 +961,11 @@ class FltrViewModel(
             } catch (e: ApiException.NotFound) {
                 null // an appliance from before a token for each phone
             }
+            val companions = try {
+                api.companions()
+            } catch (e: ApiException.NotFound) {
+                null // an appliance from before RoamCompanion
+            }
             // On screen counts as told: no notification for these later.
             events?.takeUnnotified(status.events)
             refreshSucceeded = maxOf(refreshSucceeded, started)
@@ -938,7 +974,7 @@ class FltrViewModel(
                     status = status, users = users, loaded = true, problem = null, lastUpdated = Instant.now(),
                     newEvents = unseen, requests = requests, signIn = signIn, sessions = sessions, ipv6Blocked = ipv6Blocked,
                     oisdBig = oisdBig, threatAlerts = threatAlerts, homePause = homePause, remote = remote,
-                    phones = phones,
+                    phones = phones, companions = companions,
                 )
             }
             if (offerRemoteOnce) {

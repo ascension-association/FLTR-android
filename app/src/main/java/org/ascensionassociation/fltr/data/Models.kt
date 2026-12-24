@@ -765,5 +765,22 @@ data class PairedPhone(val id: String, val name: String? = null, val token: Stri
 @Serializable
 data class PhoneInvite(val token: String, val expires: String? = null)
 
+/** A person's phone with RoamCompanion (GET /companions, FLTR 0.6.18). */
+@Serializable
+data class LinkedPhone(
+    val id: String,
+    val user: String,
+    val name: String? = null,
+    val linked: String? = null,
+    @SerialName("last_seen") val lastSeen: String? = null,
+    @SerialName("app_version") val appVersion: String? = null,
+    /** Whether its lock and filter were on at its last check-in; null until it says. */
+    val protected: Boolean? = null,
+    /** A parent released it, and it hasn't confirmed yet. */
+    val releasing: Boolean = false,
+) {
+    val title: String get() = name?.ifBlank { null } ?: "A phone"
+}
+
 @Serializable
 data class PhoneNameBody(val name: String)

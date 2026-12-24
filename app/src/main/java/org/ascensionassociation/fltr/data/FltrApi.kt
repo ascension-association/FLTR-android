@@ -38,7 +38,10 @@ sealed class ApiException(message: String, cause: Throwable? = null) : Exception
     )
 
     /** 409 from POST /pair: another app paired first, so only the QR code works now. */
-    class AlreadyPaired : ApiException("Your FLTR appliance is already paired with another phone.")
+    class AlreadyPaired(val reply: String? = null) : ApiException("Your FLTR appliance is already paired with another phone.")
+
+    /** 409 from anything else, in the appliance's words. */
+    class Conflict(message: String) : ApiException(message)
 
     /** 409 from POST /requests/{id}: someone already answered it. */
     class AlreadyDecided : ApiException("That request was already answered, maybe on another phone.")
@@ -297,6 +300,28 @@ class FltrApi(
     /** A code that pairs one more phone, once, within 10 minutes. */
     suspend fun invitePhone(): PhoneInvite = call("POST", url("phones", "invite"), null, PhoneInvite.serializer())
 
+    /** The phones with RoamCompanion. Appliances from before 0.6.18 answer 404. */
+    suspend fun companions(): List<LinkedPhone> = get(url("companions"), ListSerializer(LinkedPhone.serializer()))
+
+    /** A code that links one phone with RoamCompanion to [user], once, within 10 minutes. */
+    suspend fun inviteCompanion(user: String): PhoneInvite =
+        orConflict { call("POST", url("users", user, "companions"), null, PhoneInvite.serializer()) }
+
+    /**
+     * Releases a linked phone, which stays listed until it confirms; or
+     * [forget]s it at once, without releasing it.
+     */
+    suspend fun removeCompanion(id: String, forget: Boolean): List<LinkedPhone> {
+        val url = url("companions", id).newBuilder().apply { if (forget) addQueryParameter("forget", "true") }.build()
+        return call("DELETE", url, null, ListSerializer(LinkedPhone.serializer()))
+    }
+
+    private inline fun <T> orConflict(request: () -> T): T = try {
+        request()
+    } catch (e: ApiException.AlreadyPaired) {
+        throw ApiException.Conflict(e.reply ?: "FLTR can't do that right now.")
+    }
+
     /** Blocked domains by kind and the last speed test. Appliances from before 0.3.3 answer 404. */
     suspend fun metrics(): FltrMetrics = get(url("metrics"), FltrMetrics.serializer())
 
@@ -402,7 +427,7 @@ class FltrApi(
                 401 -> ApiException.Unauthorized()
                 403 -> ApiException.NotHome()
                 404 -> ApiException.NotFound(message)
-                409 -> ApiException.AlreadyPaired()
+                409 -> ApiException.AlreadyPaired(message)
                 429 -> ApiException.RateLimited(retryAfter?.trim()?.toLongOrNull())
                 else -> ApiException.Server(code, message)
             }

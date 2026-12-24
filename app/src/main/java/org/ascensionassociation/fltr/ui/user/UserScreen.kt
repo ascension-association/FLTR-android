@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import org.ascensionassociation.fltr.data.BlockEntry
 import org.ascensionassociation.fltr.data.DeviceBody
 import org.ascensionassociation.fltr.data.FltrUser
+import org.ascensionassociation.fltr.data.LinkedPhone
 import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.UserDevice
 import org.ascensionassociation.fltr.ui.HomeState
@@ -128,6 +129,10 @@ fun UserScreen(
     onAllowSite: (domain: String) -> Unit = {},
     /** Allows a site on one device only, by its MAC address (FLTR 0.3.12 and later). */
     onAllowOnDevice: (mac: String, what: String, domain: String) -> Unit = { _, _, _ -> },
+    /** Links, releases and forgets phones with RoamCompanion (FLTR 0.6.18). */
+    onInviteCompanion: (FltrUser, onLink: (String?) -> Unit) -> Unit = { _, _ -> },
+    onReleaseCompanion: (LinkedPhone) -> Unit = {},
+    onForgetCompanion: (LinkedPhone) -> Unit = {},
 ) {
     val user = state.user(name)
     var allowing by remember { mutableStateOf<BlockEntry?>(null) }
@@ -194,6 +199,17 @@ fun UserScreen(
                     onRemove = { onRemoveDevice(user, it) },
                 )
             }
+            state.companions?.filter { it.user == user.name }?.let { phones ->
+                if (!user.shared || phones.isNotEmpty()) item {
+                    CompanionCard(
+                        person = user.name,
+                        phones = phones,
+                        onInvite = { onLink -> onInviteCompanion(user, onLink) },
+                        onRelease = onReleaseCompanion,
+                        onForget = onForgetCompanion,
+                    )
+                }
+            }
             item {
                 RecentBlocks(
                     state.blocks.filter { it.user == user.name && !it.allowed && !it.isChange }.take(8),
@@ -225,7 +241,21 @@ fun UserScreen(
                 onDismiss = { addDevice = false },
             )
         }
-        if (confirmDelete) {
+        // The appliance refuses: the phone would be left with nobody's rules.
+        val linked = state.companions.orEmpty().filter { it.user == name }
+        if (confirmDelete && linked.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = { confirmDelete = false },
+                title = { Text("Release their phone first") },
+                text = {
+                    Text(
+                        "${linked.joinToString(" and ") { it.title }} still " + (if (linked.size == 1) "gets" else "get") +
+                            " ${displayName(name)}'s rules. Release it under RoamCompanion on this page, then remove ${displayName(name)}."
+                    )
+                },
+                confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmDelete = false }) { Text("OK") } },
+            )
+        } else if (confirmDelete) {
             AlertDialog(
                 onDismissRequest = { confirmDelete = false },
                 title = { Text("Remove ${displayName(name)}?") },

@@ -71,4 +71,16 @@ class PairingTest {
         assertThrows(InvalidPairingException::class.java) { Pairing.parse(fromFltr.replace("sha256%2F", "md5%2F")) }
         assertThrows(InvalidPairingException::class.java) { Pairing.parse(fromFltr.replace("47DEQ", "")) }
     }
+
+    /** As RoamCompanion reads it (its LinkTest has the same link). */
+    @Test
+    fun makesTheLinkRoamCompanionScans() {
+        val code = "ab".repeat(32)
+        val pairing = Pairing("https://192.168.1.1:8443", "cd".repeat(32), "sha256/47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=")
+        assertEquals(
+            "roamcompanion://link?pin=sha256%2F47DEQpj8HBSa%2B%2FTImW%2B5JCeuQeRkm5NMpJWZG3hSuFU%3D" +
+                "&token=$code&url=https%3A%2F%2F192.168.1.1%3A8443",
+            pairing.toCompanionLink(code),
+        )
+    }
 }

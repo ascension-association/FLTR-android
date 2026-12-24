@@ -331,10 +331,20 @@ fun ApplianceScreen(
             icon = { Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Erase FLTR for a new owner?") },
             text = {
-                Text(
-                    "FLTR erases its people, rules, device names, allowed sites, allowance use and activity, and unpairs every phone, " +
-                        "other parents' too. This can't be undone. FLTR then restarts, ready for its new owner to pair."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "FLTR erases its people, rules, device names, allowed sites, allowance use and activity, and unpairs every phone, " +
+                            "other parents' too. This can't be undone. FLTR then restarts, ready for its new owner to pair."
+                    )
+                    // A reset erases the family's key, so FLTR can't release them afterwards.
+                    state.companions?.takeIf { it.isNotEmpty() }?.let { phones ->
+                        Text(
+                            "Release ${phones.joinToString(" and ") { "${displayName(it.user)}'s phone (${it.title})" }} first, on their page. " +
+                                "After a reset, only the recovery code opens a phone that RoamCompanion locked.",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
             },
             confirmButton = {
                 Button(

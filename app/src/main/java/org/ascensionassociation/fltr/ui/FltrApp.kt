@@ -490,6 +490,9 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onSetPin = vm::setPin,
                     onAllowSite = { vm.allowSite(it) },
                     onAllowOnDevice = { mac, what, domain -> vm.allowOnDevice(mac, what, domain, true) },
+                    onInviteCompanion = vm::inviteCompanion,
+                    onReleaseCompanion = vm::releaseCompanion,
+                    onForgetCompanion = vm::forgetCompanion,
                 )
             }
         }

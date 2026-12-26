@@ -56,7 +56,7 @@ internal fun companionStatus(phone: LinkedPhone, now: Instant = Instant.now()): 
     ).joinToString(" · ")
 }
 
-/** A person's phones with RoamCompanion (FLTR 0.6.18): linking one, how it's doing, and releasing it. */
+/** A person's phones with Roam Companion (FLTR 0.6.18): linking one, how it's doing, and releasing it. */
 @Composable
 internal fun CompanionCard(
     person: String,
@@ -76,7 +76,7 @@ internal fun CompanionCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.size(12.dp))
-            Text("RoamCompanion", style = MaterialTheme.typography.titleMedium)
+            Text("Roam Companion", style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -124,7 +124,7 @@ internal fun CompanionCard(
         QrDialog(
             link = link,
             title = "Link ${displayName(person)}'s phone",
-            text = "On ${displayName(person)}'s phone, join your home Wi-Fi, open RoamCompanion, tap Link to FLTR and scan this code. " +
+            text = "On ${displayName(person)}'s phone, join your home Wi-Fi, open Roam Companion (its icon says Roam), tap Link to FLTR and scan this code. " +
                 "The code links one phone, within 10 minutes.",
             note = "It gives that phone ${displayName(person)}'s rules and nothing else: it can't change FLTR's settings.",
             description = "Link QR code",
@@ -136,7 +136,7 @@ internal fun CompanionCard(
             title = "Release ${phone.title}?",
             text = {
                 Text(
-                    "RoamCompanion stops managing the phone and gives it back unlocked, with no rules or filter of its own. " +
+                    "Roam Companion stops managing the phone and gives it back unlocked, with no rules or filter of its own. " +
                         "That happens once the phone is on your home Wi-Fi and in use."
                 )
             },

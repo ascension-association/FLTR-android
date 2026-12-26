@@ -765,7 +765,7 @@ data class PairedPhone(val id: String, val name: String? = null, val token: Stri
 @Serializable
 data class PhoneInvite(val token: String, val expires: String? = null)
 
-/** A person's phone with RoamCompanion (GET /companions, FLTR 0.6.18). */
+/** A person's phone with Roam Companion (GET /companions, FLTR 0.6.18). */
 @Serializable
 data class LinkedPhone(
     val id: String,

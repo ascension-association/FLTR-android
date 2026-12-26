@@ -122,7 +122,7 @@ data class HomeState(
     val remote: RemoteStatus? = null,
     /** The admin phones; null from an appliance before 0.6.0. */
     val phones: List<AdminPhone>? = null,
-    /** The phones with RoamCompanion; null from an appliance before 0.6.18. */
+    /** The phones with Roam Companion; null from an appliance before 0.6.18. */
     val companions: List<LinkedPhone>? = null,
     /** Just paired: ask once whether to manage FLTR away from home. */
     val offerRemote: Boolean = false,
@@ -642,7 +642,7 @@ class FltrViewModel(
         }
     }
 
-    /** Makes the link [user]'s phone scans in RoamCompanion; [onLink] gets null if it couldn't. */
+    /** Makes the link [user]'s phone scans in Roam Companion; [onLink] gets null if it couldn't. */
     fun inviteCompanion(user: FltrUser, onLink: (String?) -> Unit) {
         val pairing = _pairing.value ?: return onLink(null)
         val api = api ?: return onLink(null)
@@ -964,7 +964,7 @@ class FltrViewModel(
             val companions = try {
                 api.companions()
             } catch (e: ApiException.NotFound) {
-                null // an appliance from before RoamCompanion
+                null // an appliance from before Roam Companion
             }
             // On screen counts as told: no notification for these later.
             events?.takeUnnotified(status.events)

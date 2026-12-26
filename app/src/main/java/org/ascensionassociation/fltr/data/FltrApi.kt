@@ -300,10 +300,10 @@ class FltrApi(
     /** A code that pairs one more phone, once, within 10 minutes. */
     suspend fun invitePhone(): PhoneInvite = call("POST", url("phones", "invite"), null, PhoneInvite.serializer())
 
-    /** The phones with RoamCompanion. Appliances from before 0.6.18 answer 404. */
+    /** The phones with Roam Companion. Appliances from before 0.6.18 answer 404. */
     suspend fun companions(): List<LinkedPhone> = get(url("companions"), ListSerializer(LinkedPhone.serializer()))
 
-    /** A code that links one phone with RoamCompanion to [user], once, within 10 minutes. */
+    /** A code that links one phone with Roam Companion to [user], once, within 10 minutes. */
     suspend fun inviteCompanion(user: String): PhoneInvite =
         orConflict { call("POST", url("users", user, "companions"), null, PhoneInvite.serializer()) }
 

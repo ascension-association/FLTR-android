@@ -129,7 +129,7 @@ fun UserScreen(
     onAllowSite: (domain: String) -> Unit = {},
     /** Allows a site on one device only, by its MAC address (FLTR 0.3.12 and later). */
     onAllowOnDevice: (mac: String, what: String, domain: String) -> Unit = { _, _, _ -> },
-    /** Links, releases and forgets phones with RoamCompanion (FLTR 0.6.18). */
+    /** Links, releases and forgets phones with Roam Companion (FLTR 0.6.18). */
     onInviteCompanion: (FltrUser, onLink: (String?) -> Unit) -> Unit = { _, _ -> },
     onReleaseCompanion: (LinkedPhone) -> Unit = {},
     onForgetCompanion: (LinkedPhone) -> Unit = {},
@@ -250,7 +250,7 @@ fun UserScreen(
                 text = {
                     Text(
                         "${linked.joinToString(" and ") { it.title }} still " + (if (linked.size == 1) "gets" else "get") +
-                            " ${displayName(name)}'s rules. Release it under RoamCompanion on this page, then remove ${displayName(name)}."
+                            " ${displayName(name)}'s rules. Release it under Roam Companion on this page, then remove ${displayName(name)}."
                     )
                 },
                 confirmButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { confirmDelete = false }) { Text("OK") } },

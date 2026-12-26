@@ -327,7 +327,7 @@ class H(BaseHTTPRequestHandler):
             return self.reply(201, dict(token=secrets.token_hex(32), expires=iso(now() + timedelta(minutes=10))))
         if sub is None and m == "DELETE":
             if any(c["user"] == name for c in companions):
-                return self.reply(409, {"error": f"release {name}'s phone with RoamCompanion first"})
+                return self.reply(409, {"error": f"release {name}'s phone with Roam Companion first"})
             if not users[name]["managed"]: return self.reply(404, {"error": "no settings"})
             rules = [d for d in users[name]["devices"] if d[2] == "rules"]
             if rules: users[name].update(devices=rules, managed=False)

@@ -72,7 +72,7 @@ class PairingTest {
         assertThrows(InvalidPairingException::class.java) { Pairing.parse(fromFltr.replace("47DEQ", "")) }
     }
 
-    /** As RoamCompanion reads it (its LinkTest has the same link). */
+    /** As Roam Companion reads it (its LinkTest has the same link). */
     @Test
     fun makesTheLinkRoamCompanionScans() {
         val code = "ab".repeat(32)

@@ -340,7 +340,7 @@ fun ApplianceScreen(
                     state.companions?.takeIf { it.isNotEmpty() }?.let { phones ->
                         Text(
                             "Release ${phones.joinToString(" and ") { "${displayName(it.user)}'s phone (${it.title})" }} first, on their page. " +
-                                "After a reset, only the recovery code opens a phone that RoamCompanion locked.",
+                                "After a reset, only the recovery code opens a phone that Roam Companion locked.",
                             color = MaterialTheme.colorScheme.error,
                         )
                     }

@@ -46,7 +46,7 @@ data class Pairing(
      */
     fun toLink(): String = "$SCHEME://pair?pin=${encode(pin)}&token=${encode(token)}&url=${encode(url)}"
 
-    /** The link RoamCompanion scans, with a link code for one person's phone (FLTR 0.6.18). */
+    /** The link Roam Companion scans, with a link code for one person's phone (FLTR 0.6.18). */
     fun toCompanionLink(code: String): String =
         "roamcompanion://link?pin=${encode(pin)}&token=${encode(code)}&url=${encode(url)}"
 

@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-import base64, hashlib, os, secrets, subprocess, tempfile
+import base64, hashlib, os, secrets, subprocess, tempfile, threading
 from urllib.parse import urlencode
 
 HOST = os.environ.get("MOCK_FLTR_HOST", "10.0.2.2")  # as the emulator sees this machine
@@ -324,6 +324,9 @@ class H(BaseHTTPRequestHandler):
         if name not in users: return self.reply(404, {"error": f'no user "{name}"'})
         if sub is None and m == "GET": return self.reply(200, user_obj(name))
         if sub == "/companions" and m == "POST":
+            # As if a phone scanned the code a few seconds later.
+            threading.Timer(8, lambda: companions.append(
+                dict(id=secrets.token_hex(8), user=name, name="SM-G991U", linked=iso(now()), last_seen=iso(now()), protected=False))).start()
             return self.reply(201, dict(token=secrets.token_hex(32), expires=iso(now() + timedelta(minutes=10))))
         if sub is None and m == "DELETE":
             if any(c["user"] == name for c in companions):

@@ -27,6 +27,15 @@ class CompanionCardTest {
     }
 
     @Test
+    fun noticesThePhoneThatUsedTheCode() {
+        val added = phone.copy(id = "c2", name = "S21")
+        assertEquals(null, newlyLinked(setOf("c1"), listOf(phone)))
+        assertEquals(added, newlyLinked(setOf("c1"), listOf(phone, added)))
+        // One released meanwhile isn't a new one.
+        assertEquals(null, newlyLinked(setOf("c1", "c2"), listOf(added)))
+    }
+
+    @Test
     fun namesAPhoneThatGaveNone() {
         assertEquals("TCL", phone.title)
         assertEquals("A phone", phone.copy(name = "").title)

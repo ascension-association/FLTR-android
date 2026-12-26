@@ -4,9 +4,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,10 +49,19 @@ fun PairPhoneDialog(link: String?, invited: Boolean, onDismiss: () -> Unit) = Qr
 /**
  * A QR code for another phone to scan, or a spinner until there's a [link].
  * It's a secret, so show the dialog only after the phone's unlock; it keeps
- * out of screenshots and the recent apps screen.
+ * out of screenshots and the recent apps screen. [status] says, with a small
+ * spinner, what the app is waiting for.
  */
 @Composable
-internal fun QrDialog(link: String?, title: String, text: String, note: String, description: String, onDismiss: () -> Unit) {
+internal fun QrDialog(
+    link: String?,
+    title: String,
+    text: String,
+    note: String,
+    description: String,
+    onDismiss: () -> Unit,
+    status: String? = null,
+) {
     val qr = remember(link) {
         link?.let {
             runCatching { BarcodeEncoder().encodeBitmap(it, BarcodeFormat.QR_CODE, 720, 720).asImageBitmap() }.getOrNull()
@@ -80,6 +91,12 @@ internal fun QrDialog(link: String?, title: String, text: String, note: String, 
                     )
                 } else {
                     Text("Couldn't make the QR code.", color = MaterialTheme.colorScheme.error)
+                }
+                if (link != null && status != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text(status, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
                 Text(
                     note,

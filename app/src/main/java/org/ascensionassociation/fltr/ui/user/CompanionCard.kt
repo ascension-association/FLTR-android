@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.time.Duration
 import java.time.Instant
+import kotlinx.coroutines.delay
 import org.ascensionassociation.fltr.data.LinkedPhone
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.appliance.QrDialog
@@ -39,6 +41,13 @@ import org.ascensionassociation.fltr.util.formatRelative
 
 /** A phone asks about every 15 minutes with its screen off; Android may stretch that. */
 private val QUIET_AFTER = Duration.ofMinutes(45)
+
+/** While a link code shows, how often to look whether a phone used it, and how many times: the code's 10 minutes. */
+private const val LINK_CHECK_MILLIS = 2_000L
+private const val LINK_CHECKS = 300
+
+/** The phone in [phones] that wasn't there when the code was made, by the [before] ids. */
+internal fun newlyLinked(before: Set<String>, phones: List<LinkedPhone>): LinkedPhone? = phones.firstOrNull { it.id !in before }
 
 /** What a linked phone's line says under its name. */
 internal fun companionStatus(phone: LinkedPhone, now: Instant = Instant.now()): String {
@@ -62,6 +71,8 @@ internal fun CompanionCard(
     person: String,
     phones: List<LinkedPhone>,
     onInvite: (onLink: (String?) -> Unit) -> Unit,
+    onCheck: () -> Unit,
+    onLinked: (LinkedPhone) -> Unit,
     onRelease: (LinkedPhone) -> Unit,
     onForget: (LinkedPhone) -> Unit,
 ) {
@@ -69,6 +80,8 @@ internal fun CompanionCard(
     // Not saveable: after the app has been away, the unlock is asked for again.
     var showCode by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf<String?>(null) }
+    var before by remember { mutableStateOf(emptySet<String>()) }
+    var waiting by remember { mutableStateOf(false) }
     var releasing by remember { mutableStateOf<LinkedPhone?>(null) }
     var forgetting by remember { mutableStateOf<LinkedPhone?>(null) }
 
@@ -108,6 +121,7 @@ internal fun CompanionCard(
                 // Whoever scans the code gets the person's rules: ask for the phone's unlock before showing it.
                 AppLock.get(context).confirm(context, "Show the link code") {
                     link = null
+                    before = phones.map { it.id }.toSet()
                     showCode = true
                     onInvite { made -> if (made == null) showCode = false else link = made }
                 }
@@ -120,6 +134,22 @@ internal fun CompanionCard(
         }
     }
 
+    if (showCode && link != null) {
+        LaunchedEffect(link) {
+            waiting = true
+            repeat(LINK_CHECKS) {
+                delay(LINK_CHECK_MILLIS)
+                onCheck()
+            }
+            waiting = false
+        }
+        LaunchedEffect(phones) {
+            newlyLinked(before, phones)?.let {
+                showCode = false
+                onLinked(it)
+            }
+        }
+    }
     if (showCode) {
         QrDialog(
             link = link,
@@ -128,6 +158,7 @@ internal fun CompanionCard(
                 "The code links one phone, within 10 minutes.",
             note = "It gives that phone ${displayName(person)}'s rules and nothing else: it can't change FLTR's settings.",
             description = "Link QR code",
+            status = if (waiting) "Waiting for the phone to scan it…" else null,
             onDismiss = { showCode = false },
         )
     }

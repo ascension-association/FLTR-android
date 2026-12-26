@@ -131,6 +131,8 @@ fun UserScreen(
     onAllowOnDevice: (mac: String, what: String, domain: String) -> Unit = { _, _, _ -> },
     /** Links, releases and forgets phones with Roam Companion (FLTR 0.6.18). */
     onInviteCompanion: (FltrUser, onLink: (String?) -> Unit) -> Unit = { _, _ -> },
+    onCheckCompanions: () -> Unit = {},
+    onCompanionLinked: (LinkedPhone) -> Unit = {},
     onReleaseCompanion: (LinkedPhone) -> Unit = {},
     onForgetCompanion: (LinkedPhone) -> Unit = {},
 ) {
@@ -205,6 +207,8 @@ fun UserScreen(
                         person = user.name,
                         phones = phones,
                         onInvite = { onLink -> onInviteCompanion(user, onLink) },
+                        onCheck = onCheckCompanions,
+                        onLinked = onCompanionLinked,
                         onRelease = onReleaseCompanion,
                         onForget = onForgetCompanion,
                     )

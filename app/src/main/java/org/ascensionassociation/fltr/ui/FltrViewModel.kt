@@ -656,6 +656,23 @@ class FltrViewModel(
         }
     }
 
+    /** Loads the linked phones again, quietly: the link code polls it until a phone has used the code. */
+    fun checkCompanions() {
+        val api = api ?: return
+        viewModelScope.launch {
+            val list = try {
+                api.companions()
+            } catch (e: ApiException) {
+                return@launch
+            }
+            _home.update { it.copy(companions = list) }
+        }
+    }
+
+    fun companionLinked(phone: LinkedPhone) {
+        viewModelScope.launch { _messages.send("${phone.title} is linked to ${displayName(phone.user)}") }
+    }
+
     /** Has a linked phone release itself, at its next check-in. */
     fun releaseCompanion(phone: LinkedPhone) = launchCall { api ->
         val list = api.removeCompanion(phone.id, forget = false)

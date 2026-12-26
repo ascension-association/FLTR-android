@@ -760,7 +760,8 @@ private fun DeviceRow(device: UserDevice, seen: List<SeenDevice>, onRemove: (Dev
                 style = MaterialTheme.typography.bodyLarge,
             )
             Text(
-                "${device.type.uppercase()} ${displayDeviceValue(device.type, device.value)}" + when {
+                "${device.type.uppercase()} ${displayDeviceValue(device.type, device.value)}" +
+                    (if (device.type == "mac" && match != null) " · IP ${match.ip}" else "") + when {
                     device.editable -> ""
                     signedIn -> " · signed in at my.fltr.us until the daily reset"
                     else -> " · from rules.txt"

@@ -32,10 +32,12 @@ import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.delay
 import org.ascensionassociation.fltr.data.LinkedPhone
+import org.ascensionassociation.fltr.data.SeenDevice
 import org.ascensionassociation.fltr.data.parseTime
 import org.ascensionassociation.fltr.ui.appliance.QrDialog
 import org.ascensionassociation.fltr.ui.components.StickerCard
 import org.ascensionassociation.fltr.ui.lock.AppLock
+import org.ascensionassociation.fltr.ui.sheets.DeviceNameField
 import org.ascensionassociation.fltr.util.displayName
 import org.ascensionassociation.fltr.util.formatRelative
 
@@ -48,6 +50,21 @@ private const val LINK_CHECKS = 300
 
 /** The phone in [phones] that wasn't there when the code was made, by the [before] ids. */
 internal fun newlyLinked(before: Set<String>, phones: List<LinkedPhone>): LinkedPhone? = phones.firstOrNull { it.id !in before }
+
+/** The device in the Devices tab that [phone] is, if the appliance says and it's listed. */
+internal fun deviceOf(phone: LinkedPhone, devices: List<SeenDevice>): SeenDevice? =
+    phone.mac?.let { mac -> devices.firstOrNull { it.mac.equals(mac, ignoreCase = true) } }
+
+/**
+ * Whether to ask for a name: the Devices tab has none for it, or it isn't
+ * among the person's devices, so FLTR wouldn't count its time at home as
+ * theirs. Not from an appliance that doesn't say which device it is.
+ */
+internal fun needsName(phone: LinkedPhone, devices: List<SeenDevice>): Boolean {
+    if (phone.mac == null || phone.releasing) return false
+    val device = deviceOf(phone, devices) ?: return devices.isNotEmpty()
+    return device.name.isNullOrBlank() || device.user != phone.user
+}
 
 /** What a linked phone's line says under its name. */
 internal fun companionStatus(phone: LinkedPhone, now: Instant = Instant.now()): String {
@@ -70,9 +87,11 @@ internal fun companionStatus(phone: LinkedPhone, now: Instant = Instant.now()): 
 internal fun CompanionCard(
     person: String,
     phones: List<LinkedPhone>,
+    devices: List<SeenDevice>,
     onInvite: (onLink: (String?) -> Unit) -> Unit,
     onCheck: () -> Unit,
     onLinked: (LinkedPhone) -> Unit,
+    onName: (LinkedPhone, String) -> Unit,
     onRelease: (LinkedPhone) -> Unit,
     onForget: (LinkedPhone) -> Unit,
 ) {
@@ -82,6 +101,7 @@ internal fun CompanionCard(
     var link by remember { mutableStateOf<String?>(null) }
     var before by remember { mutableStateOf(emptySet<String>()) }
     var waiting by remember { mutableStateOf(false) }
+    var naming by remember { mutableStateOf<LinkedPhone?>(null) }
     var releasing by remember { mutableStateOf<LinkedPhone?>(null) }
     var forgetting by remember { mutableStateOf<LinkedPhone?>(null) }
 
@@ -101,12 +121,15 @@ internal fun CompanionCard(
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(phone.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(deviceOf(phone, devices)?.name?.ifBlank { null } ?: phone.title, style = MaterialTheme.typography.bodyLarge)
                     Text(
                         companionStatus(phone),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (needsName(phone, devices)) {
+                    TextButton(shape = MaterialTheme.shapes.small, onClick = { naming = phone }) { Text("Name") }
                 }
                 TextButton(
                     shape = MaterialTheme.shapes.small,
@@ -147,6 +170,7 @@ internal fun CompanionCard(
             newlyLinked(before, phones)?.let {
                 showCode = false
                 onLinked(it)
+                if (needsName(it, devices)) naming = it
             }
         }
     }
@@ -160,6 +184,36 @@ internal fun CompanionCard(
             description = "Link QR code",
             status = if (waiting) "Waiting for the phone to scan it…" else null,
             onDismiss = { showCode = false },
+        )
+    }
+    naming?.let { phone ->
+        val device = deviceOf(phone, devices)
+        var name by remember(phone.id) { mutableStateOf(device?.name?.ifBlank { null } ?: "${displayName(person)}'s phone") }
+        AlertDialog(
+            onDismissRequest = { naming = null },
+            title = { Text("Name this phone") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("${phone.title} is linked. The Devices tab will show it by this name.")
+                    DeviceNameField(name, onChange = { name = it }, label = "Name")
+                    if (device?.user != phone.user) {
+                        Text(
+                            "It's also added to ${displayName(person)}'s devices, so their time and bedtime apply to it at home." +
+                                (device?.user?.let { " Now it's one of ${displayName(it)}'s." } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    shape = MaterialTheme.shapes.small,
+                    enabled = name.isNotBlank(),
+                    onClick = { naming = null; onName(phone, name) },
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { naming = null }) { Text("Not now") } },
         )
     }
     releasing?.let { phone ->

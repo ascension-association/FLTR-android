@@ -773,6 +773,8 @@ data class LinkedPhone(
     val name: String? = null,
     val linked: String? = null,
     @SerialName("last_seen") val lastSeen: String? = null,
+    /** Its address on the home network, to find it among the devices; null until known, and before FLTR 0.6.19. */
+    val mac: String? = null,
     @SerialName("app_version") val appVersion: String? = null,
     /** Whether its lock and filter were on at its last check-in; null until it says. */
     val protected: Boolean? = null,

@@ -2,6 +2,7 @@ package org.ascensionassociation.fltr.ui.user
 
 import java.time.Instant
 import org.ascensionassociation.fltr.data.LinkedPhone
+import org.ascensionassociation.fltr.data.SeenDevice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,6 +34,21 @@ class CompanionCardTest {
         assertEquals(added, newlyLinked(setOf("c1"), listOf(phone, added)))
         // One released meanwhile isn't a new one.
         assertEquals(null, newlyLinked(setOf("c1", "c2"), listOf(added)))
+    }
+
+    @Test
+    fun asksForANameOnlyWhenItsNeeded() {
+        val mac = "56:50:a3:0a:1b:f8"
+        val linked = phone.copy(mac = mac)
+        val device = SeenDevice(ip = "192.168.1.32", mac = mac.uppercase(), name = "Bob's phone", user = "bob")
+        assertFalse(needsName(linked, listOf(device)))
+        assertTrue(needsName(linked, listOf(device.copy(name = null))))
+        assertTrue(needsName(linked, listOf(device.copy(user = null))))
+        assertTrue(needsName(linked, listOf(SeenDevice(ip = "192.168.1.9"))))
+        // Nothing to go by: an older appliance, or the devices aren't loaded.
+        assertFalse(needsName(phone, listOf(device.copy(name = null))))
+        assertFalse(needsName(linked, emptyList()))
+        assertFalse(needsName(linked.copy(releasing = true), listOf(device.copy(name = null))))
     }
 
     @Test

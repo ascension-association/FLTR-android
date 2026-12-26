@@ -493,6 +493,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onInviteCompanion = vm::inviteCompanion,
                     onCheckCompanions = vm::checkCompanions,
                     onCompanionLinked = vm::companionLinked,
+                    onNameCompanion = vm::nameCompanion,
                     onReleaseCompanion = vm::releaseCompanion,
                     onForgetCompanion = vm::forgetCompanion,
                 )

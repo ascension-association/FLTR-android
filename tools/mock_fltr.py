@@ -326,7 +326,8 @@ class H(BaseHTTPRequestHandler):
         if sub == "/companions" and m == "POST":
             # As if a phone scanned the code a few seconds later.
             threading.Timer(8, lambda: companions.append(
-                dict(id=secrets.token_hex(8), user=name, name="SM-G991U", linked=iso(now()), last_seen=iso(now()), protected=False))).start()
+                dict(id=secrets.token_hex(8), user=name, name="SM-G991U", linked=iso(now()), last_seen=iso(now()), mac="aa:bb:cc:dd:ee:09",
+                     protected=False))).start()
             return self.reply(201, dict(token=secrets.token_hex(32), expires=iso(now() + timedelta(minutes=10))))
         if sub is None and m == "DELETE":
             if any(c["user"] == name for c in companions):

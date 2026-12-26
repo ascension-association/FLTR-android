@@ -133,6 +133,7 @@ fun UserScreen(
     onInviteCompanion: (FltrUser, onLink: (String?) -> Unit) -> Unit = { _, _ -> },
     onCheckCompanions: () -> Unit = {},
     onCompanionLinked: (LinkedPhone) -> Unit = {},
+    onNameCompanion: (LinkedPhone, String) -> Unit = { _, _ -> },
     onReleaseCompanion: (LinkedPhone) -> Unit = {},
     onForgetCompanion: (LinkedPhone) -> Unit = {},
 ) {
@@ -206,7 +207,9 @@ fun UserScreen(
                     CompanionCard(
                         person = user.name,
                         phones = phones,
-                        onInvite = { onLink -> onInviteCompanion(user, onLink) },
+                        devices = state.devices,
+                        onInvite = { onLink -> onLoadDevices(); onInviteCompanion(user, onLink) },
+                        onName = onNameCompanion,
                         onCheck = onCheckCompanions,
                         onLinked = onCompanionLinked,
                         onRelease = onReleaseCompanion,

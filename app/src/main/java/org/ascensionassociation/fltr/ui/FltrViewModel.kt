@@ -673,6 +673,13 @@ class FltrViewModel(
         viewModelScope.launch { _messages.send("${phone.title} is linked to ${displayName(phone.user)}") }
     }
 
+    /** Names a linked phone in the Devices tab, and makes it one of its person's devices. */
+    fun nameCompanion(phone: LinkedPhone, name: String) {
+        val mac = phone.mac ?: return
+        val device = _home.value.devices.firstOrNull { it.mac.equals(mac, ignoreCase = true) } ?: SeenDevice(ip = "", mac = mac)
+        assignDevice(device, DeviceBody("mac", mac), phone.user, name)
+    }
+
     /** Has a linked phone release itself, at its next check-in. */
     fun releaseCompanion(phone: LinkedPhone) = launchCall { api ->
         val list = api.removeCompanion(phone.id, forget = false)

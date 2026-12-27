@@ -249,6 +249,9 @@ class FltrApi(
     /** Takes back a site allowed for every device; returns the new list. */
     suspend fun unallowSite(domain: String): Allowlist = call("DELETE", url("allowlist", domain), null, Allowlist.serializer())
 
+    /** Whether [domain] is blocked, and why. Appliances from before 0.6.20 answer 404. */
+    suspend fun checkSite(domain: String): SiteCheck = get(url("check", domain), SiteCheck.serializer())
+
     /**
      * The hourly history since [since], oldest first, following pages up to
      * [maxEntries] entries. Appliances from before 0.2.40 answer 404.

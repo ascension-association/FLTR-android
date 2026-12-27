@@ -26,6 +26,7 @@ import org.ascensionassociation.fltr.protect.ProtectPrefs
 import org.ascensionassociation.fltr.FltrApplication
 import org.ascensionassociation.fltr.alerts.AlertPrefs
 import org.ascensionassociation.fltr.alerts.ProtectionAlerts
+import org.ascensionassociation.fltr.data.SiteCheck
 import org.ascensionassociation.fltr.data.ApiException
 import org.ascensionassociation.fltr.data.AwayAccess
 import org.ascensionassociation.fltr.data.AwayRoute
@@ -882,6 +883,18 @@ class FltrViewModel(
         _home.update { it.copy(allowlist = list) }
         onDone()
         _messages.send("Allowed ${domain.trim().lowercase()} on every device")
+    }
+
+    /** Looks up whether [domain] is blocked, and why; null when that failed, which a message says. */
+    fun checkSite(domain: String, onResult: (SiteCheck?) -> Unit) = launchCall { api ->
+        var result: SiteCheck? = null
+        try {
+            result = api.checkSite(domain)
+        } catch (e: ApiException.NotFound) {
+            _messages.send("Update your FLTR appliance to check sites")
+        } finally {
+            onResult(result)
+        }
     }
 
     fun unallowSite(domain: String) = launchCall { api ->

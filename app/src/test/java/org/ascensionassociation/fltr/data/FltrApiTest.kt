@@ -472,4 +472,15 @@ class FltrApiTest {
             // expected
         }
     }
+
+    @Test
+    fun checksASite() = runTest {
+        server.enqueue(
+            json("""{"domain":"bet365.com","host":"bet365.com","blocked":true,"list":"HaGeZi Gambling","category":"Gambling","entry":"bet365.com"}""")
+        )
+        val c = api().checkSite("https://bet365.com/sports")
+        assertTrue(c.blocked && c.canAllow)
+        assertEquals("Gambling", c.category)
+        assertEquals("/api/v1/check/https:%2F%2Fbet365.com%2Fsports", server.takeRequest().url.encodedPath)
+    }
 }

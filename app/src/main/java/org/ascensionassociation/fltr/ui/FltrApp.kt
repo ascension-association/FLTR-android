@@ -455,6 +455,7 @@ private fun Home(vm: FltrViewModel, pairing: org.ascensionassociation.fltr.data.
                     onLoadAllowlist = vm::loadAllowlist,
                     onAllowSite = { d, onDone -> vm.allowSite(d, onDone) },
                     onUnallowSite = vm::unallowSite,
+                    onCheckSite = { d, onResult -> vm.checkSite(d, onResult) },
                     onSetTimeZone = vm::setTimeZone,
                     onSetSignIn = vm::setSignIn,
                     onSetIpv6Blocked = vm::setIpv6Blocked,

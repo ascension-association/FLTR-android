@@ -668,6 +668,37 @@ data class ProtocolsBody(val protocols: List<String>?)
 @Serializable
 data class Allowlist(val domains: List<String> = emptyList())
 
+/**
+ * Whether an ordinary device at home can open a site, and if not, why
+ * (GET /check/{domain}, FLTR 0.6.20). [host] is [domain], or its www. name
+ * when only that is on a list. [locked]: no parent can allow it.
+ * [addressBlocked]: its servers are in a blocked range, such as a blocked
+ * country's. [noAddress]: no list has it, but the DNS service gives no
+ * address. [unknown]: that service didn't answer. [loading]: FLTR's lists
+ * are still downloading after a start.
+ */
+@Serializable
+data class SiteCheck(
+    val domain: String,
+    val host: String = domain,
+    val blocked: Boolean = false,
+    val allowed: Boolean = false,
+    val list: String? = null,
+    val category: String? = null,
+    val entry: String? = null,
+    val locked: Boolean = false,
+    @SerialName("address_blocked") val addressBlocked: Boolean = false,
+    @SerialName("safe_search") val safeSearch: Boolean = false,
+    @SerialName("no_address") val noAddress: Boolean = false,
+    val unknown: Boolean = false,
+    val loading: Boolean = false,
+    val app: String? = null,
+    @SerialName("screen_time") val screenTime: Boolean = false,
+) {
+    /** Allowing it on every device would unblock it. */
+    val canAllow: Boolean get() = blocked && !locked && !addressBlocked
+}
+
 /** An hour's summary for one device or person (docs/API.md, GET /history, type "hour"). */
 @Serializable
 data class HistoryHour(

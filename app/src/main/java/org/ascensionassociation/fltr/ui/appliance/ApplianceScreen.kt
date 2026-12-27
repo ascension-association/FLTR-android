@@ -79,6 +79,7 @@ import org.ascensionassociation.fltr.BuildConfig
 import org.ascensionassociation.fltr.data.FltrStatus
 import org.ascensionassociation.fltr.data.Ipv6Offer
 import org.ascensionassociation.fltr.data.SeenDevice
+import org.ascensionassociation.fltr.data.SiteCheck
 import org.ascensionassociation.fltr.data.Pairing
 import org.ascensionassociation.fltr.data.Protection
 import org.ascensionassociation.fltr.alerts.AlertPrefs
@@ -112,6 +113,7 @@ fun ApplianceScreen(
     onLoadAllowlist: () -> Unit,
     onAllowSite: (domain: String, onDone: () -> Unit) -> Unit,
     onUnallowSite: (domain: String) -> Unit,
+    onCheckSite: (domain: String, onResult: (SiteCheck?) -> Unit) -> Unit,
     onSetTimeZone: (name: String) -> Unit,
     onSetSignIn: (Boolean) -> Unit = {},
     onSetIpv6Blocked: (Boolean) -> Unit = {},
@@ -196,6 +198,7 @@ fun ApplianceScreen(
                 status.protection?.ipv6?.let { offer -> item { Ipv6Card(offer, state.devices, router) } }
                 item { StatusCard(status, router, pairing.address) }
             }
+            state.status?.let { item { CheckSiteCard(onCheckSite, onAllowSite) } }
             state.allowlist?.let { list -> item { AllowedSitesCard(list, onAllowSite, onUnallowSite) } }
             item { HouseholdPageCard(https = state.status?.pageHttps == true) }
             item { RoamingProtectionCard(paired = true, modifier = Modifier.fillMaxWidth()) }

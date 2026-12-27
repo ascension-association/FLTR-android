@@ -28,6 +28,20 @@ class CompanionCardTest {
     }
 
     @Test
+    fun saysWhenALinkedPhoneCannotBeLocked() {
+        val released = phone.copy(protected = false, canLock = false)
+        assertTrue(cannotLock(released, now))
+        assertTrue(companionStatus(released, now).startsWith("Not protected · "))
+        assertFalse(cannotLock(released.copy(canLock = true), now))
+        // An older appliance or Roam Companion doesn't say.
+        assertFalse(cannotLock(released.copy(canLock = null), now))
+        assertTrue(companionStatus(released.copy(canLock = null), now).startsWith("Not locked · "))
+        // Being released, or offline: what it last said no longer matters.
+        assertFalse(cannotLock(released.copy(releasing = true), now))
+        assertFalse(cannotLock(released.copy(lastSeen = "2026-12-24T11:00:00Z"), now))
+    }
+
+    @Test
     fun noticesThePhoneThatUsedTheCode() {
         val added = phone.copy(id = "c2", name = "S21")
         assertEquals(null, newlyLinked(setOf("c1"), listOf(phone)))

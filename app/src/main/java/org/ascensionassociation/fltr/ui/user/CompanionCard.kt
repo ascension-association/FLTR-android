@@ -66,14 +66,22 @@ internal fun needsName(phone: LinkedPhone, devices: List<SeenDevice>): Boolean {
     return device.name.isNullOrBlank() || device.user != phone.user
 }
 
+private fun isQuiet(phone: LinkedPhone, now: Instant) =
+    parseTime(phone.lastSeen)?.let { Duration.between(it, now) > QUIET_AFTER } ?: false
+
+/** Whether [phone] is linked but Roam Companion can't lock it, such as after a release. */
+internal fun cannotLock(phone: LinkedPhone, now: Instant = Instant.now()): Boolean =
+    phone.canLock == false && !phone.releasing && !isQuiet(phone, now)
+
 /** What a linked phone's line says under its name. */
 internal fun companionStatus(phone: LinkedPhone, now: Instant = Instant.now()): String {
     val seen = parseTime(phone.lastSeen)
-    val quiet = seen != null && Duration.between(seen, now) > QUIET_AFTER
+    val quiet = isQuiet(phone, now)
     return listOfNotNull(
         when {
             phone.releasing -> "Being released: waiting for the phone"
             quiet -> null // what it last said may no longer be so
+            cannotLock(phone, now) -> "Not protected"
             phone.protected == true -> "Protected"
             phone.protected == false -> "Not locked"
             else -> null
@@ -127,6 +135,13 @@ internal fun CompanionCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (cannotLock(phone)) {
+                        Text(
+                            "It's linked, but Roam Companion can't lock it until it's set up on that phone again.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (needsName(phone, devices)) {
                     TextButton(shape = MaterialTheme.shapes.small, onClick = { naming = phone }) { Text("Name") }
@@ -222,7 +237,8 @@ internal fun CompanionCard(
             text = {
                 Text(
                     "Roam Companion stops managing the phone and gives it back unlocked, with no rules or filter of its own. " +
-                        "That happens once the phone is on your home Wi-Fi and in use."
+                        "That happens once the phone is on your home Wi-Fi and in use. " +
+                        "To lock it again later, Roam Companion has to be set up on it again; linking it isn't enough."
                 )
             },
             confirm = "Release",

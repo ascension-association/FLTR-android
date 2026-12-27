@@ -778,6 +778,8 @@ data class LinkedPhone(
     @SerialName("app_version") val appVersion: String? = null,
     /** Whether its lock and filter were on at its last check-in; null until it says. */
     val protected: Boolean? = null,
+    /** Whether Android lets Roam Companion lock it, which a release ends; null until it says, and before FLTR 0.6.20. */
+    @SerialName("can_lock") val canLock: Boolean? = null,
     /** A parent released it, and it hasn't confirmed yet. */
     val releasing: Boolean = false,
 ) {

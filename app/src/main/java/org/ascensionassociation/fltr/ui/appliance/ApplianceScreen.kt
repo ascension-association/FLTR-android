@@ -397,10 +397,10 @@ private fun StatusCard(status: FltrStatus, router: String?, appliance: String) {
 }
 
 /**
- * The apps and categories whose time counts toward each person's daily
- * time (the appliance's protocol list). Anything else isn't counted or
- * limited. Everything starts counted, so the card shows the exceptions,
- * once [protocols] (the categories' contents) is loaded.
+ * What counts toward each person's daily time: everything, but for the
+ * categories and apps a parent left out of the appliance's protocol list.
+ * The card shows those exceptions, once [protocols] (the categories'
+ * contents) is loaded.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -416,8 +416,8 @@ private fun ScreenTimeCard(status: FltrStatus, protocols: ProtocolList?, onChang
             Text("Screen time categories", style = MaterialTheme.typography.titleMedium)
         }
         Text(
-            "Time on these kinds of apps counts toward each person's daily time, and they're blocked when it runs out. " +
-                "FLTR starts with all of them except Calls, so children can always call home. Untick any you don't want counted or limited.",
+            "Everything online counts toward each person's daily time, websites too, except the kinds of apps you untick here. " +
+                "FLTR starts with only Calls unticked, so calling home doesn't use up a child's time.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),

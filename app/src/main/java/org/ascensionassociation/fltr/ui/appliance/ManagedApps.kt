@@ -3,10 +3,10 @@ package org.ascensionassociation.fltr.ui.appliance
 import org.ascensionassociation.fltr.data.ProtocolCategory
 
 /**
- * The nDPI categories a parent can choose from, in the order shown. The rest
- * (Network, Web, System, Cloud and so on) hold what most of the internet runs
- * on: managing them would use up everyone's time, then block nearly
- * everything, so the app doesn't offer them.
+ * The nDPI categories a parent can leave out of screen time, in the order
+ * shown. The rest (Web, Network, System, Cloud and so on) hold what most of
+ * the internet runs on and always count, so the app doesn't offer them. The
+ * appliance has the same list (optionalCategories in its internal/api).
  */
 private val FAMILY_CATEGORIES = linkedMapOf(
     "Media" to "Video sites",
@@ -28,8 +28,8 @@ private val FAMILY_CATEGORIES = linkedMapOf(
 /** Notes for categories whose contents might surprise a parent. */
 private val NOTES = mapOf(
     "Video" to "Includes video calls such as Zoom.",
-    "Chat" to "Untick so they can always message you.",
-    "VoIP" to "Left out at first, so they can always call you.",
+    "Chat" to "Untick so messaging doesn't use up their time.",
+    "VoIP" to "Left out at first, so calling you doesn't use up their time.",
     "VPN" to "VPNs can be used to get around FLTR.",
     "Children" to "YouTube Kids is here.",
     "Media" to "YouTube is here.",
@@ -138,7 +138,7 @@ data class CategoryCoverage(val category: ManagedCategory, val counted: Int) {
 
 /**
  * Each family category's coverage by [list] (the protocols in effect), in
- * the order shown. FLTR counts nearly everything at first (all but calls),
+ * the order shown. FLTR counts everything at first but calls,
  * so the app shows the exceptions: what isn't counted, or only partly.
  */
 fun coverage(list: List<String>, categories: List<ManagedCategory>): List<CategoryCoverage> {

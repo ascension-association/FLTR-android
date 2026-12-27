@@ -30,11 +30,16 @@ class CheckSiteTest {
 
     @Test
     fun anOpenSiteSaysWhatFltrDoesWithIt() {
-        assertEquals(SiteVerdict("school.example isn't blocked", emptyList()), siteVerdict(SiteCheck("school.example")))
+        assertEquals(SiteVerdict("school.example isn't blocked", listOf("Counts toward screen time.")), siteVerdict(SiteCheck("school.example")))
         val youtube = SiteCheck("youtube.com", safeSearch = true, app = "YouTube", screenTime = true)
         assertEquals(
             listOf("Safe search or restricted mode is always on there.", "Counts toward screen time, as YouTube."),
             siteVerdict(youtube).details,
+        )
+        // Only an app the parent left out doesn't count.
+        assertEquals(
+            listOf("Doesn't count toward screen time, because WhatsApp is unticked in Screen time categories."),
+            siteVerdict(SiteCheck("whatsapp.com", app = "WhatsApp", screenTime = false)).details,
         )
     }
 
@@ -43,8 +48,8 @@ class CheckSiteTest {
         assertEquals("typo.example may not open", siteVerdict(SiteCheck("typo.example", noAddress = true)).title)
         val allowed = siteVerdict(SiteCheck("bet365.com", allowed = true, noAddress = true, category = "Gambling"))
         assertEquals("bet365.com may not open", allowed.title)
-        assertTrue(allowed.details.last().startsWith("You allowed it, but"))
+        assertTrue(allowed.details.any { it.startsWith("You allowed it, but") })
         assertEquals("x.example isn't on FLTR's lists", siteVerdict(SiteCheck("x.example", unknown = true)).title)
-        assertTrue(siteVerdict(SiteCheck("x.example", loading = true)).details.single().contains("still loading"))
+        assertTrue(siteVerdict(SiteCheck("x.example", loading = true)).details.last().contains("still loading"))
     }
 }

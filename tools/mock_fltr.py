@@ -151,7 +151,7 @@ def user_obj(name):
             if end <= local: end += timedelta(days=1)
             extra["bedtime_ends"] = end.isoformat()
         extra["bedtime_now"] = active
-    return dict(name=name, allowance_seconds=u["allow"], used_seconds=u["used"], all_seconds=u["used"] + 6720, extra_seconds=u["extra"],
+    return dict(name=name, allowance_seconds=u["allow"], used_seconds=u["used"], all_seconds=u["used"] + 1320, extra_seconds=u["extra"],
                 remaining_seconds=rem, paused=u["paused"], managed=u["managed"], shared=u.get("shared", False), **extra,
                 devices=[dict(type=t, value=v, source=s, **({"name": names[f"{t} {v}"]} if f"{t} {v}" in names else {}))
                          for t, v, s in u["devices"]])
@@ -244,13 +244,14 @@ class H(BaseHTTPRequestHandler):
             if "." not in d: return self.reply(400, {"error": f"domain: {d!r} isn't a domain name"})
             known = {"bet365.com": dict(list="HaGeZi Gambling", category="Gambling", entry="bet365.com"),
                      "exampleadultsite.com": dict(list="FLTR's test sites", category="Adult content", entry="exampleadultsite.com", locked=True)}
-            r = dict(domain=d, host=d, blocked=False)
+            r = dict(domain=d, host=d, blocked=False, screen_time=True)
             if d in known:
                 ok = d in allowlist and not known[d].get("locked")
                 r.update(known[d], blocked=not ok, **({"allowed": True} if ok else {}))
             elif d == "abroad.example": r.update(blocked=True, address_blocked=True)
             elif d == "nosuch.example": r.update(no_address=True)
-            elif d.endswith("youtube.com"): r.update(safe_search=True, app="YouTube", screen_time=True)
+            elif d.endswith("youtube.com"): r.update(safe_search=True, app="YouTube")
+            elif d.endswith("signal.org"): r.update(app="SignalVoip", screen_time=False)
             return self.reply(200, r)
         if p == "/api/v1/protocols" and m == "GET":
             return self.reply(200, protocols_obj())

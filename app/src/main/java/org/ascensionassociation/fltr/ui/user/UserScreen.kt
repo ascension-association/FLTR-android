@@ -331,11 +331,11 @@ private fun TodayCard(user: FltrUser) {
                     )
                 }
             }
-            user.allSeconds?.let {
+            user.allSeconds?.takeIf { it > user.usedSeconds }?.let {
                 Spacer(Modifier.height(12.dp))
                 Text("All activity today: ${formatDuration(it)}", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Everything they did online at home, for comparison. It doesn't use up their time.",
+                    "This also has calls and any other categories you left out, and quiet moments such as reading a long page. Those don't use up their time.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -481,7 +481,7 @@ private fun BedtimeCard(user: FltrUser, timeZone: String?, onSet: (Bedtime?) -> 
                 )
             }
             Text(
-                "Their devices can't use the internet at all then, not just the apps FLTR manages. " +
+                "Their devices can't use the internet at all then. " +
                     "A night's bedtime runs into the next morning. " +
                     "It follows FLTR's own clock" + (timeZone?.let { " ($it)" } ?: "") + "; changing a device's clock changes nothing.",
                 style = MaterialTheme.typography.bodySmall,
@@ -647,7 +647,7 @@ private fun AllowanceCard(user: FltrUser, canUseRulesDefault: Boolean, onSet: (L
                 Text("Daily time", style = MaterialTheme.typography.titleMedium)
                 Text(
                     when {
-                        !limited -> "No daily limit on the apps FLTR manages."
+                        !limited -> "No daily limit."
                         modeOf(week, nights = false) == ScheduleMode.EVERY_DAY ->
                             if (user.allowanceSeconds == 0L) "Always blocked, every day." else "${formatDuration(user.allowanceSeconds)} every day."
                         else -> "${amount(user.allowanceSeconds)} today. " + scheduleText(week, nights = false) { amount(it) } + "."
@@ -688,8 +688,8 @@ private fun AllowanceCard(user: FltrUser, canUseRulesDefault: Boolean, onSet: (L
                 }
             }
             Text(
-                "Shared by all of ${displayName(user.name)}'s devices. Only active use of the apps FLTR manages counts; " +
-                    "web browsing, schoolwork and calls don't.",
+                "Shared by all of ${displayName(user.name)}'s devices. Everything they actively do online counts, websites too, except calls and " +
+                    "any other categories you left out in Settings. Background traffic, such as app updates and photo backups, doesn't.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),

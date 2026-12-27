@@ -64,9 +64,14 @@ fun siteVerdict(c: SiteCheck): SiteVerdict {
         }
         if (!c.blocked) {
             if (c.safeSearch) add("Safe search or restricted mode is always on there.")
-            c.app?.takeIf { it.isNotBlank() }?.let {
-                add(if (c.screenTime) "Counts toward screen time, as $it." else "Doesn't count toward screen time ($it).")
-            }
+            val app = c.app?.takeIf { it.isNotBlank() }
+            add(
+                when {
+                    !c.screenTime -> "Doesn't count toward screen time, because ${app ?: "it"} is unticked in Screen time categories."
+                    app != null -> "Counts toward screen time, as $app."
+                    else -> "Counts toward screen time."
+                }
+            )
         }
         if (c.loading && !c.blocked) add("FLTR started a moment ago and is still loading its lists. Check again in a few minutes.")
     }

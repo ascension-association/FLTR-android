@@ -54,9 +54,9 @@ fun ManagedAppsSheet(
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Text("Screen time categories", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Time on the ticked ones counts toward each person's daily time, and they're blocked once it runs out " +
-                    "(always, for anyone with no daily time). FLTR starts with all of them except Calls. " +
-                    "Untick any you don't want counted or limited, or open one to choose its apps one by one.",
+                "Everything online counts toward each person's daily time, websites too, except the ones unticked here. " +
+                    "FLTR starts with only Calls unticked. Untick any others you don't want counted, or open one to choose " +
+                    "its apps one by one. Once someone's time runs out, they have no internet, not even for unticked ones.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
@@ -151,7 +151,7 @@ private fun Chooser(protocols: ProtocolList, onSave: (List<String>?) -> Unit) {
         Spacer(Modifier.height(16.dp))
         if (selection.isEmpty) {
             Text(
-                "Choose at least one. To stop managing someone's time, give them more daily time instead.",
+                "Choose at least one. To stop limiting someone's time, turn off their daily time instead.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(bottom = 8.dp),

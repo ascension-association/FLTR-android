@@ -10,6 +10,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
+import android.system.OsConstants
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -99,9 +100,9 @@ class ProtectService : VpnService() {
             Builder()
                 .setSession("FLTR")
                 .setMtu(MTU)
-                .addAddress(Mobile.ClientV4, 32)
-                .addRoute(Mobile.ResolverV4, 32)
-                .addDnsServer(Mobile.ResolverV4)
+                // No IPv4 address: WhatsApp sends its calls from the one it finds here,
+                // and as they don't go through this VPN, no answer finds its way back.
+                .allowFamily(OsConstants.AF_INET)
                 .addAddress(Mobile.ClientV6, 128)
                 .addRoute(Mobile.ResolverV6, 128)
                 .addDnsServer(Mobile.ResolverV6)

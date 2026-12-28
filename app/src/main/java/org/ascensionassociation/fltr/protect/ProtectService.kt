@@ -10,7 +10,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
-import android.system.OsConstants
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -37,11 +36,12 @@ import org.ascensionassociation.fltr.filter.mobile.Mobile
 import org.ascensionassociation.fltr.filter.mobile.Protection
 
 /**
- * Roaming protection (FLTR 0.6.3): a VPN that carries only DNS. It routes
- * just the resolver addresses, which are also its DNS servers, and the few
- * networks it blocks ([Mobile.blockedRoutes]), where it refuses every
- * connection. Every other packet goes around it, and the app itself is left out of it so the
- * filter's own lookups and list downloads go straight to the network.
+ * Roaming protection (FLTR 0.6.3): a VPN for lookups. It routes the resolver
+ * address, which is also its DNS server, the few networks it blocks
+ * ([Mobile.blockedRoutes]), where it refuses every connection, and those it
+ * passes on for WhatsApp's calls ([Mobile.carriedRoutes]). Every other packet
+ * goes around it, and the app itself is left out of it so the filter's own
+ * lookups, list downloads and passed-on connections go straight to the network.
  * FLTR-appliance's filter, bound into the app ([Protection]), answers each
  * lookup with the appliance's default lists, refreshed once a day.
  *
@@ -100,15 +100,16 @@ class ProtectService : VpnService() {
             Builder()
                 .setSession("FLTR")
                 .setMtu(MTU)
-                // No IPv4 address: WhatsApp sends its calls from the one it finds here,
-                // and as they don't go through this VPN, no answer finds its way back.
-                .allowFamily(OsConstants.AF_INET)
+                // WhatsApp sends its calls from this address, or without one here from
+                // the mobile network's even on Wi-Fi. Answers only find their way back
+                // if the calls go through this VPN: see carriedRoutes below.
+                .addAddress(Mobile.ClientV4, 32)
                 .addAddress(Mobile.ClientV6, 128)
                 .addRoute(Mobile.ResolverV6, 128)
                 .addDnsServer(Mobile.ResolverV6)
                 .addDisallowedApplication(packageName)
                 .apply {
-                    for (route in Mobile.blockedRoutes().split(' ')) {
+                    for (route in (Mobile.blockedRoutes() + ' ' + Mobile.carriedRoutes()).split(' ')) {
                         val (address, bits) = route.split('/')
                         addRoute(address, bits.toInt())
                     }
@@ -167,8 +168,8 @@ class ProtectService : VpnService() {
     /**
      * Reads Android's always-on VPN settings for FLTR (Android 10 and later
      * can tell). "Block connections without VPN" stops every connection
-     * that doesn't pass through FLTR's VPN, and it carries only lookups, so
-     * nothing could connect: say so, in the app and with a notification.
+     * that doesn't pass through FLTR's VPN, and it carries little but lookups, so
+     * hardly anything could connect: say so, in the app and with a notification.
      */
     private fun checkVpnSettings() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
